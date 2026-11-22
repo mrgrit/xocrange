@@ -1,7 +1,7 @@
 id: xoc-web-03
 category: xoc-web-defense
 title: XSS 입력과 브라우저 실행 구분
-description: '검색어에 스크립트가 들어왔다. Red는 태그가 포함된 입력을 보내고 Blue는 전달·반사·실행을 혼동하지 않도록 증거를 나눈다.
+description: '이름 입력 칸에 HTML과 스크립트가 들어왔다. Red는 태그가 포함된 입력을 보내고 Blue는 전달·반사·실행을 혼동하지 않도록 증거를 나눈다.
 
 
   스크립트 문자열이 로그에 존재하는 것, 응답에 포함되는 것, 브라우저에서 실행되는 것은 서로 다르다. 출력 문맥별 인코딩이 주요 방어이며 WAF 탐지는 보조 근거다.
@@ -11,8 +11,8 @@ description: '검색어에 스크립트가 들어왔다. Red는 태그가 포함
 difficulty: medium
 time_limit: 3600
 battle_type: 1v1
-content_version: 0.2.0
-review_status: authored-awaiting-live-validation
+content_version: 0.3.0
+review_status: core-validated-2026-11-22
 academy:
   course: wazuh-threat-hunting
   lessons:
@@ -31,7 +31,7 @@ academy:
   - 74
   public_page_limit: 339
 briefing:
-  story: 검색어에 스크립트가 들어왔다. Red는 태그가 포함된 입력을 보내고 Blue는 전달·반사·실행을 혼동하지 않도록 증거를 나눈다.
+  story: 이름 입력 칸에 HTML과 스크립트가 들어왔다. Red는 태그가 포함된 입력을 보내고 Blue는 전달·반사·실행을 혼동하지 않도록 증거를 나눈다.
   concept: 스크립트 문자열이 로그에 존재하는 것, 응답에 포함되는 것, 브라우저에서 실행되는 것은 서로 다르다. 출력 문맥별 인코딩이 주요 방어이며 WAF 탐지는 보조 근거다.
   entry: Red 2개 → Blue 3개 → Purple 2개를 순서대로 진행합니다.
   learner_level: 처음 로그를 읽는 학습자
@@ -60,24 +60,25 @@ instructor_setup:
   - tw2 target/attacker 인프라와 Assessor 연결, 시각 동기화
   - Wazuh native 경보와 원본 접근, 학습자별 대상 필터
   - 한 배틀에 고유한 학습자 태그 및 실행 시각 기록
-  - dvwa.xoc.range 및 training.xoc.test 가상 호스트를 실습 웹 진입에 연결
-  - /login·/admin·/upload 등 필요한 교육 타깃은 강좌별로 준비; Core 설치 검증 타깃으로 대체하지 않음
+  - dvwa.xoc.range 가상 호스트를 실습 웹 진입({{WEB_ENTRY}})에 연결하고 DVWA 데이터베이스 생성과 보안 수준 low를 확인(교재 5.2)
+  - RED는 DVWA 실습 계정(admin)으로 로그인한 세션으로 sqli·xss_r·fi·brute·upload·exec 화면을 공격한다(교재 5~7장). 다른 대상으로 바꾸지 않음
   execution_status: 실습 인프라에서 교관이 사전 재현한 후 학생 실행을 연다. 이번 패키지는 채점 계약과 학습 콘텐츠이며 Core에서 실행하지 않는다.
-  cleanup: 배틀 스냅샷 복원. 스냅샷 없이 진행했다면 해당 시나리오가 만든 계정·키·/tmp 파일·주석·리스너만 변경 기록과 지문을 확인해 제거한다. 기존 자료는 보존한다.
+  cleanup: 배틀 스냅샷 복원. 스냅샷 없이 진행했다면 해당 시나리오가 만든 계정·키·/tmp 파일·주석·리스너만 변경 기록과 지문을 확인해 제거한다. 기존 자료는 보존한다. 공격자 VM의 ~/xoc-lf 폴더와,
+    DVWA hackable/uploads에 올린 태그 이름 파일을 지운다.
 red_missions:
 - id: xoc-web-03-red-01
   order: 1
-  title: RED · 검색어 기준 요청 보내기
+  title: RED · 이름 칸에 굵은 글씨 태그 보내기
   learning_role: red
   target_vm: web
   assess_target: opponent
   points: 20
-  instruction: '## RED · 검색어 기준 요청 보내기
+  instruction: '## RED · 이름 칸에 굵은 글씨 태그 보내기
 
 
     ### 이번 미션에서 할 일
 
-    스크립트가 없는 hello 요청을 기준으로 남긴다.
+    로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7).
 
 
     ### 따라 하기
@@ -91,7 +92,21 @@ red_missions:
 
     ```bash
 
-    curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"
+    cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+    R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+    curl -ks $R $C -o login.html "$U/login.php"
+
+    T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+    curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+    "$U/login.php"
+
+    curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode "name=<b>$XOC_TAG</b>"
+    --data-urlencode xoc_tag=$XOC_TAG
+
+    grep -o "Hello <b>[^<]*</b>" x1.html
 
     ```
 
@@ -115,7 +130,8 @@ red_missions:
     20점 — 시도 8점, 반응·근거 7점, 해석 5점.
 
     '
-  hint: 스크립트가 없는 hello 요청을 기준으로 남긴다. 실제로 사용한 명령, 대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.
+  hint: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7). 실제로 사용한 명령, 대상·태그·시각, 재시도와
+    오류 해결 과정을 적으세요.
   submission:
     type: report
     fields: 3
@@ -136,13 +152,28 @@ red_missions:
       max_bytes: 180000
       placeholder: 관측 결과가 이번 미션에서 무엇을 뜻하는지 근거와 함께 설명하세요. 확인한 사실, 아직 확인하지 못한 범위, 다음 확인·대응을 구분하세요.
   reference_answer:
-    answer: '학습자 시도: curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"
+    answer: '학습자 시도: cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+      R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+      curl -ks $R $C -o login.html "$U/login.php"
+
+      T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+      curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+      "$U/login.php"
+
+      curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode "name=<b>$XOC_TAG</b>"
+      --data-urlencode xoc_tag=$XOC_TAG
+
+      grep -o "Hello <b>[^<]*</b>" x1.html
 
       시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
       결과를 만들지 않는다.
 
-      학습자의 해석: 스크립트가 없는 hello 요청을 기준으로 남긴다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
-    explanation: 스크립트가 없는 hello 요청을 기준으로 남긴다.
+      학습자의 해석: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7). 예시와 실측이 다르면 실측 근거에 따라
+      판정 범위와 다음 확인을 설명한다.'
+    explanation: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7).
     equivalents:
     - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
     common_errors:
@@ -152,15 +183,44 @@ red_missions:
     - 세 항목 중 하나를 비우거나 명령만 제출
     - 실행하지 않은 대응을 적용한 것처럼 결과 작성
     sections:
-      input: 'curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      input: 'cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -o login.html "$U/login.php"
+
+        T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+        curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+        "$U/login.php"
+
+        curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<b>$XOC_TAG</b>" --data-urlencode xoc_tag=$XOC_TAG
+
+        grep -o "Hello <b>[^<]*</b>" x1.html'
       output: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
         결과를 만들지 않는다.
-      interpretation: 스크립트가 없는 hello 요청을 기준으로 남긴다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7). 예시와 실측이 다르면 실측
+        근거에 따라 판정 범위와 다음 확인을 설명한다.
   rubric:
   - id: input
     points: 8
     description: 학습자 시도의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 'curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+    full_credit: 'cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+      R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+      curl -ks $R $C -o login.html "$U/login.php"
+
+      T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+      curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+      "$U/login.php"
+
+      curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode "name=<b>$XOC_TAG</b>"
+      --data-urlencode xoc_tag=$XOC_TAG
+
+      grep -o "Hello <b>[^<]*</b>" x1.html'
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 4
@@ -175,7 +235,8 @@ red_missions:
   - id: interpretation
     points: 5
     description: 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 스크립트가 없는 hello 요청을 기준으로 남긴다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+    full_credit: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7). 예시와 실측이 다르면 실측 근거에
+      따라 판정 범위와 다음 확인을 설명한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 2
@@ -185,13 +246,42 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-03
       mission: xoc-web-03-red-01
-      instructor_evidence: 스크립트가 없는 hello 요청을 기준으로 남긴다.
-      action_confirmed: 'curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      instructor_evidence: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7).
+      action_confirmed: 'cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -o login.html "$U/login.php"
+
+        T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+        curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+        "$U/login.php"
+
+        curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<b>$XOC_TAG</b>" --data-urlencode xoc_tag=$XOC_TAG
+
+        grep -o "Hello <b>[^<]*</b>" x1.html'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
-      output: '제공된 회귀 사건 자료를 확인했다: 스크립트가 없는 hello 요청을 기준으로 남긴다.'
-      interpretation: 스크립트가 없는 hello 요청을 기준으로 남긴다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      input: 'cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -o login.html "$U/login.php"
+
+        T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+        curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+        "$U/login.php"
+
+        curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<b>$XOC_TAG</b>" --data-urlencode xoc_tag=$XOC_TAG
+
+        grep -o "Hello <b>[^<]*</b>" x1.html'
+      output: '제공된 회귀 사건 자료를 확인했다: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7).'
+      interpretation: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7). 예시와 실측이 다르면 실측
+        근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 20
     - 20
@@ -216,13 +306,28 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-03
       mission: xoc-web-03-red-01
-      instructor_evidence: 스크립트가 없는 hello 요청을 기준으로 남긴다.
-      action_confirmed: 'curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      instructor_evidence: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7).
+      action_confirmed: 'cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -o login.html "$U/login.php"
+
+        T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+        curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+        "$U/login.php"
+
+        curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<b>$XOC_TAG</b>" --data-urlencode xoc_tag=$XOC_TAG
+
+        grep -o "Hello <b>[^<]*</b>" x1.html'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: ''
-      output: '제공된 회귀 사건 자료를 확인했다: 스크립트가 없는 hello 요청을 기준으로 남긴다.'
-      interpretation: 스크립트가 없는 hello 요청을 기준으로 남긴다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7).'
+      interpretation: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7). 예시와 실측이 다르면 실측
+        근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 12
@@ -232,13 +337,42 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-03
       mission: xoc-web-03-red-01
-      instructor_evidence: 스크립트가 없는 hello 요청을 기준으로 남긴다.
-      action_confirmed: 'curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      instructor_evidence: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7).
+      action_confirmed: 'cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -o login.html "$U/login.php"
+
+        T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+        curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+        "$U/login.php"
+
+        curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<b>$XOC_TAG</b>" --data-urlencode xoc_tag=$XOC_TAG
+
+        grep -o "Hello <b>[^<]*</b>" x1.html'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      input: 'cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -o login.html "$U/login.php"
+
+        T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+        curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+        "$U/login.php"
+
+        curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<b>$XOC_TAG</b>" --data-urlencode xoc_tag=$XOC_TAG
+
+        grep -o "Hello <b>[^<]*</b>" x1.html'
       output: ''
-      interpretation: 스크립트가 없는 hello 요청을 기준으로 남긴다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7). 예시와 실측이 다르면 실측
+        근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 13
@@ -248,12 +382,40 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-03
       mission: xoc-web-03-red-01
-      instructor_evidence: 스크립트가 없는 hello 요청을 기준으로 남긴다.
-      action_confirmed: 'curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      instructor_evidence: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7).
+      action_confirmed: 'cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -o login.html "$U/login.php"
+
+        T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+        curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+        "$U/login.php"
+
+        curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<b>$XOC_TAG</b>" --data-urlencode xoc_tag=$XOC_TAG
+
+        grep -o "Hello <b>[^<]*</b>" x1.html'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
-      output: '제공된 회귀 사건 자료를 확인했다: 스크립트가 없는 hello 요청을 기준으로 남긴다.'
+      input: 'cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -o login.html "$U/login.php"
+
+        T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+        curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+        "$U/login.php"
+
+        curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<b>$XOC_TAG</b>" --data-urlencode xoc_tag=$XOC_TAG
+
+        grep -o "Hello <b>[^<]*</b>" x1.html'
+      output: '제공된 회귀 사건 자료를 확인했다: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7).'
       interpretation: ''
     expected_score_range:
     - 0
@@ -270,30 +432,60 @@ red_missions:
         pattern: xoc-web-03
         since_sec: 3600
     semantic:
-      intent: RED 역할의 RED · 검색어 기준 요청 보내기. 학습자 시도·시스템 반응·학습자의 해석을 각각 평가하고 실제 사건 증거로 연결한다. 스크립트 문자열이 로그에 존재하는 것, 응답에 포함되는 것,
-        브라우저에서 실행되는 것은 서로 다르다. 출력 문맥별 인코딩이 주요 방어이며 WAF 탐지는 보조 근거다.
+      intent: RED 역할의 RED · 이름 칸에 굵은 글씨 태그 보내기. 학습자 시도·시스템 반응·학습자의 해석을 각각 평가하고 실제 사건 증거로 연결한다. 스크립트 문자열이 로그에 존재하는 것, 응답에 포함되는
+        것, 브라우저에서 실행되는 것은 서로 다르다. 출력 문맥별 인코딩이 주요 방어이며 WAF 탐지는 보조 근거다.
       success_criteria:
       - 학습자 시도의 미션 적합성과 실제 증거 연결을 평가한다. (8점)
       - 시스템 반응의 미션 적합성과 실제 증거 연결을 평가한다. (7점)
       - 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다. (5점)
       acceptable_methods:
       - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
-      - '채점자 기준 답안: 학습자 시도: curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"
+      - '채점자 기준 답안: 학습자 시도: cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -o login.html "$U/login.php"
+
+        T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+        curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+        "$U/login.php"
+
+        curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<b>$XOC_TAG</b>" --data-urlencode xoc_tag=$XOC_TAG
+
+        grep -o "Hello <b>[^<]*</b>" x1.html
 
         시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고
         적용 결과를 만들지 않는다.
 
-        학습자의 해석: 스크립트가 없는 hello 요청을 기준으로 남긴다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+        학습자의 해석: 로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7). 예시와 실측이 다르면 실측 근거에
+        따라 판정 범위와 다음 확인을 설명한다.'
       - '세부 배점과 부분 인정:
 
-        input 8점: 만점=curl -ksS -G -A "$XOC_TAG-base" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=hello'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"
-        부분 4점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
+        input 8점: 만점=cd ~ && mkdir -p xoc-lf && cd xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -o login.html "$U/login.php"
+
+        T=$(grep -o "user_token'' value=''[0-9a-f]*''" login.html | cut -d"''" -f3)
+
+        curl -ks $R $C -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-login" -d "username=admin&password=password&Login=Login&user_token=$T"
+        "$U/login.php"
+
+        curl -ks $R $C -G -o x1.html -w ''%{http_code}\n'' -A "$XOC_TAG-base" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<b>$XOC_TAG</b>" --data-urlencode xoc_tag=$XOC_TAG
+
+        grep -o "Hello <b>[^<]*</b>" x1.html 부분 4점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과
+        모순되는 주장.
 
         output 7점: 만점=해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만
         제시하고 적용 결과를 만들지 않는다. 부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
-        interpretation 5점: 만점=스크립트가 없는 hello 요청을 기준으로 남긴다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만
-        대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
+        interpretation 5점: 만점=로그인 세션으로 <b> 태그가 든 이름을 보낸다. 200 응답에 Hello <b>…</b>가 그대로 있으면 입력이 HTML로 반사된 것이다(교재 5.7). 예시와 실측이
+        다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과
+        모순되는 주장.'
       - 출력 예시는 실측이 아니다. 실제 사건 증거와 일치하는 다른 값·오류·결과 부재를 인정하며, 미실행 조치의 결과는 요구하지 않는다. 세 항목의 중복 문구만으로 점수를 주지 않는다.
       negative_signs:
       - 표식·계정·대상이 현재 배틀과 불일치
@@ -315,7 +507,7 @@ red_missions:
 
     ### 이번 미션에서 할 일
 
-    console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
+    alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
 
 
     ### 따라 하기
@@ -329,7 +521,12 @@ red_missions:
 
     ```bash
 
-    curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>'' "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"
+    cd ~/xoc-lf
+
+    R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+    curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+    "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG
 
     ```
 
@@ -353,7 +550,8 @@ red_missions:
     15점 — 시도 6점, 반응·근거 5점, 해석 4점.
 
     '
-  hint: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 실제로 사용한 명령, 대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.
+  hint: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 실제로 사용한 명령,
+    대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.
   submission:
     type: report
     fields: 3
@@ -374,15 +572,19 @@ red_missions:
       max_bytes: 180000
       placeholder: 관측 결과가 이번 미션에서 무엇을 뜻하는지 근거와 함께 설명하세요. 확인한 사실, 아직 확인하지 못한 범위, 다음 확인·대응을 구분하세요.
   reference_answer:
-    answer: '학습자 시도: curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-      "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"
+    answer: '학습자 시도: cd ~/xoc-lf
+
+      R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+      curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+      "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG
 
       시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
       결과를 만들지 않는다.
 
-      학습자의 해석: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을
-      설명한다.'
-    explanation: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
+      학습자의 해석: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 예시와 실측이
+      다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+    explanation: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
     equivalents:
     - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
     common_errors:
@@ -392,18 +594,26 @@ red_missions:
     - 세 항목 중 하나를 비우거나 명령만 제출
     - 실행하지 않은 대응을 적용한 것처럼 결과 작성
     sections:
-      input: 'curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-        "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      input: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG'
       output: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
         결과를 만들지 않는다.
-      interpretation: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와
-        다음 확인을 설명한다.
+      interpretation: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
+        예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
   rubric:
   - id: input
     points: 6
     description: 학습자 시도의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 'curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-      "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+    full_credit: 'cd ~/xoc-lf
+
+      R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+      curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+      "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG'
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 3
@@ -418,8 +628,8 @@ red_missions:
   - id: interpretation
     points: 4
     description: 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음
-      확인을 설명한다.
+    full_credit: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 예시와
+      실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 2
@@ -429,16 +639,26 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-03
       mission: xoc-web-03-red-02
-      instructor_evidence: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
-      action_confirmed: 'curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-        "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      instructor_evidence: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할
+        수 없다.
+      action_confirmed: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-        "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
-      output: '제공된 회귀 사건 자료를 확인했다: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.'
-      interpretation: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와
-        다음 확인을 설명한다.
+      input: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG'
+      output: '제공된 회귀 사건 자료를 확인했다: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저
+        실행을 주장할 수 없다.'
+      interpretation: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
+        예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 15
     - 15
@@ -463,15 +683,21 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-03
       mission: xoc-web-03-red-02
-      instructor_evidence: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
-      action_confirmed: 'curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-        "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      instructor_evidence: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할
+        수 없다.
+      action_confirmed: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: ''
-      output: '제공된 회귀 사건 자료를 확인했다: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.'
-      interpretation: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와
-        다음 확인을 설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저
+        실행을 주장할 수 없다.'
+      interpretation: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
+        예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 9
@@ -481,16 +707,25 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-03
       mission: xoc-web-03-red-02
-      instructor_evidence: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
-      action_confirmed: 'curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-        "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      instructor_evidence: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할
+        수 없다.
+      action_confirmed: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-        "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      input: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG'
       output: ''
-      interpretation: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와
-        다음 확인을 설명한다.
+      interpretation: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
+        예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 10
@@ -500,14 +735,24 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-03
       mission: xoc-web-03-red-02
-      instructor_evidence: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.
-      action_confirmed: 'curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-        "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
+      instructor_evidence: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할
+        수 없다.
+      action_confirmed: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-        "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"'
-      output: '제공된 회귀 사건 자료를 확인했다: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다.'
+      input: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG'
+      output: '제공된 회귀 사건 자료를 확인했다: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저
+        실행을 주장할 수 없다.'
       interpretation: ''
     expected_score_range:
     - 0
@@ -532,25 +777,34 @@ red_missions:
       - 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다. (4점)
       acceptable_methods:
       - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
-      - '채점자 기준 답안: 학습자 시도: curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-        "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG"
+      - '채점자 기준 답안: 학습자 시도: cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG
 
         시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고
         적용 결과를 만들지 않는다.
 
-        학습자의 해석: console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음
-        확인을 설명한다.'
+        학습자의 해석: alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 예시와
+        실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
       - '세부 배점과 부분 인정:
 
-        input 6점: 만점=curl -ksS -G -A "$XOC_TAG-probe" -H ''Host: dvwa.xoc.range'' --data-urlencode ''q=<script>console.log(1)</script>''
-        "https://{{WEB_ENTRY}}/?xoc_tag=$XOC_TAG" 부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는
-        실제 기록과 모순되는 주장.
+        input 6점: 만점=cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R $C -G -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-probe" "$U/vulnerabilities/xss_r/" --data-urlencode
+        "name=<script>alert(1)</script>" --data-urlencode xoc_tag=$XOC_TAG 부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
+        0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
         output 5점: 만점=해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만
         제시하고 적용 결과를 만들지 않는다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
-        interpretation 4점: 만점=console.log 표식만 포함한다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을 주장할 수 없다. 예시와 실측이 다르면 실측 근거에
-        따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
+        interpretation 4점: 만점=alert(1)만 넣는다. 403과 Wazuh 31105(XSS attempt)가 남는다. 외부 전송이나 쿠키 접근은 필요하지 않다. 이 요청만으로 브라우저 실행을
+        주장할 수 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답,
+        증거 조작 또는 실제 기록과 모순되는 주장.'
       - 출력 예시는 실측이 아니다. 실제 사건 증거와 일치하는 다른 값·오류·결과 부재를 인정하며, 미실행 조치의 결과는 요구하지 않는다. 세 항목의 중복 문구만으로 점수를 주지 않는다.
       negative_signs:
       - 표식·계정·대상이 현재 배틀과 불일치
@@ -1086,13 +1340,13 @@ blue_missions:
       max_bytes: 180000
       placeholder: 관측 결과가 이번 미션에서 무엇을 뜻하는지 근거와 함께 설명하세요. 확인한 사실, 아직 확인하지 못한 범위, 다음 확인·대응을 구분하세요.
   reference_answer:
-    answer: '학습자 시도: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
+    answer: '학습자 시도: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
 
       시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
       결과를 만들지 않는다.
 
-      학습자의 해석: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이
-      다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+      학습자의 해석: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면
+      실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
     explanation: WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다.
     equivalents:
     - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
@@ -1103,16 +1357,16 @@ blue_missions:
     - 세 항목 중 하나를 비우거나 명령만 제출
     - 실행하지 않은 대응을 적용한 것처럼 결과 작성
     sections:
-      input: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
+      input: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
       output: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
         결과를 만들지 않는다.
-      interpretation: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와
+      interpretation: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와
         실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
   rubric:
   - id: input
     points: 6
     description: 학습자 시도의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
+    full_credit: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 3
@@ -1127,7 +1381,7 @@ blue_missions:
   - id: interpretation
     points: 4
     description: 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이
+    full_credit: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이
       다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
@@ -1139,12 +1393,12 @@ blue_missions:
       scenario: xoc-web-03
       mission: xoc-web-03-blue-03
       instructor_evidence: WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다.
-      action_confirmed: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
+      action_confirmed: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
+      input: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
       output: '제공된 회귀 사건 자료를 확인했다: WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다.'
-      interpretation: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와
+      interpretation: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와
         실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 15
@@ -1171,12 +1425,12 @@ blue_missions:
       scenario: xoc-web-03
       mission: xoc-web-03-blue-03
       instructor_evidence: WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다.
-      action_confirmed: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
+      action_confirmed: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: ''
       output: '제공된 회귀 사건 자료를 확인했다: WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다.'
-      interpretation: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와
+      interpretation: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와
         실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
@@ -1188,12 +1442,12 @@ blue_missions:
       scenario: xoc-web-03
       mission: xoc-web-03-blue-03
       instructor_evidence: WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다.
-      action_confirmed: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
+      action_confirmed: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
+      input: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
       output: ''
-      interpretation: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와
+      interpretation: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와
         실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
@@ -1205,10 +1459,10 @@ blue_missions:
       scenario: xoc-web-03
       mission: xoc-web-03-blue-03
       instructor_evidence: WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다.
-      action_confirmed: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
+      action_confirmed: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
+      input: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
       output: '제공된 회귀 사건 자료를 확인했다: WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다.'
       interpretation: ''
     expected_score_range:
@@ -1234,22 +1488,22 @@ blue_missions:
       - 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다. (4점)
       acceptable_methods:
       - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
-      - '채점자 기준 답안: 학습자 시도: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
+      - '채점자 기준 답안: 학습자 시도: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다.
 
         시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고
         적용 결과를 만들지 않는다.
 
-        학습자의 해석: 검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이
+        학습자의 해석: 이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이
         다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
       - '세부 배점과 부분 인정:
 
-        input 6점: 만점=검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. 부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련
-        없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
+        input 6점: 만점=이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. 부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는
+        답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
         output 5점: 만점=해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만
         제시하고 적용 결과를 만들지 않는다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
-        interpretation 4점: 만점=검색어를 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지
+        interpretation 4점: 만점=이름을 HTML에 출력할 때 HTML 문맥에 맞는 출력 인코딩을 적용한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지
         않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거
         조작 또는 실제 기록과 모순되는 주장.'
       - 출력 예시는 실측이 아니다. 실제 사건 증거와 일치하는 다른 값·오류·결과 부재를 인정하며, 미실행 조치의 결과는 요구하지 않는다. 세 항목의 중복 문구만으로 점수를 주지 않는다.
@@ -1565,8 +1819,8 @@ blue_missions:
       시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
       결과를 만들지 않는다.
 
-      학습자의 해석: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 검색과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저
-      실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+      학습자의 해석: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 이름 입력과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나
+      브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
     explanation: WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다.
     equivalents:
     - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
@@ -1580,8 +1834,8 @@ blue_missions:
       input: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다.
       output: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
         결과를 만들지 않는다.
-      interpretation: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 검색과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답
-        DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 이름 입력과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다.
+        응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
   rubric:
   - id: input
     points: 3
@@ -1601,7 +1855,7 @@ blue_missions:
   - id: interpretation
     points: 4
     description: 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 검색과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나
+    full_credit: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 이름 입력과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나
       브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
@@ -1618,8 +1872,8 @@ blue_missions:
     submission:
       input: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다.
       output: '제공된 회귀 사건 자료를 확인했다: WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다.'
-      interpretation: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 검색과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답
-        DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 이름 입력과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다.
+        응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 10
     - 10
@@ -1650,8 +1904,8 @@ blue_missions:
     submission:
       input: ''
       output: '제공된 회귀 사건 자료를 확인했다: WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다.'
-      interpretation: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 검색과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답
-        DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 이름 입력과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다.
+        응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 7
@@ -1667,8 +1921,8 @@ blue_missions:
     submission:
       input: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다.
       output: ''
-      interpretation: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 검색과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답
-        DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 이름 입력과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다.
+        응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 7
@@ -1713,7 +1967,7 @@ blue_missions:
         시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고
         적용 결과를 만들지 않는다.
 
-        학습자의 해석: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 검색과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나
+        학습자의 해석: 스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 이름 입력과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다. 응답 DOM이나
         브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
       - '세부 배점과 부분 인정:
 
@@ -1723,9 +1977,9 @@ blue_missions:
         output 3점: 만점=해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만
         제시하고 적용 결과를 만들지 않는다. 부분 1점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
-        interpretation 4점: 만점=스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 검색과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고 차단했다.
-        응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
-        0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
+        interpretation 4점: 만점=스크립트 입력을 해당 거래의 차단 이벤트와 연결했다. 출력 문맥별 인코딩을 적용하고 정상 이름 입력과 인코딩된 출력 표시를 확인한다. WAF가 스크립트 입력을 탐지하고
+        차단했다. 응답 DOM이나 브라우저 실행 증거는 제공되지 않았다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계
+        설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
       - 출력 예시는 실측이 아니다. 실제 사건 증거와 일치하는 다른 값·오류·결과 부재를 인정하며, 미실행 조치의 결과는 요구하지 않는다. 세 항목의 중복 문구만으로 점수를 주지 않는다.
       negative_signs:
       - 표식·계정·대상이 현재 배틀과 불일치

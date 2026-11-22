@@ -1,7 +1,7 @@
 id: xoc-web-05
 category: xoc-web-defense
-title: 로그인 실패와 관리자 경로 노출
-description: '로그인 실패와 /admin 접근이 같은 출발지에서 보인다. Red는 제한된 실패 시도와 경로 접근을 각각 남기고 Blue는 인증 성공과 구분해 대응한다.
+title: 로그인 실패와 설정 파일 노출
+description: '로그인 실패와 설정 견본 파일(config) 접근이 같은 출발지에서 보인다. Red는 제한된 실패 시도와 경로 접근을 각각 남기고 Blue는 인증 성공과 구분해 대응한다.
 
 
   로그인 페이지 접근은 로그인 성공이 아니다. 실패 시도 횟수·계정·출발지·시간과 실제 인증 결과를 분리하고, 관리 기능 접근 정책을 별도로 검토한다.
@@ -11,8 +11,8 @@ description: '로그인 실패와 /admin 접근이 같은 출발지에서 보인
 difficulty: medium
 time_limit: 3600
 battle_type: 1v1
-content_version: 0.2.0
-review_status: authored-awaiting-live-validation
+content_version: 0.3.0
+review_status: core-validated-2026-11-22
 academy:
   course: wazuh-threat-hunting
   lessons:
@@ -39,7 +39,7 @@ academy:
   - 191
   public_page_limit: 339
 briefing:
-  story: 로그인 실패와 /admin 접근이 같은 출발지에서 보인다. Red는 제한된 실패 시도와 경로 접근을 각각 남기고 Blue는 인증 성공과 구분해 대응한다.
+  story: 로그인 실패와 설정 견본 파일(config) 접근이 같은 출발지에서 보인다. Red는 제한된 실패 시도와 경로 접근을 각각 남기고 Blue는 인증 성공과 구분해 대응한다.
   concept: 로그인 페이지 접근은 로그인 성공이 아니다. 실패 시도 횟수·계정·출발지·시간과 실제 인증 결과를 분리하고, 관리 기능 접근 정책을 별도로 검토한다.
   entry: Red 2개 → Blue 3개 → Purple 2개를 순서대로 진행합니다.
   learner_level: 처음 로그를 읽는 학습자
@@ -68,10 +68,11 @@ instructor_setup:
   - tw2 target/attacker 인프라와 Assessor 연결, 시각 동기화
   - Wazuh native 경보와 원본 접근, 학습자별 대상 필터
   - 한 배틀에 고유한 학습자 태그 및 실행 시각 기록
-  - dvwa.xoc.range 및 training.xoc.test 가상 호스트를 실습 웹 진입에 연결
-  - /login·/admin·/upload 등 필요한 교육 타깃은 강좌별로 준비; Core 설치 검증 타깃으로 대체하지 않음
+  - dvwa.xoc.range 가상 호스트를 실습 웹 진입({{WEB_ENTRY}})에 연결하고 DVWA 데이터베이스 생성과 보안 수준 low를 확인(교재 5.2)
+  - RED는 DVWA 실습 계정(admin)으로 로그인한 세션으로 sqli·xss_r·fi·brute·upload·exec 화면을 공격한다(교재 5~7장). 다른 대상으로 바꾸지 않음
   execution_status: 실습 인프라에서 교관이 사전 재현한 후 학생 실행을 연다. 이번 패키지는 채점 계약과 학습 콘텐츠이며 Core에서 실행하지 않는다.
-  cleanup: 배틀 스냅샷 복원. 스냅샷 없이 진행했다면 해당 시나리오가 만든 계정·키·/tmp 파일·주석·리스너만 변경 기록과 지문을 확인해 제거한다. 기존 자료는 보존한다.
+  cleanup: 배틀 스냅샷 복원. 스냅샷 없이 진행했다면 해당 시나리오가 만든 계정·키·/tmp 파일·주석·리스너만 변경 기록과 지문을 확인해 제거한다. 기존 자료는 보존한다. 공격자 VM의 ~/xoc-lf 폴더와,
+    DVWA hackable/uploads에 올린 태그 이름 파일을 지운다.
 red_missions:
 - id: xoc-web-05-red-01
   order: 1
@@ -80,51 +81,22 @@ red_missions:
   target_vm: web
   assess_target: opponent
   points: 20
-  instruction: '## RED · 실습 계정에 실패 요청 3회 보내기
-
-
-    ### 이번 미션에서 할 일
-
-    정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다.
-
-
-    ### 따라 하기
-
-    1. 외부 공격자 VM {{ATTACKER_IP}}의 터미널을 엽니다.
-
-    2. 실습 시작 시 기록한 태그를 사용합니다. 예: `export XOC_TAG=xoc-web-05-student01`. student01은 본인 실습 ID로 바꾸세요.
-
-    3. 아래 명령을 한 번 수행합니다.
-
-
-    ```bash
-
-    for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-    "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done
-
-    ```
-
-    4. 화면에 실제 결과가 나왔는지 확인한 뒤, 실행한 명령과 시도 과정을 학습자 시도에, 실제 출력과 오류를 시스템 반응에 기록합니다. 결과가 예시와 다르면 명령을 반복해 결과를 꾸미지 말고 교관과 환경을 확인합니다.
-
-
-    ### 세 항목으로 기록하기
-
-    1. **학습자 시도** — 실제로 사용한 명령, 대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.
-
-    2. **시스템 반응** — 실제 출력·오류·검색 결과·원본 로그와 필요한 캡처를 모두 기록하세요. 시각·대상·표식과 출처를 함께 남기고, 결과가 없으면 확인한 범위와 수집 상태를 적으세요.
-
-    3. **학습자의 해석** — 관측 결과가 이번 미션에서 무엇을 뜻하는지 근거와 함께 설명하세요. 확인한 사실, 아직 확인하지 못한 범위, 다음 확인·대응을 구분하세요.
-
-
-    작성 중에는 자동으로 임시 저장됩니다. 세 항목을 확인한 뒤 **미션 등록**을 누르세요. 여러 번 시도했다면 그 과정과 결과를 모두 남겨도 됩니다.
-
-
-    ### 배점
-
-    20점 — 시도 8점, 반응·근거 7점, 해석 5점.
-
-    '
-  hint: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다. 실제로 사용한 명령, 대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.
+  instruction: "## RED · 실습 계정에 실패 요청 3회 보내기\n\n### 이번 미션에서 할 일\n로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고\
+    \ 본문에 incorrect가 있다(교재 6.5). 계정 수나 시도 범위를 늘릴 필요가 없다.\n\n### 따라 하기\n1. 외부 공격자 VM {{ATTACKER_IP}}의 터미널을 엽니다.\n2. 실습 시작 시\
+    \ 기록한 태그를 사용합니다. 예: `export XOC_TAG=xoc-web-05-student01`. student01은 본인 실습 ID로 바꾸세요.\n3. 아래 명령을 한 번 수행합니다.\n\n```bash\n\
+    cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar -c jar\"; U=https://dvwa.xoc.range\n\
+    curl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token' value='[0-9a-f]*'\" login.html | cut -d\"'\"\
+    \ -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\" -d \"username=admin&password=password&Login=Login&user_token=$T\"\
+    \ \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2 xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code} '\
+    \ -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\" --data-urlencode username=admin --data-urlencode password=$p --data-urlencode\
+    \ Login=Login --data-urlencode xoc_tag=$XOC_TAG\n  grep -c \"incorrect\" b.html; sleep 1\ndone\n```\n4. 화면에 실제 결과가 나왔는지\
+    \ 확인한 뒤, 실행한 명령과 시도 과정을 학습자 시도에, 실제 출력과 오류를 시스템 반응에 기록합니다. 결과가 예시와 다르면 명령을 반복해 결과를 꾸미지 말고 교관과 환경을 확인합니다.\n\n### 세 항목으로\
+    \ 기록하기\n1. **학습자 시도** — 실제로 사용한 명령, 대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.\n2. **시스템 반응** — 실제 출력·오류·검색 결과·원본 로그와 필요한 캡처를 모두 기록하세요.\
+    \ 시각·대상·표식과 출처를 함께 남기고, 결과가 없으면 확인한 범위와 수집 상태를 적으세요.\n3. **학습자의 해석** — 관측 결과가 이번 미션에서 무엇을 뜻하는지 근거와 함께 설명하세요. 확인한 사실, 아직\
+    \ 확인하지 못한 범위, 다음 확인·대응을 구분하세요.\n\n작성 중에는 자동으로 임시 저장됩니다. 세 항목을 확인한 뒤 **미션 등록**을 누르세요. 여러 번 시도했다면 그 과정과 결과를 모두 남겨도 됩니다.\n\
+    \n### 배점\n20점 — 시도 8점, 반응·근거 7점, 해석 5점.\n"
+  hint: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나 시도 범위를 늘릴 필요가 없다. 실제로
+    사용한 명령, 대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.
   submission:
     type: report
     fields: 3
@@ -145,14 +117,17 @@ red_missions:
       max_bytes: 180000
       placeholder: 관측 결과가 이번 미션에서 무엇을 뜻하는지 근거와 함께 설명하세요. 확인한 사실, 아직 확인하지 못한 범위, 다음 확인·대응을 구분하세요.
   reference_answer:
-    answer: '학습자 시도: for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-      "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done
-
-      시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
-      결과를 만들지 않는다.
-
-      학습자의 해석: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
-    explanation: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다.
+    answer: "학습자 시도: cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar -c\
+      \ jar\"; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token' value='[0-9a-f]*'\"\
+      \ login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\" -d \"username=admin&password=password&Login=Login&user_token=$T\"\
+      \ \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2 xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code}\
+      \ ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\" --data-urlencode username=admin --data-urlencode password=$p\
+      \ --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n  grep -c \"incorrect\" b.html; sleep 1\ndone\n시스템\
+      \ 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용\
+      \ 결과를 만들지 않는다.\n학습자의 해석: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정\
+      \ 수나 시도 범위를 늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다."
+    explanation: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나 시도 범위를 늘릴
+      필요가 없다.
     equivalents:
     - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
     common_errors:
@@ -162,17 +137,26 @@ red_missions:
     - 세 항목 중 하나를 비우거나 명령만 제출
     - 실행하지 않은 대응을 적용한 것처럼 결과 작성
     sections:
-      input: 'for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-        "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done'
+      input: "cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar -c jar\"\
+        ; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token' value='[0-9a-f]*'\"\
+        \ login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\" -d \"username=admin&password=password&Login=Login&user_token=$T\"\
+        \ \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2 xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code}\
+        \ ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\" --data-urlencode username=admin --data-urlencode password=$p\
+        \ --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n  grep -c \"incorrect\" b.html; sleep 1\ndone"
       output: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
         결과를 만들지 않는다.
-      interpretation: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나 시도 범위를
+        늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
   rubric:
   - id: input
     points: 8
     description: 학습자 시도의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 'for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-      "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done'
+    full_credit: "cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar -c jar\"\
+      ; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token' value='[0-9a-f]*'\"\
+      \ login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\" -d \"username=admin&password=password&Login=Login&user_token=$T\"\
+      \ \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2 xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code}\
+      \ ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\" --data-urlencode username=admin --data-urlencode password=$p\
+      \ --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n  grep -c \"incorrect\" b.html; sleep 1\ndone"
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 4
@@ -187,7 +171,8 @@ red_missions:
   - id: interpretation
     points: 5
     description: 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+    full_credit: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나 시도 범위를 늘릴
+      필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 2
@@ -197,15 +182,26 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-red-01
-      instructor_evidence: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다.
-      action_confirmed: 'for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-        "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done'
+      instructor_evidence: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나
+        시도 범위를 늘릴 필요가 없다.
+      action_confirmed: "cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar\
+        \ -c jar\"; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token' value='[0-9a-f]*'\"\
+        \ login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\" -d \"username=admin&password=password&Login=Login&user_token=$T\"\
+        \ \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2 xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code}\
+        \ ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\" --data-urlencode username=admin --data-urlencode password=$p\
+        \ --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n  grep -c \"incorrect\" b.html; sleep 1\ndone"
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-        "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done'
-      output: '제공된 회귀 사건 자료를 확인했다: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다.'
-      interpretation: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      input: "cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar -c jar\"\
+        ; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token' value='[0-9a-f]*'\"\
+        \ login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\" -d \"username=admin&password=password&Login=Login&user_token=$T\"\
+        \ \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2 xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code}\
+        \ ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\" --data-urlencode username=admin --data-urlencode password=$p\
+        \ --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n  grep -c \"incorrect\" b.html; sleep 1\ndone"
+      output: '제공된 회귀 사건 자료를 확인했다: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5).
+        계정 수나 시도 범위를 늘릴 필요가 없다.'
+      interpretation: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나 시도 범위를
+        늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 20
     - 20
@@ -230,14 +226,21 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-red-01
-      instructor_evidence: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다.
-      action_confirmed: 'for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-        "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done'
+      instructor_evidence: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나
+        시도 범위를 늘릴 필요가 없다.
+      action_confirmed: "cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar\
+        \ -c jar\"; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token' value='[0-9a-f]*'\"\
+        \ login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\" -d \"username=admin&password=password&Login=Login&user_token=$T\"\
+        \ \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2 xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code}\
+        \ ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\" --data-urlencode username=admin --data-urlencode password=$p\
+        \ --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n  grep -c \"incorrect\" b.html; sleep 1\ndone"
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: ''
-      output: '제공된 회귀 사건 자료를 확인했다: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다.'
-      interpretation: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5).
+        계정 수나 시도 범위를 늘릴 필요가 없다.'
+      interpretation: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나 시도 범위를
+        늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 12
@@ -247,15 +250,25 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-red-01
-      instructor_evidence: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다.
-      action_confirmed: 'for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-        "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done'
+      instructor_evidence: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나
+        시도 범위를 늘릴 필요가 없다.
+      action_confirmed: "cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar\
+        \ -c jar\"; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token' value='[0-9a-f]*'\"\
+        \ login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\" -d \"username=admin&password=password&Login=Login&user_token=$T\"\
+        \ \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2 xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code}\
+        \ ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\" --data-urlencode username=admin --data-urlencode password=$p\
+        \ --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n  grep -c \"incorrect\" b.html; sleep 1\ndone"
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-        "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done'
+      input: "cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar -c jar\"\
+        ; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token' value='[0-9a-f]*'\"\
+        \ login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\" -d \"username=admin&password=password&Login=Login&user_token=$T\"\
+        \ \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2 xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code}\
+        \ ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\" --data-urlencode username=admin --data-urlencode password=$p\
+        \ --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n  grep -c \"incorrect\" b.html; sleep 1\ndone"
       output: ''
-      interpretation: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나 시도 범위를
+        늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 13
@@ -265,14 +278,24 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-red-01
-      instructor_evidence: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다.
-      action_confirmed: 'for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-        "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done'
+      instructor_evidence: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나
+        시도 범위를 늘릴 필요가 없다.
+      action_confirmed: "cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar\
+        \ -c jar\"; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token' value='[0-9a-f]*'\"\
+        \ login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\" -d \"username=admin&password=password&Login=Login&user_token=$T\"\
+        \ \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2 xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code}\
+        \ ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\" --data-urlencode username=admin --data-urlencode password=$p\
+        \ --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n  grep -c \"incorrect\" b.html; sleep 1\ndone"
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-        "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done'
-      output: '제공된 회귀 사건 자료를 확인했다: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다.'
+      input: "cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar -c jar\"\
+        ; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token' value='[0-9a-f]*'\"\
+        \ login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\" -d \"username=admin&password=password&Login=Login&user_token=$T\"\
+        \ \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2 xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code}\
+        \ ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\" --data-urlencode username=admin --data-urlencode password=$p\
+        \ --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n  grep -c \"incorrect\" b.html; sleep 1\ndone"
+      output: '제공된 회귀 사건 자료를 확인했다: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5).
+        계정 수나 시도 범위를 늘릴 필요가 없다.'
       interpretation: ''
     expected_score_range:
     - 0
@@ -297,24 +320,27 @@ red_missions:
       - 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다. (5점)
       acceptable_methods:
       - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
-      - '채점자 기준 답안: 학습자 시도: for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data
-        ''username=xoc-student&password=xoc-invalid&Login=Login'' "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done
-
-        시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고
-        적용 결과를 만들지 않는다.
-
-        학습자의 해석: 정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
-      - '세부 배점과 부분 인정:
-
-        input 8점: 만점=for n in 1 2 3; do curl -ksS -o /dev/null -A "$XOC_TAG-login" -H ''Host: dvwa.xoc.range'' --data ''username=xoc-student&password=xoc-invalid&Login=Login''
-        "https://{{WEB_ENTRY}}/login.php?xoc_tag=$XOC_TAG"; sleep 1; done 부분 4점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력,
-        관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
-
-        output 7점: 만점=해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만
-        제시하고 적용 결과를 만들지 않는다. 부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
-
-        interpretation 5점: 만점=정해진 실습 계정에 틀린 비밀번호를 3회 보낸다. 계정 수나 시도 범위를 늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
-        부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
+      - "채점자 기준 답안: 학습자 시도: cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b\
+        \ jar -c jar\"; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token'\
+        \ value='[0-9a-f]*'\" login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\"\
+        \ -d \"username=admin&password=password&Login=Login&user_token=$T\" \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2\
+        \ xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code} ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\"\
+        \ --data-urlencode username=admin --data-urlencode password=$p --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n\
+        \  grep -c \"incorrect\" b.html; sleep 1\ndone\n시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한\
+        \ 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다.\n학습자의 해석: 로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를\
+        \ 3회 보낸다. 응답은 모두 200이고 본문에 incorrect가 있다(교재 6.5). 계정 수나 시도 범위를 늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다."
+      - "세부 배점과 부분 인정:\ninput 8점: 만점=cd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"\
+        ; C=\"-b jar -c jar\"; U=https://dvwa.xoc.range\ncurl -ks $R $C -o login.html \"$U/login.php\"\nT=$(grep -o \"user_token'\
+        \ value='[0-9a-f]*'\" login.html | cut -d\"'\" -f3)\ncurl -ks $R $C -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-login\"\
+        \ -d \"username=admin&password=password&Login=Login&user_token=$T\" \"$U/login.php\"\nfor p in xoc-wrong-1 xoc-wrong-2\
+        \ xoc-wrong-3; do\n  curl -ks $R $C -G -o b.html -w '%{http_code} ' -A \"$XOC_TAG-login\" \"$U/vulnerabilities/brute/\"\
+        \ --data-urlencode username=admin --data-urlencode password=$p --data-urlencode Login=Login --data-urlencode xoc_tag=$XOC_TAG\n\
+        \  grep -c \"incorrect\" b.html; sleep 1\ndone 부분 4점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거\
+        \ 조작 또는 실제 기록과 모순되는 주장.\noutput 7점: 만점=해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를\
+        \ 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다. 부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답,\
+        \ 증거 조작 또는 실제 기록과 모순되는 주장.\ninterpretation 5점: 만점=로그인 세션으로 Brute Force 화면에 admin의 틀린 비밀번호를 3회 보낸다. 응답은 모두 200이고 본문에\
+        \ incorrect가 있다(교재 6.5). 계정 수나 시도 범위를 늘릴 필요가 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거\
+        \ 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장."
       - 출력 예시는 실측이 아니다. 실제 사건 증거와 일치하는 다른 값·오류·결과 부재를 인정하며, 미실행 조치의 결과는 요구하지 않는다. 세 항목의 중복 문구만으로 점수를 주지 않는다.
       negative_signs:
       - 표식·계정·대상이 현재 배틀과 불일치
@@ -326,17 +352,17 @@ red_missions:
       - 미실행 정책의 효과 또는 예시 로그를 실측으로 주장
 - id: xoc-web-05-red-02
   order: 2
-  title: RED · 관리 경로 접근 결과 남기기
+  title: RED · 설정 견본 파일 접근 결과 남기기
   learning_role: red
   target_vm: web
   assess_target: opponent
   points: 15
-  instruction: '## RED · 관리 경로 접근 결과 남기기
+  instruction: '## RED · 설정 견본 파일 접근 결과 남기기
 
 
     ### 이번 미션에서 할 일
 
-    /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다.
+    config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고 단정하지 않는다.
 
 
     ### 따라 하기
@@ -350,7 +376,13 @@ red_missions:
 
     ```bash
 
-    curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"
+    cd ~/xoc-lf
+
+    R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+    curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+    curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"
 
     ```
 
@@ -374,7 +406,8 @@ red_missions:
     15점 — 시도 6점, 반응·근거 5점, 해석 4점.
 
     '
-  hint: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다. 실제로 사용한 명령, 대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.
+  hint: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고 단정하지 않는다. 실제로 사용한 명령,
+    대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.
   submission:
     type: report
     fields: 3
@@ -395,13 +428,20 @@ red_missions:
       max_bytes: 180000
       placeholder: 관측 결과가 이번 미션에서 무엇을 뜻하는지 근거와 함께 설명하세요. 확인한 사실, 아직 확인하지 못한 범위, 다음 확인·대응을 구분하세요.
   reference_answer:
-    answer: '학습자 시도: curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"
+    answer: '학습자 시도: cd ~/xoc-lf
+
+      R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+      curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+      curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"
 
       시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
       결과를 만들지 않는다.
 
-      학습자의 해석: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
-    explanation: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다.
+      학습자의 해석: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고 단정하지 않는다. 예시와
+      실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+    explanation: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고 단정하지 않는다.
     equivalents:
     - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
     common_errors:
@@ -411,16 +451,28 @@ red_missions:
     - 세 항목 중 하나를 비우거나 명령만 제출
     - 실행하지 않은 대응을 적용한 것처럼 결과 작성
     sections:
-      input: 'curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"'
+      input: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+        curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"'
       output: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
         결과를 만들지 않는다.
-      interpretation: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음
-        확인을 설명한다.
+      interpretation: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고 단정하지
+        않는다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
   rubric:
   - id: input
     points: 6
     description: 학습자 시도의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 'curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"'
+    full_credit: 'cd ~/xoc-lf
+
+      R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+      curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+      curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"'
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 3
@@ -435,8 +487,8 @@ red_missions:
   - id: interpretation
     points: 4
     description: 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을
-      설명한다.
+    full_credit: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고 단정하지 않는다.
+      예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 2
@@ -446,14 +498,28 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-red-02
-      instructor_evidence: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다.
-      action_confirmed: 'curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"'
+      instructor_evidence: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고
+        단정하지 않는다.
+      action_confirmed: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+        curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"'
-      output: '제공된 회귀 사건 자료를 확인했다: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다.'
-      interpretation: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음
-        확인을 설명한다.
+      input: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+        curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"'
+      output: '제공된 회귀 사건 자료를 확인했다: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제
+        계정이라고 단정하지 않는다.'
+      interpretation: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고 단정하지
+        않는다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 15
     - 15
@@ -478,14 +544,22 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-red-02
-      instructor_evidence: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다.
-      action_confirmed: 'curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"'
+      instructor_evidence: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고
+        단정하지 않는다.
+      action_confirmed: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+        curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: ''
-      output: '제공된 회귀 사건 자료를 확인했다: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다.'
-      interpretation: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음
-        확인을 설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제
+        계정이라고 단정하지 않는다.'
+      interpretation: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고 단정하지
+        않는다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 9
@@ -495,14 +569,27 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-red-02
-      instructor_evidence: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다.
-      action_confirmed: 'curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"'
+      instructor_evidence: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고
+        단정하지 않는다.
+      action_confirmed: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+        curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"'
+      input: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+        curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"'
       output: ''
-      interpretation: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음
-        확인을 설명한다.
+      interpretation: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고 단정하지
+        않는다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 10
@@ -512,12 +599,26 @@ red_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-red-02
-      instructor_evidence: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다.
-      action_confirmed: 'curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"'
+      instructor_evidence: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고
+        단정하지 않는다.
+      action_confirmed: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+        curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"'
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: 'curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"'
-      output: '제공된 회귀 사건 자료를 확인했다: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다.'
+      input: 'cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+        curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"'
+      output: '제공된 회귀 사건 자료를 확인했다: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제
+        계정이라고 단정하지 않는다.'
       interpretation: ''
     expected_score_range:
     - 0
@@ -534,31 +635,44 @@ red_missions:
         pattern: xoc-web-05
         since_sec: 3600
     semantic:
-      intent: RED 역할의 RED · 관리 경로 접근 결과 남기기. 학습자 시도·시스템 반응·학습자의 해석을 각각 평가하고 실제 사건 증거로 연결한다. 로그인 페이지 접근은 로그인 성공이 아니다. 실패 시도
-        횟수·계정·출발지·시간과 실제 인증 결과를 분리하고, 관리 기능 접근 정책을 별도로 검토한다.
+      intent: RED 역할의 RED · 설정 견본 파일 접근 결과 남기기. 학습자 시도·시스템 반응·학습자의 해석을 각각 평가하고 실제 사건 증거로 연결한다. 로그인 페이지 접근은 로그인 성공이 아니다. 실패
+        시도 횟수·계정·출발지·시간과 실제 인증 결과를 분리하고, 관리 기능 접근 정책을 별도로 검토한다.
       success_criteria:
       - 학습자 시도의 미션 적합성과 실제 증거 연결을 평가한다. (6점)
       - 시스템 반응의 미션 적합성과 실제 증거 연결을 평가한다. (5점)
       - 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다. (4점)
       acceptable_methods:
       - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
-      - '채점자 기준 답안: 학습자 시도: curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"
+      - '채점자 기준 답안: 학습자 시도: cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+        curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"
 
         시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고
         적용 결과를 만들지 않는다.
 
-        학습자의 해석: /admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을
-        설명한다.'
+        학습자의 해석: config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고 단정하지 않는다.
+        예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
       - '세부 배점과 부분 인정:
 
-        input 6점: 만점=curl -ksS -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-admin" -H ''Host: dvwa.xoc.range'' "https://{{WEB_ENTRY}}/admin?xoc_tag=$XOC_TAG"
+        input 6점: 만점=cd ~/xoc-lf
+
+        R="--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}"; C="-b jar -c jar"; U=https://dvwa.xoc.range
+
+        curl -ks $R -o /dev/null -w ''%{http_code} %{content_type}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.dist?xoc_tag=$XOC_TAG"
+
+        curl -ks $R -o /dev/null -w ''%{http_code}\n'' -A "$XOC_TAG-config" "$U/config/config.inc.php.bak?xoc_tag=$XOC_TAG"
         부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
         output 5점: 만점=해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만
         제시하고 적용 결과를 만들지 않는다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
-        interpretation 4점: 만점=/admin의 HTTP 상태를 관측한다. 200 로그인 폼이나 302 리다이렉트만으로 관리자 인증 성공을 주장하면 안 된다. 예시와 실측이 다르면 실측 근거에 따라
-        판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
+        interpretation 4점: 만점=config.inc.php.dist(200, DB 접속 설정 견본 노출)와 .bak(403, CRS 920440)을 비교한다(교재 6.2). 견본의 값이 실제 계정이라고
+        단정하지 않는다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답,
+        증거 조작 또는 실제 기록과 모순되는 주장.'
       - 출력 예시는 실측이 아니다. 실제 사건 증거와 일치하는 다른 값·오류·결과 부재를 인정하며, 미실행 조치의 결과는 요구하지 않는다. 세 항목의 중복 문구만으로 점수를 주지 않는다.
       negative_signs:
       - 표식·계정·대상이 현재 배틀과 불일치
@@ -638,8 +752,10 @@ blue_missions:
       시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
       결과를 만들지 않는다.
 
-      학습자의 해석: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
-    explanation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      학습자의 해석: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+      확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+    explanation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+      확인한다. 성공 로그인은 없다.
     equivalents:
     - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
     common_errors:
@@ -652,8 +768,8 @@ blue_missions:
       input: full_log:"xoc-web-05"
       output: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
         결과를 만들지 않는다.
-      interpretation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을
-        설명한다.
+      interpretation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
   rubric:
   - id: input
     points: 6
@@ -673,7 +789,8 @@ blue_missions:
   - id: interpretation
     points: 4
     description: 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+    full_credit: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+      확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 2
@@ -683,14 +800,16 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-01
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: full_log:"xoc-web-05"
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: full_log:"xoc-web-05"
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
-      interpretation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을
-        설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
+      interpretation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 15
     - 15
@@ -715,14 +834,16 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-01
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: full_log:"xoc-web-05"
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: ''
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
-      interpretation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을
-        설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
+      interpretation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 9
@@ -732,14 +853,15 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-01
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: full_log:"xoc-web-05"
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: full_log:"xoc-web-05"
       output: ''
-      interpretation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을
-        설명한다.
+      interpretation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 10
@@ -749,12 +871,14 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-01
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: full_log:"xoc-web-05"
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: full_log:"xoc-web-05"
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
       interpretation: ''
     expected_score_range:
     - 0
@@ -784,7 +908,8 @@ blue_missions:
         시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고
         적용 결과를 만들지 않는다.
 
-        학습자의 해석: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+        학습자의 해석: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
       - '세부 배점과 부분 인정:
 
         input 6점: 만점=full_log:"xoc-web-05" 부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과
@@ -793,8 +918,9 @@ blue_missions:
         output 5점: 만점=해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만
         제시하고 적용 결과를 만들지 않는다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
-        interpretation 4점: 만점=관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와
-        다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
+        interpretation 4점: 만점=설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속
+        로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이
+        불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
       - 출력 예시는 실측이 아니다. 실제 사건 증거와 일치하는 다른 값·오류·결과 부재를 인정하며, 미실행 조치의 결과는 요구하지 않는다. 세 항목의 중복 문구만으로 점수를 주지 않는다.
       negative_signs:
       - 표식·계정·대상이 현재 배틀과 불일치
@@ -816,14 +942,14 @@ blue_missions:
 
     ### 이번 미션에서 할 일
 
-    관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
+    설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
 
 
     ### 따라 하기
 
     1. 앞 미션의 검색 결과에서 본인 태그·계정과 해당 요청/행위 시각이 맞는 이벤트를 펼칩니다.
 
-    2. JSON 또는 원본 로그에서 관리 경로의 HTTP 상태가 담긴 줄을 찾습니다. 별도 이벤트를 합쳐 값을 만들지 않습니다.
+    2. JSON 또는 원본 로그에서 설정 파일 요청의 HTTP 상태가 담긴 줄을 찾습니다. 별도 이벤트를 합쳐 값을 만들지 않습니다.
 
     3. 확인에 사용한 검색과 절차를 기록하고, 관련 원본 이벤트와 전후 로그를 시스템 반응에 함께 붙여넣습니다. 사건 자료의 예시값 302는 형식 설명이며, 실측값이 다르면 실제 줄을 제출합니다.
 
@@ -845,7 +971,7 @@ blue_missions:
     15점 — 시도 6점, 반응·근거 5점, 해석 4점.
 
     '
-  hint: 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다. 어떤 검색·필터·이벤트 상세 화면을 확인했는지 순서대로 적으세요.
+  hint: 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다. 어떤 검색·필터·이벤트 상세 화면을 확인했는지 순서대로 적으세요.
   submission:
     type: report
     fields: 3
@@ -866,13 +992,16 @@ blue_missions:
       max_bytes: 180000
       placeholder: 관측 결과가 이번 미션에서 무엇을 뜻하는지 근거와 함께 설명하세요. 확인한 사실, 아직 확인하지 못한 범위, 다음 확인·대응을 구분하세요.
   reference_answer:
-    answer: '학습자 시도: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
+    answer: '학습자 시도: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를
+      수집합니다.
 
-      시스템 반응: 필수 관측 필드: 관리 경로의 HTTP 상태=302; 출처=본인 배틀의 원본 이벤트. 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한
-      검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다.
+      시스템 반응: 필수 관측 필드: 설정 파일 요청의 HTTP 상태=.dist 200, .bak 403; 출처=본인 배틀의 원본 이벤트. 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를
+      제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다.
 
-      학습자의 해석: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
-    explanation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      학습자의 해석: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+      확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+    explanation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+      확인한다. 성공 로그인은 없다.
     equivalents:
     - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
     common_errors:
@@ -882,31 +1011,32 @@ blue_missions:
     - 세 항목 중 하나를 비우거나 명령만 제출
     - 실행하지 않은 대응을 적용한 것처럼 결과 작성
     sections:
-      input: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
-      output: '필수 관측 필드: 관리 경로의 HTTP 상태=302; 출처=본인 배틀의 원본 이벤트. 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한
-        검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다.'
-      interpretation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을
-        설명한다.
+      input: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
+      output: '필수 관측 필드: 설정 파일 요청의 HTTP 상태=.dist 200, .bak 403; 출처=본인 배틀의 원본 이벤트. 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를
+        제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다.'
+      interpretation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
   rubric:
   - id: input
     points: 6
     description: 학습자 시도의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
+    full_credit: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 3
   - id: output
     points: 5
     description: 시스템 반응의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: '필수 관측 필드: 관리 경로의 HTTP 상태=302; 출처=본인 배틀의 원본 이벤트. 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도
-      확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다.'
+    full_credit: '필수 관측 필드: 설정 파일 요청의 HTTP 상태=.dist 200, .bak 403; 출처=본인 배틀의 원본 이벤트. 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를
+      제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다.'
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 2
   - id: interpretation
     points: 4
     description: 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+    full_credit: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+      확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 2
@@ -916,15 +1046,17 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-02
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
-      action_confirmed: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를
-        수집합니다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
+      action_confirmed: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와
+        이벤트를 수집합니다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
-      interpretation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을
-        설명한다.
+      input: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
+      interpretation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 15
     - 15
@@ -949,15 +1081,17 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-02
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
-      action_confirmed: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를
-        수집합니다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
+      action_confirmed: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와
+        이벤트를 수집합니다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: ''
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
-      interpretation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을
-        설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
+      interpretation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 9
@@ -967,15 +1101,16 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-02
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
-      action_confirmed: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를
-        수집합니다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
+      action_confirmed: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와
+        이벤트를 수집합니다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
+      input: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
       output: ''
-      interpretation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을
-        설명한다.
+      interpretation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 10
@@ -985,13 +1120,15 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-02
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
-      action_confirmed: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를
-        수집합니다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
+      action_confirmed: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와
+        이벤트를 수집합니다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
-      input: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
+      input: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
       interpretation: ''
     expected_score_range:
     - 0
@@ -1016,24 +1153,26 @@ blue_missions:
       - 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다. (4점)
       acceptable_methods:
       - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
-      - '채점자 기준 답안: 학습자 시도: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와
-        이벤트를 수집합니다.
+      - '채점자 기준 답안: 학습자 시도: xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본
+        로그와 이벤트를 수집합니다.
 
-        시스템 반응: 필수 관측 필드: 관리 경로의 HTTP 상태=302; 출처=본인 배틀의 원본 이벤트. 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한
-        검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다.
+        시스템 반응: 필수 관측 필드: 설정 파일 요청의 HTTP 상태=.dist 200, .bak 403; 출처=본인 배틀의 원본 이벤트. 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를
+        제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다.
 
-        학습자의 해석: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+        학습자의 해석: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
       - '세부 배점과 부분 인정:
 
-        input 6점: 만점=xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 관리 경로의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를 수집합니다.
-        부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
+        input 6점: 만점=xoc-web-05의 본인 실습 태그·대상·시간으로 조회하고 요구된 필드를 원본 이벤트에서 확인하는 절차. 설정 파일 요청의 HTTP 상태를 확인할 수 있는 관련 원본 로그와 이벤트를
+        수집합니다. 부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
-        output 5점: 만점=필수 관측 필드: 관리 경로의 HTTP 상태=302; 출처=본인 배틀의 원본 이벤트. 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과
-        부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
-        0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
+        output 5점: 만점=필수 관측 필드: 설정 파일 요청의 HTTP 상태=.dist 200, .bak 403; 출처=본인 배틀의 원본 이벤트. 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와
+        시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용 결과를 만들지 않는다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거
+        또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
-        interpretation 4점: 만점=관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와
-        다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
+        interpretation 4점: 만점=설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속
+        로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이
+        불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
       - 출력 예시는 실측이 아니다. 실제 사건 증거와 일치하는 다른 값·오류·결과 부재를 인정하며, 미실행 조치의 결과는 요구하지 않는다. 세 항목의 중복 문구만으로 점수를 주지 않는다.
       negative_signs:
       - 표식·계정·대상이 현재 배틀과 불일치
@@ -1111,9 +1250,10 @@ blue_missions:
       시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
       결과를 만들지 않는다.
 
-      학습자의 해석: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이
-      다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
-    explanation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      학습자의 해석: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고
+      수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+    explanation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+      확인한다. 성공 로그인은 없다.
     equivalents:
     - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
     common_errors:
@@ -1126,8 +1266,8 @@ blue_missions:
       input: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다.
       output: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
         결과를 만들지 않는다.
-      interpretation: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
-        예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는
+        모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
   rubric:
   - id: input
     points: 6
@@ -1147,8 +1287,8 @@ blue_missions:
   - id: interpretation
     points: 4
     description: 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이
-      다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+    full_credit: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고
+      수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 2
@@ -1158,14 +1298,16 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-03
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다.
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
-      interpretation: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
-        예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
+      interpretation: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는
+        모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 15
     - 15
@@ -1190,14 +1332,16 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-03
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: ''
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
-      interpretation: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
-        예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
+      interpretation: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는
+        모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 9
@@ -1207,14 +1351,15 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-03
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다.
       output: ''
-      interpretation: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
-        예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는
+        모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 10
@@ -1224,12 +1369,14 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-blue-03
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다.
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
       interpretation: ''
     expected_score_range:
     - 0
@@ -1259,8 +1406,8 @@ blue_missions:
         시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고
         적용 결과를 만들지 않는다.
 
-        학습자의 해석: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이
-        다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+        학습자의 해석: 관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고
+        수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
       - '세부 배점과 부분 인정:
 
         input 6점: 만점=관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 부분 3점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거
@@ -1269,9 +1416,9 @@ blue_missions:
         output 5점: 만점=해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만
         제시하고 적용 결과를 만들지 않는다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
-        interpretation 4점: 만점=관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션
-        발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답,
-        증거 조작 또는 실제 기록과 모순되는 주장.'
+        interpretation 4점: 만점=관리자 로그인에 MFA와 계정·출발지별 요청 제한을 적용한다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의
+        실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과
+        핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
       - 출력 예시는 실측이 아니다. 실제 사건 증거와 일치하는 다른 값·오류·결과 부재를 인정하며, 미실행 조치의 결과는 요구하지 않는다. 세 항목의 중복 문구만으로 점수를 주지 않는다.
       negative_signs:
       - 표식·계정·대상이 현재 배틀과 불일치
@@ -1348,9 +1495,10 @@ blue_missions:
       시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
       결과를 만들지 않는다.
 
-      학습자의 해석: 인증 실패 및 관리자 경로 접근 시도이며 관리자 계정 탈취는 확인되지 않았다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
-      예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
-    explanation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      학습자의 해석: 인증 실패와 설정 견본 파일 노출이며 관리자 계정 탈취는 확인되지 않았다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는
+      모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+    explanation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+      확인한다. 성공 로그인은 없다.
     equivalents:
     - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
     common_errors:
@@ -1363,8 +1511,8 @@ blue_missions:
       input: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 판정 근거를 비교한다.
       output: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
         결과를 만들지 않는다.
-      interpretation: 인증 실패 및 관리자 경로 접근 시도이며 관리자 계정 탈취는 확인되지 않았다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션
-        발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 인증 실패와 설정 견본 파일 노출이며 관리자 계정 탈취는 확인되지 않았다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의
+        실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
   rubric:
   - id: input
     points: 3
@@ -1384,8 +1532,8 @@ blue_missions:
   - id: interpretation
     points: 4
     description: 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 인증 실패 및 관리자 경로 접근 시도이며 관리자 계정 탈취는 확인되지 않았다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은
-      없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+    full_credit: 인증 실패와 설정 견본 파일 노출이며 관리자 계정 탈취는 확인되지 않았다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는
+      모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 2
@@ -1395,14 +1543,16 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-purple-01
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 판정 근거를 비교한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 판정 근거를 비교한다.
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
-      interpretation: 인증 실패 및 관리자 경로 접근 시도이며 관리자 계정 탈취는 확인되지 않았다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션
-        발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
+      interpretation: 인증 실패와 설정 견본 파일 노출이며 관리자 계정 탈취는 확인되지 않았다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의
+        실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 10
     - 10
@@ -1427,14 +1577,16 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-purple-01
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 판정 근거를 비교한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: ''
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
-      interpretation: 인증 실패 및 관리자 경로 접근 시도이며 관리자 계정 탈취는 확인되지 않았다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션
-        발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
+      interpretation: 인증 실패와 설정 견본 파일 노출이며 관리자 계정 탈취는 확인되지 않았다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의
+        실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 7
@@ -1444,14 +1596,15 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-purple-01
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 판정 근거를 비교한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 판정 근거를 비교한다.
       output: ''
-      interpretation: 인증 실패 및 관리자 경로 접근 시도이며 관리자 계정 탈취는 확인되지 않았다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션
-        발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 인증 실패와 설정 견본 파일 노출이며 관리자 계정 탈취는 확인되지 않았다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의
+        실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 7
@@ -1461,12 +1614,14 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-purple-01
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 판정 근거를 비교한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 판정 근거를 비교한다.
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
       interpretation: ''
     expected_score_range:
     - 0
@@ -1496,8 +1651,8 @@ blue_missions:
         시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고
         적용 결과를 만들지 않는다.
 
-        학습자의 해석: 인증 실패 및 관리자 경로 접근 시도이며 관리자 계정 탈취는 확인되지 않았다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은
-        없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+        학습자의 해석: 인증 실패와 설정 견본 파일 노출이며 관리자 계정 탈취는 확인되지 않았다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는
+        모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
       - '세부 배점과 부분 인정:
 
         input 3점: 만점=동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 판정 근거를 비교한다. 부분 1점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력,
@@ -1506,9 +1661,9 @@ blue_missions:
         output 3점: 만점=해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만
         제시하고 적용 결과를 만들지 않는다. 부분 1점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
-        interpretation 4점: 만점=인증 실패 및 관리자 경로 접근 시도이며 관리자 계정 탈취는 확인되지 않았다. 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가
-        있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력,
-        관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
+        interpretation 4점: 만점=인증 실패와 설정 견본 파일 노출이며 관리자 계정 탈취는 확인되지 않았다. 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force
+        화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분
+        2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
       - 출력 예시는 실측이 아니다. 실제 사건 증거와 일치하는 다른 값·오류·결과 부재를 인정하며, 미실행 조치의 결과는 요구하지 않는다. 세 항목의 중복 문구만으로 점수를 주지 않는다.
       negative_signs:
       - 표식·계정·대상이 현재 배틀과 불일치
@@ -1585,9 +1740,11 @@ blue_missions:
       시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
       결과를 만들지 않는다.
 
-      학습자의 해석: 실패 3회와 /admin 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 관리 경로 응답 302는 로그인 화면으로의 이동이다.
-      실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
-    explanation: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      학습자의 해석: 실패 3회와 설정 파일 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 설정 견본 .dist는 200으로 내려받혔고 .bak은
+      403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라
+      판정 범위와 다음 확인을 설명한다.'
+    explanation: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+      확인한다. 성공 로그인은 없다.
     equivalents:
     - 의미가 같으면 띄어쓰기·명령 옵션 순서·동등한 DQL 괄호·한국어 표현 차이를 허용한다. 단 대상, 시간 범위, 증거와 결론은 일치해야 한다.
     common_errors:
@@ -1600,8 +1757,9 @@ blue_missions:
       input: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다.
       output: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고 적용
         결과를 만들지 않는다.
-      interpretation: 실패 3회와 /admin 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 관리 경로 응답 302는 로그인 화면으로의
-        이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 실패 3회와 설정 파일 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 설정 견본 .dist는 200으로 내려받혔고
+        .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측
+        근거에 따라 판정 범위와 다음 확인을 설명한다.
   rubric:
   - id: input
     points: 3
@@ -1621,8 +1779,9 @@ blue_missions:
   - id: interpretation
     points: 4
     description: 학습자의 해석의 미션 적합성과 실제 증거 연결을 평가한다.
-    full_credit: 실패 3회와 /admin 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 관리 경로 응답 302는 로그인 화면으로의 이동이다.
-      실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+    full_credit: 실패 3회와 설정 파일 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 설정 견본 .dist는 200으로 내려받혔고 .bak은
+      403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라
+      판정 범위와 다음 확인을 설명한다.
     partial_credit: 목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다.
     zero_credit: 미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
     partial_points: 2
@@ -1632,14 +1791,17 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-purple-02
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다.
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
-      interpretation: 실패 3회와 /admin 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 관리 경로 응답 302는 로그인 화면으로의
-        이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
+      interpretation: 실패 3회와 설정 파일 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 설정 견본 .dist는 200으로 내려받혔고
+        .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측
+        근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 10
     - 10
@@ -1664,14 +1826,17 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-purple-02
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: ''
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
-      interpretation: 실패 3회와 /admin 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 관리 경로 응답 302는 로그인 화면으로의
-        이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
+      interpretation: 실패 3회와 설정 파일 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 설정 견본 .dist는 200으로 내려받혔고
+        .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측
+        근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 7
@@ -1681,14 +1846,16 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-purple-02
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다.
       output: ''
-      interpretation: 실패 3회와 /admin 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 관리 경로 응답 302는 로그인 화면으로의
-        이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.
+      interpretation: 실패 3회와 설정 파일 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 설정 견본 .dist는 200으로 내려받혔고
+        .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측
+        근거에 따라 판정 범위와 다음 확인을 설명한다.
     expected_score_range:
     - 0
     - 7
@@ -1698,12 +1865,14 @@ blue_missions:
       kind: synthetic-grader-fixture
       scenario: xoc-web-05
       mission: xoc-web-05-purple-02
-      instructor_evidence: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.
+      instructor_evidence: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로
+        확인한다. 성공 로그인은 없다.
       action_confirmed: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다.
       purpose: 정적 채점 회귀용 합성 사건 문맥. 실환경 출력 또는 학습자 답안으로 배포하지 않는다.
     submission:
       input: 동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다.
-      output: '제공된 회귀 사건 자료를 확인했다: 관리 경로 응답 302는 로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다.'
+      output: '제공된 회귀 사건 자료를 확인했다: 설정 견본 .dist는 200으로 내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어
+        접속 로그·xoc-events로 확인한다. 성공 로그인은 없다.'
       interpretation: ''
     expected_score_range:
     - 0
@@ -1733,8 +1902,9 @@ blue_missions:
         시스템 반응: 해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만 제시하고
         적용 결과를 만들지 않는다.
 
-        학습자의 해석: 실패 3회와 /admin 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 관리 경로 응답 302는 로그인 화면으로의 이동이다.
-        실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다.'
+        학습자의 해석: 실패 3회와 설정 파일 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 설정 견본 .dist는 200으로 내려받혔고 .bak은
+        403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이 다르면 실측 근거에 따라
+        판정 범위와 다음 확인을 설명한다.'
       - '세부 배점과 부분 인정:
 
         input 3점: 만점=동일 사건의 요청·응답·로그를 시각·대상·표식으로 연결하고, 확인한 사실과 후속 조치 담당·검증 항목을 정리한다. 부분 1점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이
@@ -1743,9 +1913,10 @@ blue_missions:
         output 3점: 만점=해당 시도에 대응하는 실제 로그·응답·오류 또는 검색 결과와 시각·대상·출처를 제시한다. 결과 부재도 확인한 검색 범위와 수집 상태를 설명하면 인정한다. 미실행 대응안은 기존 관측만
         제시하고 적용 결과를 만들지 않는다. 부분 1점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.
 
-        interpretation 4점: 만점=실패 3회와 /admin 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 관리 경로 응답 302는
-        로그인 화면으로의 이동이다. 실습 인증 로그에는 실패 3회가 있고 성공 세션 발급은 없다. 예시와 실측이 다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만
-        대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과 모순되는 주장.'
+        interpretation 4점: 만점=실패 3회와 설정 파일 접근을 동일 출발지로 연결했다. MFA·요청 제한을 적용하고 정상 관리자 로그인과 계정 잠금 해제를 함께 확인한다. 설정 견본 .dist는 200으로
+        내려받혔고 .bak은 403으로 막혔다. Brute Force 화면의 실패 3회는 모두 200이고 수준 5 이상 경보가 없어 접속 로그·xoc-events로 확인한다. 성공 로그인은 없다. 예시와 실측이
+        다르면 실측 근거에 따라 판정 범위와 다음 확인을 설명한다. 부분 2점=목적과 핵심 의미는 맞지만 대상·시각·근거 또는 한계 설명이 불완전하다. 0점=미입력, 관련 없는 답, 증거 조작 또는 실제 기록과
+        모순되는 주장.'
       - 출력 예시는 실측이 아니다. 실제 사건 증거와 일치하는 다른 값·오류·결과 부재를 인정하며, 미실행 조치의 결과는 요구하지 않는다. 세 항목의 중복 문구만으로 점수를 주지 않는다.
       negative_signs:
       - 표식·계정·대상이 현재 배틀과 불일치
