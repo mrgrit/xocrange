@@ -114,7 +114,7 @@
         },
         {
           "type": "text",
-          "text": "탐지: URL 의 UNION·SELECT·%27·SLEEP( → Wazuh 31103, WAF 942xxx"
+          "text": "탐지: URL 에 UNION·SELECT 같은 SQL 단어 → Wazuh 31103. ' OR '1'='1 처럼 SQL 단어가 없는 입력은 WAF(942100)가 403으로 막고 Wazuh 는 응답 코드로 31101 을 붙인다"
         },
         {
           "type": "text",
@@ -156,7 +156,7 @@
         },
         {
           "type": "text",
-          "text": "룰 31103(SQL injection attempt), 31161(같은 IP에서 다수 시도). URL에 SQL 키워드"
+          "text": "룰 31103(SQL injection attempt): URL 에 union·select 같은 SQL 단어. 1' OR '1'='1 은 SQL 단어가 없어 31101(Web server 400 error code). 차단 근거는 WAF 오류 로그의 CRS 942100. 31161(같은 IP에서 다수 시도)"
         },
         {
           "type": "text",
@@ -448,7 +448,7 @@
         },
         {
           "type": "text",
-          "text": "data.url 에 UNION·SELECT·%27 가 보이면 SQLi 시도. 31103 은 Wazuh 가 URL 을 정규식으로 검사해 붙인 룰"
+          "text": "data.url 에 UNION·SELECT 가 보이면 31103 이 붙는다. %27(작은따옴표)만 있는 1' 는 200 이고 경보가 없으며, OR '1'='1 은 403 + 31101 이다. 31103 은 Wazuh 가 URL 을 정규식으로 검사해 붙인 룰"
         },
         {
           "type": "text",
