@@ -4,7 +4,44 @@
   "blocks": [
     {
       "type": "p",
-      "text": "DVWA의 XSS (Reflected) 실습은 이름 칸에 받은 값을 응답 HTML에 그대로 넣는다. XSS(Cross-Site Scripting)는 입력한 스크립트가 웹 페이지의 코드로 해석되어 사용자의 브라우저에서 실행되는 취약점이다. 반사형(Reflected)은 요청의 입력값이 곧바로 그 응답에 들어가는 방식이다. [7]"
+      "text": "XSS (Reflected) 화면은 이름을 받아 Hello 뒤에 다시 출력한다(화면 5-7). 입력이 화면에 그대로 다시 나타나므로, 입력에 HTML을 넣으면 브라우저가 그것을 HTML로 해석하는지 시험할 수 있다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev05/chapter05/xss-name-crop.png",
+      "caption": "화면 5-7. 이름 book05를 넣은 결과.",
+      "width_mm": 127,
+      "asset": "81241d158757d14accdfdedcb9038776b56b679611f0b769e2a15e2b795b2fda.png"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "왼쪽 메뉴에서 **XSS (Reflected)**를 열고 이름에 book05를 넣는다. Hello book05가 나온다.",
+        "같은 칸에 <b>book05</b>를 넣는다. <b>는 글자를 굵게 표시하는 HTML 태그이다.",
+        "글자가 태그 문자 그대로 나오는지, 굵게 바뀌는지 본다(화면 5-8)."
+      ],
+      "keep": false
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev05/chapter05/xss-bold.png",
+      "caption": "화면 5-8. <b>book05</b>를 넣은 결과. book05가 굵게 표시된다.",
+      "width_mm": 100,
+      "asset": "5ed051c006ebefef4bcb2c61f64fd187f6d3bfa8d826e136aaedf69f81d5f9e9.png"
+    },
+    {
+      "type": "p",
+      "text": "태그 문자가 보이지 않고 글자가 굵어졌다. DVWA가 입력을 HTML 문자로 바꾸지 않고 페이지에 그대로 넣었다는 뜻이다. 그렇다면 스크립트 태그도 실행될 수 있다. XSS(Cross-Site Scripting)는 이렇게 출력되는 입력에 스크립트를 넣어 다른 사용자의 브라우저에서 실행시키는 공격이다. 요청 한 번의 응답에 입력이 반사되므로 반사형(reflected)이라고 한다."
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "같은 칸에 아래 입력을 넣고 **Submit**을 누른다. <script>는 HTML에서 자바스크립트를 실행하는 요소이고 alert(1)은 알림 창을 띄우는 함수이다.",
+        "알림 창 대신 Forbidden이 나온다. 공격 일지에 시각과 입력을 적는다."
+      ],
+      "keep": false
     },
     {
       "type": "code",
@@ -12,87 +49,25 @@
     },
     {
       "type": "p",
-      "text": "<script>와 </script>는 HTML에서 스크립트의 시작과 끝이고, alert(1)은 JavaScript로 숫자 1을 띄우는 알림 창을 연다. SQL 인젝션은 데이터베이스의 SQL 해석을, XSS는 브라우저의 HTML·스크립트 해석을 노린다."
+      "text": "<b>는 통과하고 <script>는 막혔다. 웹 방화벽이 HTML 태그를 모두 막는 것이 아니라 스크립트 실행과 관련된 특징에 점수를 준다는 것을 알 수 있다."
     },
     {
-      "type": "image",
-      "path": "assets/figures/chapter05/xss-context.png",
-      "caption": "도식 5-6. 반사형 XSS의 실행 과정.",
-      "width_mm": 127,
-      "asset": "70de271d7f72b3c0bebf6f97c298dd12a3baae52fa191d4e85576104090eeb91.png"
+      "type": "command",
+      "id": "C05-06",
+      "where": "web 컨테이너 · www-data 셸",
+      "text": "grep -F -- \"/vulnerabilities/xss_r/?name=\" \\\n  /var/log/apache2/access.log | tail -n 3",
+      "purpose": "세 XSS 입력의 접속 로그를 비교한다.",
+      "syntax": "5.4와 같은 형식이다. 경로만 XSS 화면으로 바꾼다.",
+      "result": "name=book05와 name=%3Cb%3E…는 200, name=%3Cscript%3E…는 403이다. 403 줄의 xoc_id로 C05-05처럼 오류 로그를 찾으면 941 계열 규칙이 나온다."
     },
     {
-      "type": "list",
-      "style": "number",
-      "items": [
-        "거부 화면에서는 브라우저의 뒤로 가기로 DVWA에 돌아온다. **XSS (Reflected)**를 누른다.",
-        "What’s your name?에 위 값을 넣는다(B05-04-xss.txt). Network를 비우고 **Submit**을 누른 뒤 공격 일지에 적는다."
-      ]
-    },
-    {
-      "type": "image",
-      "path": "assets/screens/chapter05/browser/xss-blocked.png",
-      "caption": "화면 5-16. XSS 요청의 거부 응답.",
-      "width_mm": 100,
-      "asset": "10d6f065810b6f52415370b124718d504bc7bdf4c26fd22eece14260db89ade1.png"
-    },
-    {
-      "type": "p",
-      "text": "403 응답이 나오고 알림 창은 열리지 않는다. Network의 Payload에서 name 값을 확인한다."
-    },
-    {
-      "type": "query",
+      "type": "command",
       "id": "Q05-04",
       "where": "Windows · Discover · wazuh-alerts-*",
-      "purpose": "XSS 실습 경로의 XSS 경보를 찾는다.",
-      "text": "agent.name: \"web\" AND data.url: *vulnerabilities/xss_r/*\nAND rule.id: \"31105\"",
-      "syntax": "5.5와 같은 형식이다. 31105는 Wazuh의 XSS 시도 규칙이다.",
-      "result": "요청 시각의 행에서 data.url의 %3Cscript%3E(<script>)와 data.id 403을 읽는다."
-    },
-    {
-      "type": "image",
-      "path": "assets/screens/chapter05/browser/xss-data.png",
-      "caption": "화면 5-17. 스크립트 입력의 수집 기록.",
-      "width_mm": 127,
-      "asset": "a6103a5e70705c1541c333a3431dbe70109af5a564c5d78cd08fe8179b96ea33.png"
-    },
-    {
-      "type": "p",
-      "text": "31105(XSS (Cross Site Scripting) attempt.)는 URL에 %3Cscript, script> 같은 문자열이 있으면 일치한다. 5.6의 Q05-03에서 마지막 조건을 data.request.request_line: *xss_r*로 바꾸면 같은 요청의 intercepted: true와 403을 확인할 수 있다. [6]"
-    },
-    {
-      "type": "table",
-      "head": [
-        "관찰",
-        "도달 지점 판정"
-      ],
-      "rows": [
-        [
-          "URL에 스크립트가 있다",
-          "1·2 · 입력을 보냈고 웹 서버에 도착했다."
-        ],
-        [
-          "403과 intercepted: true",
-          "3 · WAF가 차단했다."
-        ],
-        [
-          "응답이 200이다",
-          "4 · 응답 HTML에 입력이 어떻게 들어갔는지 Response에서 확인한다."
-        ],
-        [
-          "브라우저에서 알림 창이 열린다",
-          "5 · 그 페이지에서 스크립트가 실행되었다."
-        ]
-      ],
-      "widths": [
-        45,
-        82
-      ],
-      "keep": true
-    },
-    {
-      "type": "p",
-      "text": "애플리케이션에서는 입력을 출력할 위치에 맞게 바꿔야 한다. 예를 들어 HTML 본문에 출력할 때 <를 &lt;로 바꾸면 브라우저는 태그가 아니라 문자로 표시한다. HTML 속성·JavaScript·URL 안에서는 각각 다른 처리가 필요하다. [8]"
+      "text": "data.srcip: \"211.170.162.139\" and rule.id: \"31105\"",
+      "purpose": "XSS 입력의 경보를 찾는다.",
+      "syntax": "rule.id는 경보를 만든 규칙 번호이다. 31105는 URL에서 script 같은 XSS 특징을 찾는 Wazuh 규칙이다.",
+      "result": "1건이며 설명은 XSS (Cross Site Scripting) attempt.(수준 6)이다. 200을 받은 <b> 입력은 경보가 없다."
     }
   ],
   "break": false,
@@ -100,7 +75,10 @@
   "source": {
     "file": "volume01-chapter05.json",
     "section_index": 7,
-    "revision": "REV01",
-    "mapping_status": "pending-review"
+    "revision": "REV05",
+    "mapping_status": "reviewed",
+    "sections": [
+      "5.7"
+    ]
   }
 }

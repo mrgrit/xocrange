@@ -2067,6 +2067,40 @@
         330
       ],
       "manuscript_file": "assets/screens/chapter10/archives.png"
+    },
+    "81241d158757d14accdfdedcb9038776b56b679611f0b769e2a15e2b795b2fda.png": {
+      "sha256": "81241d158757d14accdfdedcb9038776b56b679611f0b769e2a15e2b795b2fda",
+      "bytes": 103837,
+      "source_pages": [
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74
+      ]
+    },
+    "5ed051c006ebefef4bcb2c61f64fd187f6d3bfa8d826e136aaedf69f81d5f9e9.png": {
+      "sha256": "5ed051c006ebefef4bcb2c61f64fd187f6d3bfa8d826e136aaedf69f81d5f9e9",
+      "bytes": 9565,
+      "source_pages": [
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74
+      ]
     }
   },
   "scenario_catalog": "scenarios.json"
