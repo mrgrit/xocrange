@@ -2101,6 +2101,54 @@
         73,
         74
       ]
+    },
+    "3ca873d1ea58467d6fa20f2795d68f0e6aa78c22d15dc63eacf595b7e9ebd2ee.png": {
+      "sha256": "3ca873d1ea58467d6fa20f2795d68f0e6aa78c22d15dc63eacf595b7e9ebd2ee",
+      "bytes": 31707,
+      "source_pages": [
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84
+      ]
+    },
+    "fa7230bfa426a92e11da26018871f616ffbb1f890f6066fcc294c44f8473c040.png": {
+      "sha256": "fa7230bfa426a92e11da26018871f616ffbb1f890f6066fcc294c44f8473c040",
+      "bytes": 20689,
+      "source_pages": [
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84
+      ]
+    },
+    "f09dcffcd7f91c17688e1d210391afd8ac3cee5fbdc1c010b371abf813a49f15.png": {
+      "sha256": "f09dcffcd7f91c17688e1d210391afd8ac3cee5fbdc1c010b371abf813a49f15",
+      "bytes": 27253,
+      "source_pages": [
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84
+      ]
     }
   },
   "scenario_catalog": "scenarios.json"
