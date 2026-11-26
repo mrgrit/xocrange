@@ -4,157 +4,80 @@
   "blocks": [
     {
       "type": "p",
-      "text": "암호 추측 공격은 후보 암호를 반복해 제출해 인증을 통과하는 값을 찾는 공격이다. DVWA의 일반 로그인과 Brute Force 실습 메뉴에 후보 세 개를 한 번씩 넣는다. 세 번째가 실제 암호이다. [6]"
-    },
-    {
-      "type": "image",
-      "path": "assets/figures/chapter06/login-flow.png",
-      "caption": "도식 6-6. DVWA 로그인 응답의 분기.",
-      "width_mm": 127,
-      "asset": "ef2b39cbb278504d6d75f1a005aca34b88659a53d5e94ede179b87680a01cd90.png"
-    },
-    {
-      "type": "table",
-      "head": [
-        "순서",
-        "Username",
-        "Password"
-      ],
-      "rows": [
-        [
-          "1",
-          "admin",
-          "book06-wrong1"
-        ],
-        [
-          "2",
-          "admin",
-          "book06-wrong2"
-        ],
-        [
-          "3",
-          "admin",
-          "password"
-        ]
-      ],
-      "widths": [
-        20,
-        40,
-        67
-      ]
-    },
-    {
-      "type": "h",
-      "text": "일반 로그인"
+      "text": "DVWA의 Brute Force 화면은 사용자 이름과 암호를 받는 로그인 양식이다. 먼저 Windows 브라우저에서 틀린 암호를 한 번 넣어 응답을 관찰한다."
     },
     {
       "type": "list",
       "style": "number",
       "items": [
-        "**Logout**을 누르고 Network를 비운다.",
-        "세 후보를 차례로 입력하고 **Login**을 누른다. 각 시각을 공격 일지에 적는다.",
-        "Network에서 POST login.php 행마다 Status Code와 Response Headers의 Location을 읽는다."
-      ]
+        "왼쪽 메뉴에서 **Brute Force**를 연다.",
+        "Username에 admin, Password에 1234를 넣고 **Login**을 누른다.",
+        "양식 아래에 Username and/or password incorrect.가 나온다(화면 6-4). 주소 창을 본다."
+      ],
+      "keep": false
     },
     {
       "type": "image",
-      "path": "assets/screens/chapter06/login-failed-headers.png",
-      "caption": "화면 6-9. 실패한 로그인 요청의 302 응답.",
-      "width_mm": 127,
-      "asset": "ba4625bb7e7076f2128bf3a846c3c3377eacd650de6364f2a92e77656a9e30a3.png"
-    },
-    {
-      "type": "table",
-      "head": [
-        "구분",
-        "실패",
-        "성공"
-      ],
-      "rows": [
-        [
-          "POST 응답",
-          "302",
-          "302"
-        ],
-        [
-          "Location",
-          "login.php",
-          "index.php"
-        ],
-        [
-          "도착 화면",
-          "Login failed",
-          "Home"
-        ]
-      ],
-      "widths": [
-        30,
-        48,
-        49
-      ],
-      "keep": true
-    },
-    {
-      "type": "p",
-      "text": "실패와 성공 모두 302이다. 결과는 Location과 도착 화면이 알려 준다."
-    },
-    {
-      "type": "h",
-      "text": "Brute Force 메뉴"
-    },
-    {
-      "type": "p",
-      "text": "로그인한 상태에서 **Brute Force**를 누르고 같은 세 후보를 넣는다. 이 Low 단계 실습은 사용자명과 암호를 GET 쿼리로 보낸다. 틀리면 Username and/or password incorrect., 맞으면 Welcome to the password protected area admin이 나온다."
-    },
-    {
-      "type": "image",
-      "path": "assets/screens/chapter06/brute-success.png",
-      "caption": "화면 6-10. 올바른 암호의 결과.",
+      "path": "assets/screens/rev05/chapter06/brute-fail.png",
+      "caption": "화면 6-4. 틀린 암호를 넣은 결과.",
       "width_mm": 100,
-      "asset": "1afc366e42c306fff7602ef33ced2a2309e99579fbb1d8d7fb8a64871ff51a25.png"
+      "asset": "65c0df2997c07d9fcd8d282570b7be8a787072488f158dbf0a6de4bade6d0767.png"
     },
     {
       "type": "p",
-      "text": "세 요청 모두 200이다. 결과는 응답 본문의 문구로만 구분된다."
+      "text": "주소가 ?username=admin&password=1234&Login=Login으로 바뀌었다. 이 양식은 GET 요청으로 암호를 쿼리 문자열에 담아 보내므로 암호가 접속 로그에 그대로 남는다. 틀리면 응답 코드는 200 그대로이고 본문에 실패 문구만 나온다. 응답 코드로는 성공과 실패를 구분할 수 없고 실패 문구의 유무로 구분해야 한다는 것을 알 수 있다."
     },
     {
-      "type": "box",
-      "kind": "predict",
-      "text": [
-        "여섯 번의 인증 시도 중 Wazuh 경보가 된 것은 몇 건일까? 6.6으로 넘어가기 전에 예측을 적는다."
-      ]
+      "type": "p",
+      "text": "후보 암호를 하나씩 손으로 넣는 대신 hydra를 쓴다. hydra는 후보 목록의 암호를 하나씩 넣어 이 화면에 요청하고 실패 문구가 없는 응답을 성공으로 판정한다. 로그인한 세션이 있어야 이 화면이 열린다. 공격자 VM에서 5.12의 C05-12~14로 로그인해 쿠키 파일 ~/book05/jar를 만든다. 5.12를 하지 않았다면 지금 실행한다."
     },
     {
-      "type": "query",
-      "id": "Q06-07",
-      "where": "Windows · Discover · wazuh-archives-*",
-      "purpose": "일반 로그인 제출 요청을 찾는다.",
-      "text": "agent.name: \"web\" AND data.protocol: \"POST\"\nAND data.url: \"/login.php\"",
-      "syntax": "인덱스 패턴을 wazuh-archives-*로 바꾼다. 경보 인덱스에서는 0건이다.",
-      "result": "세 POST 요청이 나오고 모두 302이다."
+      "type": "command",
+      "id": "C06-15",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "cd ~/book05 && S=$(awk '$6==\"PHPSESSID\"{print $7}' jar)\necho $S\nprintf \"%s\\n\" 123456 admin qwerty letmein \\\n  password abc123 > ~/book06/pw.txt",
+      "purpose": "5.12의 세션 값을 읽고 암호 후보 파일을 만든다.",
+      "syntax": "awk는 줄을 필드로 나누어 처리한다. 쿠키 파일 jar의 여섯째 필드($6)가 PHPSESSID인 줄에서 일곱째 필드($7)인 세션 값을 출력한다. printf \"%s\\n\"은 뒤의 값을 한 줄에 하나씩 쓴다.",
+      "result": "세션 값 한 줄이 나온다. 비어 있거나 jar 파일이 없으면 5.12의 C05-12~14로 다시 로그인한다."
     },
     {
-      "type": "query",
-      "id": "Q06-08",
-      "where": "Windows · Discover · wazuh-archives-*",
-      "purpose": "Brute Force 메뉴의 인증 시도를 찾는다.",
-      "text": "agent.name: \"web\"\nAND data.url: *vulnerabilities/brute/*\nAND data.url: *username=admin*",
-      "syntax": "경로와 admin 입력을 함께 찾는다.",
-      "result": "세 요청이 나오고 모두 200이다. URL에 password=… 값이 그대로 남아 있다."
+      "type": "command",
+      "id": "C06-16",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "cd ~/book06\nhydra -l admin -P pw.txt -t 2 -I dvwa.xoc.range \\\n  https-get-form \"/vulnerabilities/brute/:\\\nusername=^USER^&password=^PASS^&Login=Login:\\\nH=Cookie\\: PHPSESSID=$S; security=low:\\\nH=User-Agent\\: Mozilla/5.0 book06:F=incorrect\"",
+      "purpose": "후보 암호로 Brute Force 화면에 로그인을 시도한다.",
+      "syntax": "-l은 사용자 이름, -P는 암호 후보 파일, -t 2는 동시 시도 수이다. https-get-form의 인자는 콜론(:)으로 나눈 경로, 쿼리 문자열, 옵션이다. ^USER^·^PASS^ 자리에 후보가 들어간다. H=는 헤더이고 값 안의 콜론은 역슬래시(\\:)로 적는다. F=는 실패 응답에 들어 있는 문구이다. 줄 끝 역슬래시는 따옴표 안의 문자열을 다음 줄로 잇는다.",
+      "result": "login: admin password: password와 1 valid password found가 나온다."
     },
     {
-      "type": "image",
-      "path": "assets/screens/chapter06/brute-data.png",
-      "caption": "화면 6-11. Brute Force 요청의 쿼리 값.",
-      "width_mm": 127,
-      "asset": "802289276c8bfd6089306e33e2d7dde6b6bc0b1c2f3151cffb165a872bc003da.png"
+      "type": "p",
+      "text": "User-Agent 헤더를 빼고 실행하면 hydra 기본값 Mozilla/5.0 (Hydra)가 913100에 막혀 모든 시도가 403이 되고 hydra는 암호를 찾지 못한다. 헤더를 바꾼 시도는 모두 200으로 끝났다. 틀린 암호도 200 응답의 본문에 실패 문구를 담아 돌려주기 때문이다."
+    },
+    {
+      "type": "command",
+      "id": "C06-17",
+      "where": "web 컨테이너 · www-data 셸",
+      "text": "grep -F \"/vulnerabilities/brute/?\" \\\n  /var/log/apache2/access.log | tail -n 6 | cut -c1-150",
+      "purpose": "인증 시도의 접속 로그를 확인한다.",
+      "syntax": "5.4와 같은 형식이다.",
+      "result": "password= 값이 바뀌는 GET 요청이 이어지고 응답 코드는 모두 200이다. 응답 크기는 실패한 시도끼리 같고 맞은 암호의 응답만 다르다(책의 실습 환경에서 4,375와 4,413)."
+    },
+    {
+      "type": "command",
+      "id": "C06-18",
+      "where": "web 컨테이너 · www-data 셸",
+      "text": "exit",
+      "purpose": "웹 방화벽 로그 셸을 닫는다.",
+      "syntax": "C05-08과 같다.",
+      "result": "Core 호스트 프롬프트로 돌아온다."
     },
     {
       "type": "box",
       "kind": "blind",
       "text": [
-        "여섯 번의 인증 시도는 어느 것도 경보가 되지 않았다. 302와 200은 4xx가 아니고, 접속 로그에는 POST 본문의 사용자명·암호도, 응답의 Location도, 성공·실패 문구도 없다. 웹 애플리케이션의 인증 시도는 애플리케이션이 계정·결과를 따로 기록해야 조사할 수 있다. GET으로 보낸 암호는 반대로 접속 로그와 아카이브에 그대로 남는다."
-      ]
+        "이 인증 시도는 Wazuh 경보를 하나도 만들지 않았다. 응답이 모두 200이고 URL에 공격 문자열이 없기 때문이다. 쿼리 문자열의 암호 값은 접속 로그에 그대로 남는다. 웹 로그인 대입은 같은 출발지가 같은 경로를 짧은 간격으로 반복한 요청 수로 찾는다."
+      ],
+      "title": "보이지 않는 것"
     }
   ],
   "break": false,
@@ -162,7 +85,10 @@
   "source": {
     "file": "volume01-chapter06.json",
     "section_index": 5,
-    "revision": "REV01",
-    "mapping_status": "pending-review"
+    "revision": "REV05",
+    "mapping_status": "reviewed",
+    "sections": [
+      "6.5"
+    ]
   }
 }
