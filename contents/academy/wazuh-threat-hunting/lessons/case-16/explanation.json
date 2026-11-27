@@ -1,166 +1,119 @@
 {
-  "title": "8.2  동일 계정의 암호 대입",
+  "title": "8.4  암호 대입과 자동 차단",
   "kind": "body",
-  "level": "section",
-  "break": false,
   "blocks": [
     {
       "type": "p",
-      "text": "존재하는 ccc 계정에 틀린 암호 후보를 넣는다. 선행 조건은 정상 SSH 로그인과 auth.log 수집이다. 성공 기준은 인증 실패 원문과 그 경보를 찾는 것이다. 반복 실패 경보와 자동 차단은 별도로 확인한다."
+      "text": "손으로 한두 번 시도해서는 암호를 찾기 어렵다. 6.5에서 웹 로그인에 쓴 hydra는 SSH에도 쓸 수 있다. 흔히 쓰이는 암호 20개로 후보 파일을 만든다."
+    },
+    {
+      "type": "command",
+      "id": "C08-09",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "printf \"%s\\n\" 123456 password 12345678 qwerty 123456789 \\\n  12345 1234 111111 1234567 dragon 123123 baseball \\\n  abc123 football monkey letmein 696969 shadow master \\\n  666666 > pw.txt\nwc -l pw.txt",
+      "purpose": "암호 후보 20개를 파일로 만든다.",
+      "syntax": "printf \"%s\\n\"은 C06-15와 같다. > pw.txt는 출력을 파일에 쓴다.",
+      "result": "20 pw.txt가 나온다."
+    },
+    {
+      "type": "box",
+      "kind": "predict",
+      "text": [
+        "office-pc01은 실패를 Wazuh로 보낸다. 짧은 시간에 실패가 몰리면 무슨 일이 생길지 예측해 적는다."
+      ],
+      "title": "먼저 예측하기"
+    },
+    {
+      "type": "command",
+      "id": "C08-10",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "hydra -l student -P pw.txt -t 4 ssh://192.168.16.51:2222",
+      "purpose": "student 계정에 후보 암호를 대입한다.",
+      "syntax": "-l은 계정, -P는 후보 파일, -t 4는 동시 연결 수이다. ssh://주소:포트는 대상 서비스이다.",
+      "result": "[DATA] attacking ssh://192.168.16.51:2222/ 뒤로 진행이 멈춘다. 1분쯤 지나 [STATUS] 17.00 tries/min, … 4 active 같은 줄이 나와도 결과는 없다. 1분 뒤 Ctrl+C로 끝낸다."
+    },
+    {
+      "type": "command",
+      "id": "C08-11",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "ssh -o ConnectTimeout=8 -p 2222 student@192.168.16.51",
+      "purpose": "hydra가 멈춘 이유를 접속으로 확인한다.",
+      "syntax": "-o ConnectTimeout=8은 연결과 첫 응답을 8초까지만 기다린다.",
+      "result": "Connection to 192.168.16.51 port 2222 timed out이 나온다. 8.2에서는 암호를 물었던 서버가 응답하지 않는다."
     },
     {
       "type": "p",
-      "text": "printf는 지정한 형식으로 문자열을 출력한다. 아래의 %s는 문자열 하나, \\n은 줄바꿈이며 각 후보가 한 줄씩 저장된다. 작은따옴표는 형식과 값을 그대로 전달한다. >는 출력을 파일에 저장하며 기존 파일을 덮어쓰므로 먼저 ls로 확인한다."
+      "text": "서버가 갑자기 응답하지 않는다. 공격 때문에 막혔다고 추측할 수 있다. 방어자 쪽에서 무엇이 막았는지 확인한다."
     },
     {
       "type": "command",
-      "id": "C08-15",
-      "where": "공격자 VM · att 셸",
-      "text": "cd ~/book08\nls -l pw-fail.txt",
-      "result": "pw-fail.txt가 없을 때 다음 입력을 진행한다. 이미 있으면 cat으로 내용을 확인하고 자신이 만든 목록인지 확인한다.",
-      "syntax": "실습 위치와 대상 파일을 확인한다.",
-      "purpose": "틀린 암호 목록을 저장할 위치와 기존 파일을 확인한다."
-    },
-    {
-      "type": "command",
-      "id": "C08-16",
-      "where": "공격자 VM · att 셸",
-      "text": "printf '%s\\n' \\\nbook08-wrong01 book08-wrong02 book08-wrong03 \\\nbook08-wrong04 book08-wrong05 book08-wrong06 \\\nbook08-wrong07 book08-wrong08 book08-wrong09 \\\nbook08-wrong10 book08-wrong11 book08-wrong12 \\\n> pw-fail.txt\ncat pw-fail.txt\nwc -l pw-fail.txt",
-      "result": "틀린 암호 후보 12개가 보이고 줄 수는 12이다. 실제 ccc 암호를 이 목록에 넣지 않는다.",
-      "syntax": "cat은 파일 내용을 출력한다. wc -l은 줄 수를 센다.",
-      "purpose": "서로 다른 틀린 암호 후보 12개를 파일에 저장한다."
-    },
-    {
-      "type": "h",
-      "text": "인증 시도와 응답 분석"
-    },
-    {
-      "type": "command",
-      "id": "C08-17",
-      "where": "공격자 VM · att 셸",
-      "text": "timeout 45s hydra -l ccc -P pw-fail.txt \\\n-t 4 -w 5 ssh://192.168.0.107:2204",
-      "result": "실행이 정상 종료하면 유효 암호 수를 확인한다. 사례에서는 후보 12개를 시험하고 0 valid password found로 끝났다. 연결 오류·시간 만료이면 종료 사유와 auth.log에 도착한 요청을 대조한다.",
-      "syntax": "timeout은 뒤 명령의 실행 시간을 제한한다. 45s는 45초이며 시간 만료 종료 코드는 124이다. Hydra -l은 계정 하나, -P는 암호 파일, -t 4는 최대 병렬 작업 수, -w 5는 응답 대기 시간(초)이다. ssh:// 뒤에 대상 주소와 포트를 붙인다.",
-      "purpose": "ccc 계정에 틀린 암호 후보를 대입하고 서버가 처리한 실패 기록을 찾는다."
-    },
-    {
-      "type": "p",
-      "text": "연결 시간 초과, SSH 프로토콜 오류, 암호 거부는 서로 다른 결과이다. Active Response가 동작했을 가능성도 있으므로 오류 직후 같은 명령을 계속 실행하지 않는다. timeout으로 중단되면 남은 hydra.restore 파일은 중단된 작업 정보이며 8.10에서 정리한다."
-    },
-    {
-      "type": "query",
       "id": "Q08-02",
       "where": "Windows · Discover · wazuh-alerts-*",
-      "text": "agent.name: \"bastion\" AND\n(rule.id: \"5760\" OR rule.id: \"5763\")",
-      "result": "실습 시간의 Failed password 원문과 srcip·dstuser를 확인한다. 규칙 적용 결과에 따라 개별 실패 대신 상위 연관 경보가 표시될 수 있다.",
-      "syntax": "OR는 둘 중 하나 이상의 조건이며 괄호로 규칙 조건을 묶는다. 5760은 개별 암호 인증 실패, 5763은 같은 출발지의 실패를 연관한 규칙이다.",
-      "purpose": "암호 실패와 같은 출발지의 반복 실패 경보를 함께 찾는다."
-    },
-    {
-      "type": "p",
-      "text": "암호 후보 수와 경보 건수는 일치할 필요가 없다. 연결 준비·PAM 실패·접속 종료도 별도 기록이 되며, 같은 로그가 합쳐지기도 한다."
-    },
-    {
-      "type": "h",
-      "text": "반복 실패 경보의 근거"
+      "text": "agent.name: \"office-pc01\" and\nrule.id: (5763 or 5712 or 5551)",
+      "purpose": "office-pc01의 대입 경보를 찾는다.",
+      "syntax": "rule.id: (a or b or c)는 셋 중 하나와 일치하는 문서를 고른다. 5763·5712·5551은 짧은 시간에 실패가 몰릴 때 붙는 수준 10 규칙이다. rule.level >= 10 같은 숫자 범위 검색은 Core의 웹 방화벽이 Dashboard의 검색 요청을 막아(3.8, CRS 942220) Search Error가 나므로 규칙 번호로 고른다.",
+      "result": "5763(sshd: brute force trying to get access to the system. Authentication failed., 수준 10)이 나온다. 5551(PAM: Multiple failed logins in a small period of time., 수준 10)은 같은 출발지의 PAM 실패 5503이 180초 안에 8번 쌓여야 붙으므로 차단이 빨리 걸리면 나오지 않는다. 책의 실습 환경(2026-11-27)에서는 차단 전 5503이 7건이라 5551이 없었다(화면 8-2는 5551까지 나온 실행)."
     },
     {
       "type": "image",
-      "path": "assets/screens/chapter08/5763-fields.png",
-      "caption": "화면 8-1. 반복 실패 경보의 계정과 연결 출발지",
-      "width_mm": 112,
-      "asset": "228ad698e931594fa0c93207af00b4376db75df67b67670153b8ac3e4f92c8a4.png"
-    },
-    {
-      "type": "p",
-      "text": "화면의 data.dstuser는 ccc, data.srcip는 192.168.0.108이다. full_log는 연관 경보가 붙은 마지막 실패를, previous_output은 앞선 실패 원문을 담는다. previous_output에는 이번 실행보다 앞선 20:29~20:30의 실패도 포함돼 있다. 공격 일지의 각 실행 시간과 비교해 어떤 요청이 같은 120초 구간에 들어갔는지 확인한다."
-    },
-    {
-      "type": "image",
-      "path": "assets/figures/chapter08/correlation.png",
-      "caption": "도식 8-3. 실패 원문과 반복 실패 경보의 관계",
+      "path": "assets/screens/rev05/chapter08/discover-bruteforce.png",
+      "caption": "화면 8-2. 대입 경보 5763과 5551(5551은 실행에 따라 없을 수 있다). 시각은 브라우저의 시간대(한국 표준시)로 표시된다.",
       "width_mm": 127,
-      "asset": "6fce83e740596d6d5a74ddafaa378e7a85af2079474079e317ce0574ae187731.png"
+      "asset": "e96bafd70326db52aee1fec4dd90b02e6c737cbb14249bd09974ac9d5c2c43ab.png"
     },
     {
       "type": "p",
-      "text": "설치된 5763 규칙은 5760 일치 이력, 같은 출발지 IP, frequency=8, timeframe=120을 사용한다. ignore=60도 설정돼 있다. frequency는 분석기의 연관 조건이고 firedtimes는 규칙의 발화 횟수이다. 암호 입력 횟수는 개별 인증 원문에서 세고, 접속자는 계정·출발지·세션과 승인 내역을 대조해 조사한다. [5]"
-    },
-    {
-      "type": "h",
-      "text": "반복 로그 요약과 필드 누락"
-    },
-    {
-      "type": "p",
-      "text": "같은 프로세스가 같은 실패 문구를 반복하면 rsyslog가 반복을 한 줄로 줄일 수 있다. 단일 작업(-t 1) 시험에서는 다음 원문을 관찰했다."
-    },
-    {
-      "type": "code",
-      "text": "sshd[2461]: message repeated 5 times:\n[ Failed password for ccc from\n192.168.0.108 port 53002 ssh2]"
-    },
-    {
-      "type": "p",
-      "text": "이 기록에는 5760이 적용됐지만 data.srcip와 data.dstuser가 추출되지 않았다. 같은 IP 조건의 DQL만 사용하면 이 문서가 결과에서 빠진다. 먼저 agent.name과 시간만으로 넓혀 full_log를 확인한다."
-    },
-    {
-      "type": "query",
-      "id": "Q08-03",
-      "where": "Windows · Discover · wazuh-alerts-*",
-      "text": "agent.name: \"bastion\" AND\nfull_log: \"message repeated\"",
-      "result": "해당 기록이 있으면 앞뒤의 원래 실패 줄과 묶어 읽는다. 요약 줄 한 건을 실패 한 번으로 세지 않는다.",
-      "purpose": "full_log에서 반복 요약 문구를 찾는다.",
-      "syntax": "큰따옴표로 여러 단어를 묶는다."
-    },
-    {
-      "type": "p",
-      "text": "반복 요약을 찾았으면 바로 앞의 Failed password와 sshd 프로세스 번호를 비교한다. 원래 줄의 실패 한 번에 message repeated의 반복 수를 더해 입력 횟수를 계산한다. PAM 실패·연결 종료·연관 경보는 각각 별도 기록으로 표시한다."
-    },
-    {
-      "type": "h",
-      "text": "자동 대응의 실행 여부 확인"
-    },
-    {
-      "type": "p",
-      "text": "Active Response는 경보를 조건으로 대응 명령을 실행하는 기능이다. xOC Range 설정은 5712 또는 5763이 발생하면 해당 에이전트에서 firewall-drop을 실행하고 180초 뒤 해제하도록 지정한다. bastion 관리 창에서 대응 로그와 현재 방화벽 규칙을 확인한다. 설정의 확인 위치는 8.9에 있다. [6]"
+      "text": "5763은 같은 출발지에서 인증 실패(5760)가 짧은 시간에 8번 쌓이면 붙는 상위 규칙이다. 존재하지 않는 계정으로 대입하면 5710이 쌓여 5712가 붙는다. Core의 Wazuh Manager는 5712와 5763에 Active Response를 연결해 두었다. Active Response는 경보가 생기면 에이전트가 정해진 명령을 실행하게 하는 Wazuh 기능이다. 여기서 실행되는 firewall-drop은 경보의 출발지를 iptables로 180초 동안 차단한다. office-pc01 안에서 실행 기록을 확인한다."
     },
     {
       "type": "command",
-      "id": "C08-18",
-      "where": "xocrange-bastion · root 셸",
-      "text": "tail -n 25 /var/ossec/logs/active-responses.log\niptables -S",
-      "result": "firewall-drop의 command가 add인지 delete인지, parameters 안의 출발지 IP가 .108인지 확인한다. 규칙 목록에서도 해당 출발지의 DROP 조건을 대조한다.",
-      "purpose": "bastion 관리 창에서 대응 기록과 현재 방화벽 규칙을 읽는다.",
-      "syntax": "iptables는 Linux 패킷 필터 규칙을 관리하는 도구이며 -S는 규칙을 출력한다. 여기서는 규칙을 변경하지 않는다."
+      "id": "C08-12",
+      "where": "Core VM · ccc 터미널",
+      "text": "sudo docker exec -it \\\n  xoc-core-security-path-office-pc-1 /bin/bash",
+      "purpose": "office-pc 컨테이너의 root 셸을 연다.",
+      "syntax": "C05-09와 같은 형식이다. 방어자가 PC를 직접 점검하는 상황이다.",
+      "result": "프롬프트가 root@office-pc01로 바뀐다."
+    },
+    {
+      "type": "command",
+      "id": "C08-13",
+      "where": "office-pc 컨테이너 · root 셸",
+      "text": "grep -E '\"command\":\"(add|delete)\"' \\\n  /var/ossec/logs/active-responses.log | cut -c1-140 | tail -n 2\niptables -S INPUT",
+      "purpose": "자동 차단의 실행 기록과 현재 차단 규칙을 확인한다.",
+      "syntax": "active-responses.log는 에이전트가 실행한 대응 명령의 기록이다. grep -E의 (add|delete)는 add 또는 delete이다. cut -c1-140은 줄의 앞 140자만 보인다. iptables -S INPUT은 들어오는 패킷에 적용되는 규칙을 명령 형식으로 출력한다.",
+      "result": "마지막 줄이 \"command\":\"add\"이고 시각이 hydra 시작 몇 초 뒤이다. iptables에는 -A INPUT -s 10.20.30.20/32 -j DROP이 있다."
     },
     {
       "type": "p",
-      "text": "사례의 대응 로그에는 20:31:37에 add, 20:34:38에 delete가 있다. 뒤에 조회한 방화벽 목록에는 192.168.0.108의 차단 규칙이 남아 있지 않았다. 차단 중의 상태를 조사할 때는 add 시각의 DROP 규칙과 새 SSH 연결 결과를 함께 적는다."
+      "text": "차단된 주소는 공격자 VM이 아니라 진입점 10.20.30.20이다. office-pc01에 들어오는 SSH 연결은 모두 진입점을 거치므로 이 180초 동안에는 다른 사용자의 정상 접속도 모두 막힌다. 출발지를 바꿔 쓰는 장비 뒤에서 출발지 기준 자동 차단을 쓰면 이런 부작용이 생긴다. 조사 기록에는 차단 시각, 대상 주소, 영향 범위를 함께 적는다."
     },
     {
       "type": "p",
-      "text": "차단 중 새 SSH가 연결되지 않으면 해제 시각을 기다린 뒤 정상 암호로 한 번 확인한다. xOC Range VM 관리용 22번 접속 창은 원상복구를 위해 유지한다. 실패 시 VM 공개 포트, auth.log, 에이전트 상태, 대응 로그 순서로 확인한다."
+      "text": "180초가 지난 뒤 C08-13을 다시 실행한다. 마지막 줄이 \"command\":\"delete\"로 바뀌고 iptables의 DROP 줄이 사라진다. 책의 사례에서 add는 09:41:42, delete는 09:44:42였다."
     },
     {
-      "type": "h",
-      "text": "조사와 원상복구"
-    },
-    {
-      "type": "p",
-      "text": "운영 환경에서는 출발지별 실패 빈도와 대상 계정, 정상 업무 시간을 비교한다. 승인된 점검도 같은 실패를 만들 수 있다. NAT 장비 뒤에서 여러 사용자가 한 주소를 공유하면 인증 계정·접속 시각·연결 정보와 NAT 기록을 대조해 접속자를 조사한다."
-    },
-    {
-      "type": "p",
-      "text": "의심 출발지의 접근을 제한할 때는 관리자의 정상 접속 경로를 확보하고 예외 범위를 기록한다. SSH 접근 허용망 축소, 계정별 인증 수단 점검, 강한 인증 적용을 검토한다. 기본 암호나 과도한 sudo 권한이 남아 있다면 함께 개선한다."
+      "type": "command",
+      "id": "C08-14",
+      "where": "office-pc 컨테이너 · root 셸",
+      "text": "exit",
+      "purpose": "office-pc 컨테이너 셸을 닫는다.",
+      "syntax": "C05-08과 같다.",
+      "result": "프롬프트가 Core 호스트로 돌아온다."
     },
     {
       "type": "p",
-      "text": "Hydra가 종료된 뒤 대응 로그의 delete와 차단 규칙 해제를 확인한다. C08-11로 ccc 접속을 확인하고 exit로 나온 다음 8.3을 시작한다. 로그와 경보는 남겨 두고 후보 파일은 8.10에서 정리한다."
+      "text": "공격자 VM에서 C08-11을 다시 실행하면 이번에는 암호를 묻는다. 차단이 풀렸다. hydra는 차단 전 몇 초 동안 후보 몇 개만 시험했고 student의 암호를 찾지 못했다. 이 PC의 암호는 설치할 때 무작위로 만들어진 16자이므로 흔한 암호 목록에는 없다."
     }
   ],
+  "break": false,
+  "level": "section",
   "source": {
     "file": "volume01-chapter08.json",
-    "section_index": 2,
-    "revision": "REV01",
-    "mapping_status": "pending-review"
+    "section_index": 4,
+    "revision": "REV05",
+    "mapping_status": "reviewed",
+    "sections": [
+      "8.4"
+    ]
   }
 }
