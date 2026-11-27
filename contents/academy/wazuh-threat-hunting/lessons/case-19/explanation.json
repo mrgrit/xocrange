@@ -31,6 +31,14 @@
     {
       "type": "p",
       "text": "PermitRootLogin no 때문에 8.2의 root 시도는 암호와 관계없이 실패했다. PasswordAuthentication yes는 암호 로그인을 허용한다. 공격자는 root로 직접 들어오지 못해도 sudo가 열린 계정 하나로 같은 권한을 얻었다. 이 sudo 사용은 경보로 남는다. 8.7에서 확인한다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "sudo로 실행한 명령은 office-pc01의 auth.log에 COMMAND= 줄로 남고 Wazuh는 이를 5402(Successful sudo to ROOT executed., 수준 3)로 분류해 data.srcuser · data.dstuser · data.command 필드에 나눈다. 계정이 처음 sudo를 쓰면 5402 대신 5403(First time user executed sudo., 수준 4)이 붙는다. sudo -l은 명령을 실행하지 않으므로 경보가 없다. sudo bash -c나 sudo -i로 root 셸을 띄우면 5402에는 셸을 띄운 명령 한 줄만 남고, 그 셸 안에서 실행한 명령은 auth.log에 따로 남지 않는다. 책의 실습 환경(2026-11-27)에서 sudo bash -c \"id -un; ls /root | wc -l\" 안의 id · ls · wc는 Core 호스트 Sysmon의 111201(User root, ParentImage /usr/bin/bash)에서만 확인되었다. data.command: *bash*로 셸 획득을 먼저 찾고 같은 시각의 111201을 본다."
+      ],
+      "title": "현장 메모"
     }
   ],
   "break": false,
