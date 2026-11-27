@@ -2355,6 +2355,21 @@
         220,
         221
       ]
+    },
+    "5b54540107c511dabb0b41043914fe32647ed791e2f6e2b6640cf3b7f81c930e.png": {
+      "sha256": "5b54540107c511dabb0b41043914fe32647ed791e2f6e2b6640cf3b7f81c930e",
+      "bytes": 181624,
+      "source_pages": [
+        249,
+        250,
+        251,
+        252,
+        253,
+        254,
+        255,
+        256,
+        257
+      ]
     }
   },
   "scenario_catalog": "scenarios.json"
