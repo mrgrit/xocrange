@@ -4402,8 +4402,8 @@
           "title": "RED · 긴 URL을 두 길이로 보내기",
           "learning_role": "red",
           "points": 15,
-          "instruction": "## RED · 긴 URL을 두 길이로 보내기\n\n### 이번 미션에서 할 일\n2,048자(200)와 9,000자(414 URI Too Long) 두 건만 보낸다. 9,000자 요청은 Wazuh 31115(URL too long, 수준 13)로 남는다. 부하 공격이 아니라 입력 길이에 따른 응답 관측이다(교재 6.4).\n\n### 따라 하기\n1. 외부 공격자 VM {{ATTACKER_IP}}의 터미널을 엽니다.\n2. 실습 시작 시 기록한 태그를 사용합니다. 예: `export XOC_TAG=xoc-web-08-student01`. student01은 본인 실습 ID로 바꾸세요.\n3. 아래 명령을 한 번 수행합니다.\n\n```bash\ncd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar -c jar\"; U=https://dvwa.xoc.range\nL=$(head -c 2048 /dev/zero | tr \"\\0\" A)\ncurl -ks $R -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-long\" \"$U/login.php?xoc_tag=$XOC_TAG&q=$L\"\nL=$(head -c 9000 /dev/zero | tr \"\\0\" A)\ncurl -ks $R -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-long\" \"$U/login.php?xoc_tag=$XOC_TAG&q=$L\"\n```\n4. 화면에 실제 결과가 나왔는지 확인한 뒤, 실행한 명령과 시도 과정을 학습자 시도에, 실제 출력과 오류를 시스템 반응에 기록합니다. 결과가 예시와 다르면 명령을 반복해 결과를 꾸미지 말고 교관과 환경을 확인합니다.\n\n### 세 항목으로 기록하기\n1. **학습자 시도** — 실제로 사용한 명령, 대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.\n2. **시스템 반응** — 실제 출력·오류·검색 결과·원본 로그와 필요한 캡처를 모두 기록하세요. 시각·대상·표식과 출처를 함께 남기고, 결과가 없으면 확인한 범위와 수집 상태를 적으세요.\n3. **학습자의 해석** — 관측 결과가 이번 미션에서 무엇을 뜻하는지 근거와 함께 설명하세요. 확인한 사실, 아직 확인하지 못한 범위, 다음 확인·대응을 구분하세요.\n\n작성 중에는 자동으로 임시 저장됩니다. 세 항목을 확인한 뒤 **미션 등록**을 누르세요. 여러 번 시도했다면 그 과정과 결과를 모두 남겨도 됩니다.\n\n### 배점\n15점 — 시도 6점, 반응·근거 5점, 해석 4점.\n",
-          "hint": "2,048자(200)와 9,000자(414 URI Too Long) 두 건만 보낸다. 9,000자 요청은 Wazuh 31115(URL too long, 수준 13)로 남는다. 부하 공격이 아니라 입력 길이에 따른 응답 관측이다(교재 6.4). 실제로 사용한 명령, 대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.",
+          "instruction": "## RED · 긴 URL을 두 길이로 보내기\n\n### 이번 미션에서 할 일\n2,048자(200)와 9,000자(414 URI Too Long) 두 건만 보낸다. 9,000자 요청은 Wazuh 웹 경보(31115 등)는 없고 출발지 10.20.30.20의 414로 접속 로그와 공통 이벤트에만 남는다. 부하 공격이 아니라 입력 길이에 따른 응답 관측이다(교재 6.4).\n\n### 따라 하기\n1. 외부 공격자 VM {{ATTACKER_IP}}의 터미널을 엽니다.\n2. 실습 시작 시 기록한 태그를 사용합니다. 예: `export XOC_TAG=xoc-web-08-student01`. student01은 본인 실습 ID로 바꾸세요.\n3. 아래 명령을 한 번 수행합니다.\n\n```bash\ncd ~ && mkdir -p xoc-lf && cd xoc-lf\nR=\"--resolve dvwa.xoc.range:443:{{WEB_ENTRY}}\"; C=\"-b jar -c jar\"; U=https://dvwa.xoc.range\nL=$(head -c 2048 /dev/zero | tr \"\\0\" A)\ncurl -ks $R -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-long\" \"$U/login.php?xoc_tag=$XOC_TAG&q=$L\"\nL=$(head -c 9000 /dev/zero | tr \"\\0\" A)\ncurl -ks $R -o /dev/null -w '%{http_code}\\n' -A \"$XOC_TAG-long\" \"$U/login.php?xoc_tag=$XOC_TAG&q=$L\"\n```\n4. 화면에 실제 결과가 나왔는지 확인한 뒤, 실행한 명령과 시도 과정을 학습자 시도에, 실제 출력과 오류를 시스템 반응에 기록합니다. 결과가 예시와 다르면 명령을 반복해 결과를 꾸미지 말고 교관과 환경을 확인합니다.\n\n### 세 항목으로 기록하기\n1. **학습자 시도** — 실제로 사용한 명령, 대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.\n2. **시스템 반응** — 실제 출력·오류·검색 결과·원본 로그와 필요한 캡처를 모두 기록하세요. 시각·대상·표식과 출처를 함께 남기고, 결과가 없으면 확인한 범위와 수집 상태를 적으세요.\n3. **학습자의 해석** — 관측 결과가 이번 미션에서 무엇을 뜻하는지 근거와 함께 설명하세요. 확인한 사실, 아직 확인하지 못한 범위, 다음 확인·대응을 구분하세요.\n\n작성 중에는 자동으로 임시 저장됩니다. 세 항목을 확인한 뒤 **미션 등록**을 누르세요. 여러 번 시도했다면 그 과정과 결과를 모두 남겨도 됩니다.\n\n### 배점\n15점 — 시도 6점, 반응·근거 5점, 해석 4점.\n",
+          "hint": "2,048자(200)와 9,000자(414 URI Too Long) 두 건만 보낸다. 9,000자 요청은 Wazuh 웹 경보(31115 등)는 없고 출발지 10.20.30.20의 414로 접속 로그와 공통 이벤트에만 남는다. 부하 공격이 아니라 입력 길이에 따른 응답 관측이다(교재 6.4). 실제로 사용한 명령, 대상·태그·시각, 재시도와 오류 해결 과정을 적으세요.",
           "submission": {
             "type": "report",
             "fields": 3,
@@ -4614,7 +4614,7 @@
         }
       ],
       "total_points": 100,
-      "source_sha256": "5a4308b159b5a664238b1f174cbcb4aafc473f5ff7d1002f35c0a70e6b5b65ca",
+      "source_sha256": "87aad6aa719e69abd656dce469c649199b76afd6f140d470cbd40b3ca1a4ba07",
       "execution_available": false,
       "minimum_tier": "live-fire"
     }

@@ -4,42 +4,45 @@
   "blocks": [
     {
       "type": "p",
-      "text": "매우 긴 URL은 버퍼 처리 오류나 요청 크기 제한을 노리는 요청에서 나타난다. 문자 A 8,000개를 쿼리 값으로 한 번 보낸다. Apache의 LimitRequestLine은 요청 줄의 크기를 제한하며 기본값은 8,190바이트이다. [10]"
+      "text": "쿼리 문자열을 아주 길게 만들면 서버의 입력 처리 한계를 시험할 수 있다. Apache는 요청 줄(request line)의 길이를 기본 8,190바이트로 제한한다. 요청 줄은 요청 방법, 경로와 쿼리 문자열, HTTP 버전이 들어간 첫 줄이다."
     },
     {
-      "type": "code",
-      "text": "location.href = '/?book06-long=' + 'A'.repeat(8000);"
+      "type": "command",
+      "id": "C06-13",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "L=$(head -c 2048 /dev/zero | tr \"\\0\" A)\ncurl -s -o /dev/null -w \"%{http_code}\\n\" \\\n  \"https://dvwa.xoc.range/login.php?q=$L\"\nL=$(head -c 9000 /dev/zero | tr \"\\0\" A)\ncurl -s -o /dev/null -w \"%{http_code}\\n\" \\\n  \"https://dvwa.xoc.range/login.php?q=$L\"",
+      "purpose": "A 2,048개와 9,000개를 쿼리 값으로 보낸다.",
+      "syntax": "head -c는 지정한 바이트 수만 읽고 /dev/zero는 0 바이트를 끝없이 내보낸다. tr \"\\0\" A는 0 바이트를 A로 바꾼다. $( )의 결과를 변수 L에 넣는다.",
+      "result": "첫 요청은 200, 둘째는 414(URI Too Long)이다."
     },
     {
-      "type": "p",
-      "text": "login.php 탭의 Console에 입력한다(B06-11-long.txt). location.href는 현재 탭이 이동할 주소이고, 'A'.repeat(8000)은 A를 8,000번 반복한 문자열, +는 두 문자열을 잇는다."
-    },
-    {
-      "type": "query",
-      "id": "Q06-06",
-      "where": "Windows · Discover · wazuh-alerts-*",
-      "purpose": "긴 URL 경보를 찾는다.",
-      "text": "agent.name: \"web\" AND rule.id: \"31115\"\nAND data.url: *book06-long*",
-      "syntax": "31115는 로그 이벤트의 크기 조건(maxsize)으로 일치하는 규칙이다.",
-      "result": "검증 환경에서 data.id 200, rule.id 31115(URL too long…)였다."
-    },
-    {
-      "type": "image",
-      "path": "assets/screens/chapter06/long-rule.png",
-      "caption": "화면 6-8. 긴 로그 이벤트의 경보.",
-      "width_mm": 127,
-      "asset": "935ebc6aee1be0088463ee6a6223de8ce9b473dc295c696fb429dc953d97d0a0.png"
-    },
-    {
-      "type": "image",
-      "path": "assets/figures/chapter06/length.png",
-      "caption": "도식 6-5. HTTP 요청 줄과 접속 로그의 길이.",
-      "width_mm": 127,
-      "asset": "9732793837c2cc34b6bf3b4ad366a0e6ce4360e785e7d3be77bc905010ab8d73.png"
+      "type": "command",
+      "id": "C06-14",
+      "where": "web 컨테이너 · www-data 셸",
+      "text": "grep -F \"?q=AAAA\" /var/log/apache2/access.log \\\n  | tail -n 2 | cut -c1-80",
+      "purpose": "두 긴 요청의 접속 로그 앞부분을 비교한다.",
+      "syntax": "cut -c1-80은 각 줄의 처음 80자만 출력한다.",
+      "result": "2,048자 요청은 출발지 192.168.16.99로, 9,000자 요청은 10.20.30.20으로 기록된다."
     },
     {
       "type": "p",
-      "text": "검증 기록에서 요청 줄은 8,027바이트, 접속 로그 원문은 8,228바이트였다. 31115의 maxsize=\"7900\"은 URL 길이가 아니라 로그 이벤트 전체의 크기를 비교한다. 이 요청은 200으로 처리되었으므로 WAF에서 멈추지 않았고, 응답 본문은 일반 로그인 화면이다. 경보 수준이 13으로 높아도 도달 지점(5.9)과 결과는 따로 판단한다."
+      "text": "9,000자 요청은 Apache가 요청 줄을 읽는 단계에서 거절했다. 원래 출발지를 복원하는 처리(5.1의 X-Xoc-Client-IP)는 헤더를 읽은 뒤에 일어나므로, 이 줄에는 요청을 전달한 HTTPS 진입점의 내부 주소 10.20.30.20이 남는다. 출발지로 검색하면 이 요청은 빠진다. 시각과 응답 코드 414로 다시 찾는다. 공통 이벤트(xoc-events-*)에서 producer: \"apache-access\" and http.status_code: 414로 찾으면 출발지 10.20.30.20의 한 건이 나온다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "두 요청 모두 Wazuh 웹 규칙의 경보가 없다. 31115(URL too long, 수준 13)는 31100이 해석한 로그 한 줄이 7,900바이트를 넘을 때 붙는다(maxsize=\"7900\"). 책의 실습 환경(2026-11-27)에서 2,048자 요청의 접속 로그는 2,185바이트로 기준보다 짧았고, 9,000자 요청의 줄은 8,263바이트였지만 아래 상자처럼 해석되지 못했다. 경보 색인에서 rule.id: 31115는 0건이고, 두 요청은 공통 이벤트의 처리 확인 경보 110007(수준 3)로만 남는다. 긴 URL은 경보 수준이 아니라 공통 이벤트의 414와 접속 로그 길이로 찾는다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "이 9,000자 줄은 Wazuh가 Apache 접속 로그 디코더로 분류하지 못했다. Core 수집기는 이 기록을 오류(native_decoder_missing)로 표시하고 sudo xoc siem status의 native_input_errors가 1이 된다. 그 뒤로 전체 status가 degraded로 남고 oldest_native_input_pending_seconds가 계속 늘어난다. 다른 기록의 수집과 경보는 정상으로 이어진다. 이 표시는 Core의 Wazuh 규칙이 갱신될 때까지 지워지지 않으므로 6.4를 실습한 뒤의 degraded는 이 줄 때문인지 부록 A.9의 방법으로 확인한다."
+      ],
+      "title": "현장 메모"
     }
   ],
   "break": false,
@@ -47,7 +50,10 @@
   "source": {
     "file": "volume01-chapter06.json",
     "section_index": 4,
-    "revision": "REV01",
-    "mapping_status": "pending-review"
+    "revision": "REV05",
+    "mapping_status": "reviewed",
+    "sections": [
+      "6.4"
+    ]
   }
 }
