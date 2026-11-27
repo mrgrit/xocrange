@@ -1,105 +1,205 @@
 {
-  "title": "7.5  OS 명령 삽입",
+  "title": "7.2  명령 실행 화면 탐색 외",
   "kind": "body",
   "blocks": [
     {
       "type": "p",
-      "text": "OS 명령 삽입은 웹 입력이 셸 명령의 일부로 해석되어 의도하지 않은 명령이 실행되는 취약점이다. DVWA의 **Command Injection**은 입력한 주소로 ping을 실행하는데, Low 단계 코드는 입력을 ping 명령 문자열 뒤에 그대로 붙인다."
+      "text": "DVWA의 Command Injection 화면은 IP 주소를 받아 ping을 실행한다고 안내한다. ping은 지정한 주소에 응답 요청을 보내 연결을 확인하는 명령이다. 웹 페이지가 서버에서 ping을 실행한다면 입력값이 명령줄의 일부가 될 수 있다."
     },
     {
-      "type": "image",
-      "path": "assets/figures/chapter07/command-input.png",
-      "caption": "도식 7-7. 웹 입력과 운영체제 명령 처리.",
-      "width_mm": 127,
-      "asset": "509631b4b21fcf3d1bcb268fb6d7946ddea3160ab0c4ff291539a9741b4cdd76.png"
-    },
-    {
-      "type": "table",
-      "head": [
-        "셸 기호",
-        "동작"
-      ],
-      "rows": [
-        [
-          "세미콜론(;)",
-          "앞 명령 뒤에 다음 명령을 실행한다."
-        ],
-        [
-          "파이프(|)",
-          "앞 명령의 출력을 다음 명령의 입력으로 보낸다."
-        ],
-        [
-          "&& · ||",
-          "앞 명령이 성공하면 · 실패하면 다음을 실행한다."
-        ],
-        [
-          "$(명령)",
-          "명령의 출력으로 그 자리를 바꾼다."
-        ]
-      ],
-      "widths": [
-        30,
-        97
-      ],
-      "keep": true
+      "type": "command",
+      "id": "C07-01",
+      "where": "Windows · PowerShell",
+      "text": "Get-Date -Format o",
+      "purpose": "입력을 보내기 시작한 시각을 기록한다.",
+      "syntax": "C05-01과 같다.",
+      "result": "출력을 공격 일지에 적는다."
     },
     {
       "type": "list",
       "style": "number",
       "items": [
-        "**Command Injection**에서 127.0.0.1을 넣고 Submit을 눌러 정상 ping 출력을 본다.",
-        "입력을 127.0.0.1; id로 바꾸고(B07-07) Submit을 한 번 누른다. Network에서 POST 요청의 Payload(ip, Submit)와 응답을 확인한다.",
-        "주소창에 Juice Shop 주문 추적 경로 http://juice.xocrange.lab/rest/track-order/1%3Bid를 한 번 요청한다(B07-08). %3B는 세미콜론이다.",
-        "DVWA 경로에 GET으로 파이프를 넣는다: http://dvwa.xocrange.lab/vulnerabilities/exec/?ip=127.0.0.1%7Ccat%20/etc/passwd(B07-09). %7C는 파이프, %20은 공백이다."
-      ]
-    },
-    {
-      "type": "p",
-      "text": "응답에 uid=…·gid=… 같은 출력이 나오면 id 명령이 실행된 4단계 근거이다. 강의 자료의 기록은 Juice GET 200, DVWA GET 403, 인증 없는 curl POST 302였다. DVWA Low 코드는 POST의 Submit 값이 있어야 명령을 만들므로 주소창의 GET은 명령을 실행하지 않는다."
+        "DVWA에 로그인하고 왼쪽 메뉴에서 **Command Injection**을 연다.",
+        "Enter an IP address 칸에 127.0.0.1을 넣고 **Submit**을 누른다. 127.0.0.1은 자기 자신을 가리키는 주소이다.",
+        "입력 칸 아래에 결과가 나오는지 본다(화면 7-1)."
+      ],
+      "keep": false
     },
     {
       "type": "image",
-      "path": "assets/screens/chapter07/exec-url.png",
-      "caption": "화면 7-6. ip 쿼리에 포함된 파이프와 파일 경로.",
-      "width_mm": 127,
-      "asset": "aaeff66a14b39a0b23a3d10cacda751bffa58415178e9f57cee0582fe1ae1ddf.png"
+      "path": "assets/screens/rev05/chapter07/exec-ping-empty.png",
+      "caption": "화면 7-1. 127.0.0.1을 넣은 결과. ping 결과가 나오지 않는다.",
+      "width_mm": 110,
+      "asset": "a995d1d348e94358eae0f298739abded3eda3d55a64b64f697df0ccede885b6d.png"
     },
     {
-      "type": "query",
-      "id": "Q07-06",
-      "where": "Windows · Discover · wazuh-alerts-*",
-      "purpose": "두 기능의 요청을 경로로 먼저 모은다.",
-      "text": "agent.name: \"web\"\nAND data.url: (*vulnerabilities/exec/* OR *track-order*)",
-      "syntax": "공격 문자열보다 경로로 넓게 찾아 정상 요청·POST도 함께 비교한다. 정상 POST는 경보가 아니므로 wazuh-archives-*에서도 찾는다.",
-      "result": "요청마다 메서드·응답 코드·시각을 적는다."
-    },
-    {
-      "type": "query",
-      "id": "Q07-07",
-      "where": "Windows · Discover · wazuh-alerts-*",
-      "purpose": "URL에 명령 문자열이 붙은 요청 후보를 찾는다.",
-      "text": "agent.name: \"web\" AND data.url:\n(*%3Bid* OR *;id* OR *%7Ccat* OR *cat%20*\nOR *whoami* OR *%24%28*)",
-      "syntax": "%24%28은 $(이다. 기호 하나보다 명령 이름과 함께 찾는다.",
-      "result": "후보를 고르는 식이다. 다른 인코딩과 POST 본문의 값은 이 식으로 찾을 수 없다."
+      "type": "p",
+      "text": "응답은 200인데 ping 결과가 비어 있다. 명령이 실행되지 않았을까, 실행되었는데 출력이 없을까? 화면만으로는 구분할 수 없다. 원인은 7.5에서 DVWA 컨테이너 안에서 확인한다. 여기서는 출력이 화면에 나오는 다른 명령을 덧붙여 본다. Linux 셸에서 세미콜론(;)은 명령을 끝내고 다음 명령을 이어 실행하게 하는 구분 기호이다. id는 현재 프로세스를 실행한 계정을 출력하는 명령이다."
     },
     {
       "type": "box",
-      "kind": "blind",
+      "kind": "predict",
       "text": [
-        "브라우저 폼의 POST 요청은 접속 로그에 POST와 경로만 남고 ip=127.0.0.1; id 같은 본문은 남지 않는다. 가장 위험한 실제 실행 경로(로그인한 POST)가 URL 검색에는 보이지 않는다. 본문은 WAF 감사 기록의 저장 범위와 브라우저 Network의 Payload로 확인한다."
+        "입력이 셸 명령줄에 그대로 들어간다면 127.0.0.1; id의 결과는 무엇일까? 화면에 나올 내용을 공격 일지에 먼저 적는다."
+      ],
+      "title": "먼저 예측하기"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "같은 칸에 127.0.0.1; id를 넣고 **Submit**을 누른다.",
+        "uid=33(www-data) gid=33(www-data) groups=33(www-data)가 나온다(화면 7-2). 시각과 입력을 공격 일지에 적는다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev05/chapter07/exec-id.png",
+      "caption": "화면 7-2. 127.0.0.1; id를 넣은 결과.",
+      "width_mm": 110,
+      "asset": "139396365c19c22a363ef67af31d07f8b30dd83c827a2af76a0e28cb21b18874.png"
+    },
+    {
+      "type": "p",
+      "text": "id의 출력이 화면에 나왔다. 입력이 셸 명령줄에 이어 붙어 실행되었고 실행 계정은 웹 서버 계정 www-data이다. 화면 아래의 View Source를 누르면 Low 단계 코드가 shell_exec('ping  -c 4 ' . $target)임을 확인할 수 있다. shell_exec는 PHP에서 문자열을 셸 명령으로 실행하고 표준 출력을 돌려주는 함수이고, 점(.)은 문자열을 잇는 연산자이다. 입력을 검사하지 않고 명령 문자열에 붙이는 이 취약점을 OS 명령 삽입(OS command injection)이라고 한다."
+    },
+    {
+      "type": "p",
+      "text": "명령이 실행된다면 서버의 파일도 읽을 수 있을까? 계정 목록 파일을 출력하는 cat 명령을 덧붙인다."
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "같은 칸에 127.0.0.1; cat /etc/passwd를 넣고 **Submit**을 누른다.",
+        "Forbidden이 나온다(화면 7-3). 시각과 입력을 공격 일지에 적는다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev05/chapter07/exec-cat-403.png",
+      "caption": "화면 7-3. 127.0.0.1; cat /etc/passwd를 넣은 결과.",
+      "width_mm": 90,
+      "asset": "93ed47ae25888559bba4492b28fa3560949ff95513d25b31c6cddee499283be5.png"
+    },
+    {
+      "type": "p",
+      "text": "; id는 통과하고 ; cat /etc/passwd는 막혔다. 웹 방화벽이 세미콜론 자체가 아니라 그 뒤의 명령 이름이나 파일 경로에 점수를 준다고 추측할 수 있다. 추측은 7.4에서 오류 로그로 확인한다."
+    },
+    {
+      "type": "h",
+      "text": "7.6  호스트 기록: 웹 서버가 만든 프로세스"
+    },
+    {
+      "type": "p",
+      "text": "7.4와 7.5로 ; id 요청이 DVWA에 도착했다는 것은 확인했지만 id가 실행되었다는 기록은 화면 7-2뿐이다. 공격자가 화면을 지웠거나 출력을 남기지 않는 명령을 썼다면 서버 쪽 근거가 필요하다. Sysmon의 프로세스 생성 기록에서 DVWA 화면 디렉터리를 작업 위치로 가진 프로세스를 찾는다."
+    },
+    {
+      "type": "command",
+      "id": "Q07-02",
+      "where": "Windows · Discover · wazuh-alerts-*",
+      "text": "rule.id: \"111201\" and\ndata.sysmon_linux.eventdata.CurrentDirectory:\n  \"/var/www/html/vulnerabilities/exec\"",
+      "purpose": "Command Injection 화면 디렉터리에서 생성된 프로세스를 찾는다.",
+      "syntax": "111201은 Sysmon 이벤트 1(프로세스 생성)이다. eventdata는 Sysmon 원문의 필드로 Image는 실행 파일, CommandLine은 명령줄, User는 실행 계정, ParentImage는 부모 프로세스, CurrentDirectory는 작업 디렉터리이다. 기간을 C07-01 이후 30분으로 정하고 Image, CommandLine, User, ParentImage, ProcessId, ParentProcessId 열을 추가한다. 이 필드들이 왼쪽 필드 목록에 없으면 결과 행의 화살표를 눌러 문서를 펼치고, 필드 줄에 마우스를 올려 **Toggle column in table**을 누른다. 색인 패턴의 필드 목록에 아직 없는 필드라 값 앞에 경고 표시가 붙지만 검색과 열 추가는 된다.",
+      "result": "첫 입력(127.0.0.1)에서 /bin/dash와 /bin/ping 2건, ; id 입력에서 /bin/dash, /bin/ping, /usr/bin/id 3건이 나온다. 403을 받은 cat 입력은 프로세스가 없다(화면 7-8)."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev05/chapter07/discover-sysmon.png",
+      "caption": "화면 7-8. Command Injection 화면 디렉터리에서 생성된 프로세스. 시각은 한국 표준시로 표시된다.",
+      "width_mm": 127,
+      "asset": "c4c90f39a0bc968d0c6ca73b1e5f7762a513ed13119db2599585dc8a1c25d79c.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "UtcTime",
+        "Image",
+        "CommandLine",
+        "User",
+        "ProcessId",
+        "ParentProcessId"
+      ],
+      "rows": [
+        [
+          "09:17:00.934",
+          "/bin/dash",
+          "sh -c ping  -c 4 127.0.0.1; id",
+          "www-data",
+          "2515233",
+          "1946489"
+        ],
+        [
+          "09:17:00.937",
+          "/bin/ping",
+          "ping -c 4 127.0.0.1",
+          "www-data",
+          "2515234",
+          "2515233"
+        ],
+        [
+          "09:17:00.940",
+          "/usr/bin/id",
+          "id",
+          "www-data",
+          "2515235",
+          "2515233"
+        ]
+      ],
+      "widths": [
+        20,
+        17,
+        36,
+        15,
+        18,
+        21
       ]
     },
     {
       "type": "p",
-      "text": "대응은 셸 호출 대신 해당 작업을 하는 라이브러리 함수를 쓰는 것이 우선이다. 셸 실행이 꼭 필요하면 인자를 분리하고 허용값을 검사하며, 실행 계정의 권한을 줄인다. [7]"
+      "text": "첫 줄의 부모 프로세스는 /usr/sbin/apache2 -k start, 곧 DVWA의 웹 서버이다. 웹 서버가 sh -c로 셸을 만들었고 그 셸이 ping과 id를 자식으로 실행했다(도식 7-2). sh -c는 뒤의 문자열을 명령줄로 해석해 실행하는 옵션이다. CommandLine에 세미콜론 뒤의 id가 그대로 보이므로 입력값이 명령줄에 붙었다는 7.2의 추론이 기록으로 확인된다."
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev05/chapter07/process.png",
+      "caption": "도식 7-2. 명령 삽입 요청이 만든 프로세스 관계. 화살표는 부모에서 자식 방향이다.",
+      "width_mm": 127,
+      "asset": "3494e82a4c61a66e9f6f7e131616b73b1c66231d68eedc273cafb7b6327d9240.png"
+    },
+    {
+      "type": "command",
+      "id": "Q07-03",
+      "where": "Windows · Discover · wazuh-alerts-*",
+      "text": "data.sysmon_linux.eventdata.ParentProcessId: \"2515233\"",
+      "purpose": "셸이 만든 자식 프로세스만 다시 찾는다.",
+      "syntax": "ProcessId 값으로 자식을 찾는 것을 피벗이라고 한다(6.7). 값은 Q07-02에서 읽은 /bin/dash의 ProcessId로 바꾼다.",
+      "result": "/bin/ping과 /usr/bin/id 2건이 나온다. 공격자가 명령을 더 덧붙였다면 같은 부모 아래에 더 나온다."
+    },
+    {
+      "type": "p",
+      "text": "시각을 비교한다. 접속 로그의 요청은 09:17:00, Sysmon의 UtcTime은 09:17:00.934~.940, 경보 timestamp는 09:17:04이다. 요청과 프로세스 생성이 1초 안에 이어졌으므로 같은 요청의 결과로 볼 수 있다. 경보 timestamp는 Manager가 처리한 시각이므로 사건 시각에는 UtcTime을 쓴다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "111201은 수준 3이다. Core 호스트에서는 컨테이너와 관리 도구가 초마다 프로세스를 만들기 때문에 이 규칙은 하루에 수만 건 생긴다. 수준 5 이상으로 거르는 경보 목록에는 나오지 않는다. ParentImage가 웹 서버이고 Image가 셸인 조합처럼 조사 질문을 정해 검색한다."
+      ],
+      "title": "현장 메모"
     }
   ],
   "break": false,
   "level": "section",
   "source": {
     "file": "volume01-chapter07.json",
-    "section_index": 5,
-    "revision": "REV01",
-    "mapping_status": "pending-review"
+    "section_index": 2,
+    "revision": "REV05",
+    "mapping_status": "reviewed",
+    "sections": [
+      "7.2",
+      "7.6"
+    ]
   }
 }
