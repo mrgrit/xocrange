@@ -1,99 +1,122 @@
 {
-  "title": "9.3  SSH 공개 키",
+  "title": "9.2  SSH 공개 키 외",
   "kind": "body",
   "blocks": [
     {
       "type": "p",
-      "text": "실습 23. 공개 키 인증은 접속자가 가진 개인 키와 서버 계정의 ~/.ssh/authorized_keys에 등록된 공개 키가 짝일 때 암호 없이 로그인을 허용한다. 공격자가 자기 공개 키 한 줄을 이 파일에 더하면 계정 암호를 바꿔도 같은 개인 키로 다시 들어온다. 실습용 키 한 쌍을 만들어 등록하고, 로그인하고, 원래 파일로 되돌린다. [5]"
+      "text": "SSH는 암호 대신 키 쌍으로도 로그인할 수 있다. 개인 키는 접속하는 쪽이 갖고 공개 키는 서버 계정의 ~/.ssh/authorized_keys 파일에 한 줄로 적는다. 서버는 이 파일의 공개 키와 짝이 맞는 개인 키를 가진 접속을 암호 없이 받아들인다. 공격자가 이 파일에 자기 키를 넣으면 암호가 바뀌어도 들어올 수 있다."
+    },
+    {
+      "type": "command",
+      "id": "C09-04",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "mkdir -p ~/book09 && cd ~/book09\nssh-keygen -t ed25519 -N \"\" -C book09 -f k\nssh-keygen -lf k.pub",
+      "purpose": "공격자 VM에서 키 쌍을 만들고 공개 키의 지문을 확인한다.",
+      "syntax": "ssh-keygen은 SSH 키를 만든다. -t는 형식, -N \"\"는 개인 키 암호를 비우고, -C는 키 끝에 붙는 설명, -f는 파일 이름이다. 개인 키는 k, 공개 키는 k.pub로 저장된다. -lf는 C08-04처럼 지문을 계산한다.",
+      "result": "마지막 줄에 256 SHA256:… book09 (ED25519)가 나온다. 지문을 공격 일지에 적는다."
+    },
+    {
+      "type": "command",
+      "id": "C09-05",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "ssh-copy-id -i k.pub -p 2222 student@192.168.16.51",
+      "purpose": "공개 키를 office-pc01의 student 계정에 등록한다.",
+      "syntax": "ssh-copy-id는 암호로 한 번 로그인해 공개 키를 원격 계정의 authorized_keys에 덧붙인다. -i는 보낼 공개 키 파일이다.",
+      "result": "student 암호(C08-15)를 입력하면 키가 추가되었다는 문구(Number of key(s) added: 1)가 나온다."
+    },
+    {
+      "type": "command",
+      "id": "C09-06",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "ssh -i k -p 2222 student@192.168.16.51",
+      "purpose": "암호 없이 로그인되는지 확인한다.",
+      "syntax": "-i는 인증에 쓸 개인 키 파일이다.",
+      "result": "암호를 묻지 않고 student@office-pc01 프롬프트가 나온다. 이 셸은 9.8까지 쓴다."
+    },
+    {
+      "type": "p",
+      "text": "암호를 묻지 않았다. 서버 어딘가에 키가 저장되었고 그 파일이 바뀌었을 것이다. 방어자 쪽에서 확인한다."
+    },
+    {
+      "type": "command",
+      "id": "Q09-01",
+      "where": "Windows · Discover · wazuh-alerts-*",
+      "text": "agent.name: \"office-pc01\" and\nsyscheck.path: *authorized_keys",
+      "purpose": "authorized_keys의 변경 기록을 찾는다.",
+      "syntax": "syscheck.path는 FIM이 기록한 파일 경로이다. 앞의 별표는 그 앞에 어떤 경로가 와도 일치한다. /home/student/.ssh/authorized_keys를 그대로 쓰면 Core의 웹 방화벽이 Dashboard의 검색 요청을 시스템 파일 접근 시도(CRS 930120)로 보고 막아 Search Error가 난다(3.8과 같은 오탐). syscheck.event, syscheck.diff, syscheck.size_after, syscheck.sha256_after 열을 추가한다.",
+      "result": "554(added)가 나온다. 550(modified)이 같은 초에 함께 나오면 550의 syscheck.diff는 0a1 다음 줄에 > ssh-ed25519 AAAA… book09이다. 554 한 건만 나오면 syscheck.diff는 비어 있다."
+    },
+    {
+      "type": "p",
+      "text": "ssh-copy-id는 authorized_keys가 없으면 파일을 만들고 키 한 줄을 덧붙인다. FIM이 파일 생성과 내용 쓰기를 따로 감지하면 빈 파일의 554와 키 줄이 들어간 550이 같은 초에 남고, 한 번에 감지하면 내용이 든 파일의 554 한 건만 남는다. 550의 diff에서 0a1은 첫 파일의 0번 줄 뒤에 둘째 파일의 1번 줄이 추가되었다는 표시이고 >는 추가된 줄이다. 줄 끝의 book09는 C09-04의 -C 값이다. 공격자가 설명을 다르게 붙였다면 다른 문자열이 보인다. 554 한 건만 남았다면 9.3처럼 크기와 해시로 내용을 판정한다. 키 한 줄짜리 파일의 syscheck.size_after와 syscheck.sha256_after는 공격자 VM에서 wc -c k.pub와 sha256sum k.pub로 계산한 값과 같다. wc -c는 파일의 바이트 수를 세고, sha256sum은 C01-10처럼 파일의 SHA-256 해시를 계산한다. 이 키로 들어온 접속은 auth.log에 Accepted publickey for student from 10.20.30.20 … ED25519 SHA256:…로 남고 5715가 붙는다. 지문이 C09-04의 지문과 같으면 이 접속이 등록된 키로 이루어졌다고 판정한다. 출발지는 8.3처럼 진입점 기록에서 찾는다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "책의 실습 환경(2026-11-28, OpenSSH 10.2)에서 student에게 ~/.ssh가 없던 상태로 C09-05를 실행하자 554(수준 5) 한 건만 남았다. syscheck.diff는 비어 있었고 size_after 88, perm_after rw-------, uname_after student, sha256_after 16264d0d…c6fd였다. 공격자 VM에서 wc -c k.pub는 88, sha256sum k.pub는 16264d0d…c6fd로 같았다. 6초 뒤 C09-06의 접속은 5715(수준 3) Accepted publickey for student from 10.20.30.20 … ED25519 SHA256:RzGJgs0B…로 남았고, 지문은 C09-04의 ssh-keygen -lf 출력과 같았다. 키를 등록할 때 쓴 암호 로그인은 1분 앞서 같은 5715의 Accepted password로 남았다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "9.11  원상복구와 기록"
+    },
+    {
+      "type": "p",
+      "text": "9.2~9.7에서 남긴 것을 모두 지운다. 지우기 전에 대상이 있는지 확인하고 지운 뒤 다시 확인한다."
     },
     {
       "type": "command",
       "id": "C09-12",
-      "where": "공격자 VM · 터미널",
-      "purpose": "공격자 VM에 실습용 키 한 쌍을 만들고 지문과 공개 키를 확인한다.",
-      "text": "ssh-keygen -t ed25519 -N '' -C book09-lab \\\n  -f ~/book09/book09_key\nssh-keygen -lf ~/book09/book09_key.pub\ncat ~/book09/book09_key.pub",
-      "syntax": "ssh-keygen -t는 키 종류, -N 뒤의 빈 따옴표는 개인 키 암호 없음, -C는 키 끝에 붙는 설명, -f는 저장할 파일 이름이다. .pub가 붙은 파일이 공개 키이다. -l은 지문을 출력한다.",
-      "result": "256 SHA256:… book09-lab (ED25519) 지문과 ssh-ed25519 AAAA… book09-lab 한 줄이 나온다. 지문을 공격 일지에 적는다. 개인 키(book09_key)는 공격자 VM 밖으로 옮기지 않는다."
+      "where": "office-pc01 · student SSH 셸",
+      "text": "ls /etc/sudoers.d/ /usr/bin/book09-tool\ncrontab -l\nid book09\ngrep -c book09 ~/.ssh/authorized_keys",
+      "purpose": "지울 대상이 있는지 확인한다.",
+      "syntax": "grep -c는 일치한 줄 수를 센다.",
+      "result": "99-book09, book09-tool, 예약 작업 한 줄, book09 계정, 키 1줄이 확인된다."
     },
     {
       "type": "command",
       "id": "C09-13",
-      "where": "xocrange-bastion · root 관리 셸",
-      "purpose": "ccc의 현재 공개 키 목록을 백업한다.",
-      "text": "cd /home/ccc/.ssh\nls -l authorized_keys /root/book09-ak.before\ncp -p authorized_keys /root/book09-ak.before\ncmp authorized_keys /root/book09-ak.before",
-      "syntax": "cp -p는 권한·소유자·시각을 유지해 복사하고, cmp는 두 파일이 같으면 아무것도 출력하지 않는다.",
-      "result": "ls에 -rw------- 1 ccc ccc … authorized_keys가 나오고 백업 이름은 No such file or directory이다. cmp는 출력이 없다. authorized_keys가 처음부터 없다면 백업은 건너뛰고, 원상복구 때 이번에 생긴 파일을 지운다."
+      "where": "office-pc01 · student SSH 셸",
+      "text": "sudo rm /etc/sudoers.d/99-book09\ncrontab -r\nsudo rm /usr/bin/book09-tool\nsudo userdel -r book09\nsed -i '/book09/d' ~/.ssh/authorized_keys",
+      "purpose": "남긴 수단을 모두 지운다.",
+      "syntax": "crontab -r은 현재 계정의 예약 작업 목록을 지운다. sed -i는 파일을 그 자리에서 고치고 /book09/d는 book09가 든 줄을 지운다.",
+      "result": "출력이 없다. userdel이 메일함 안내를 출력할 수 있다(C08-21)."
     },
     {
       "type": "command",
       "id": "C09-14",
-      "where": "bastion · ccc SSH 셸",
-      "purpose": "공개 키 한 줄을 ccc의 authorized_keys 끝에 더한다.",
-      "text": "cat >> /home/ccc/.ssh/authorized_keys",
-      "syntax": ">>는 파일 끝에 덧붙인다. 명령을 실행하면 cat이 입력을 기다린다. C09-12에서 출력한 ssh-ed25519로 시작하는 한 줄 전체를 붙여 넣고 Enter를 누른 뒤, 빈 줄에서 Ctrl+D로 입력을 끝낸다.",
-      "result": "프롬프트로 돌아온다. tail -n 1 /home/ccc/.ssh/authorized_keys로 마지막 줄이 붙여 넣은 공개 키인지 확인한다."
+      "where": "office-pc01 · student SSH 셸",
+      "text": "ls /etc/sudoers.d/ /usr/bin/book09-tool\ncrontab -l\nid book09\ngrep -c book09 ~/.ssh/authorized_keys\nexit",
+      "purpose": "삭제 결과를 확인하고 셸을 닫는다.",
+      "syntax": "C09-12와 같다.",
+      "result": "sudoers.d에는 90-xoc-office와 README만, book09-tool은 No such file or directory, crontab은 no crontab for student, id는 no such user, grep은 0이다."
     },
     {
       "type": "command",
       "id": "C09-15",
-      "where": "공격자 VM · 터미널",
-      "purpose": "등록한 키로만 로그인해 명령 하나를 실행한다.",
-      "text": "ssh -p 2204 -i ~/book09/book09_key \\\n  -o IdentitiesOnly=yes -o PasswordAuthentication=no \\\n  ccc@192.168.0.189 hostname",
-      "syntax": "-i는 쓸 개인 키, IdentitiesOnly=yes는 그 키만 쓰게 하고, PasswordAuthentication=no는 암호 인증으로 넘어가지 않게 한다. 마지막 hostname은 로그인한 뒤 실행할 명령이다.",
-      "result": "암호를 묻지 않고 bastion이 출력된다. Permission denied (publickey)이면 붙여 넣은 줄이 잘렸거나 다른 키이다."
-    },
-    {
-      "type": "query",
-      "id": "Q09-03",
-      "where": "Windows · Discover · wazuh-alerts-*",
-      "purpose": "키 목록 변경을 찾는다.",
-      "text": "agent.name: \"bastion\" AND\nsyscheck.path: \"/home/ccc/.ssh/authorized_keys\"",
-      "syntax": "경보를 펼쳐 syscheck.diff, size_before, size_after를 읽는다.",
-      "result": "550이 나오고 diff는 1a2와 > ssh-ed25519 AAAA… book09-lab이다. 기록에서는 07:50:21에 99바이트가 196바이트가 되었다."
-    },
-    {
-      "type": "query",
-      "id": "Q09-04",
-      "where": "Windows · Discover · wazuh-alerts-*",
-      "purpose": "공개 키 인증 성공을 찾는다.",
-      "text": "agent.name: \"bastion\" AND rule.id: \"5715\"\nAND full_log: \"Accepted publickey\"",
-      "syntax": "full_log의 문구로 암호 인증(Accepted password)과 구분한다.",
-      "result": "full_log 끝에 ssh2: ED25519 SHA256:…가 있다. 이 값이 C09-12의 지문과 같으면 등록한 키로 로그인한 것이다."
-    },
-    {
-      "type": "image",
-      "path": "assets/screens/chapter09/publickey-fields.png",
-      "caption": "화면 9-2. 공개 키 로그인의 계정·출발지·출발지 포트.",
-      "width_mm": 75,
-      "asset": "b9fa9f73eecbb7ca930b95dcf98e9df6c94154a71593228d08dfeafd305c30e3.png"
+      "where": "공격자 VM · ccc 터미널",
+      "text": "cd ~ && rm -rf ~/book09\nls -d ~/book09",
+      "purpose": "공격자 VM의 키와 실습 디렉터리를 지운다.",
+      "syntax": "C07-22와 같다.",
+      "result": "No such file or directory가 나온다."
     },
     {
       "type": "p",
-      "text": "FIM의 해시(sha256_after)와 SSH 키 지문(SHA256:…)은 둘 다 SHA-256이지만 계산 대상이 다르다. 앞은 authorized_keys 파일 전체, 뒤는 공개 키 하나이다. 키 끝의 book09-lab은 키를 만든 사람이 마음대로 쓰는 설명이므로 누구의 키인지 증명하지 않는다. 등록과 로그인을 잇는 근거는 diff의 공개 키와 5715 원문의 지문이 같은 키라는 사실이다."
-    },
-    {
-      "type": "command",
-      "id": "C09-16",
-      "where": "xocrange-bastion · root 관리 셸",
-      "purpose": "(원상복구) 공개 키 목록을 백업 내용으로 되돌린다.",
-      "text": "cd /home/ccc/.ssh\ncp -p /root/book09-ak.before authorized_keys\ncmp /root/book09-ak.before authorized_keys",
-      "syntax": "C09-13의 복사 방향을 바꾼 것이다.",
-      "result": "cmp는 출력이 없다. C09-15를 다시 실행하면 Permission denied (publickey)로 끝난다. 백업 파일은 9.11에서 지운다."
-    },
-    {
-      "type": "box",
-      "kind": "blind",
-      "text": [
-        "authorized_keys에 키를 더한 기록은 FIM에, 그 키의 로그인은 auth.log에 남는다. 이미 열린 SSH 세션은 키를 지워도 끊어지지 않는다. 키를 지우는 대응에는 해당 계정의 열린 세션 확인과 종료가 따른다."
-      ]
+      "text": "삭제도 FIM 553과 /etc 파일의 550으로 남는다. 조사 기록에는 원상복구 시각(책의 사례 10:20:15~23)을 적어 11장에서 공격과 구분한다."
     }
   ],
   "break": false,
   "level": "section",
   "source": {
     "file": "volume01-chapter09.json",
-    "section_index": 3,
-    "revision": "REV01",
-    "mapping_status": "pending-review"
+    "section_index": 2,
+    "revision": "REV05",
+    "mapping_status": "reviewed",
+    "sections": [
+      "9.2",
+      "9.11"
+    ]
   }
 }
