@@ -1,72 +1,100 @@
 {
-  "title": "9.8  로그 삭제와 비우기",
+  "title": "9.7  로그 파일 외",
   "kind": "body",
   "blocks": [
     {
       "type": "p",
-      "text": "실습 28. 공격자는 흔적을 줄이려고 로그 파일을 지우거나 비운다. 실제 로그 대신 실습용 사본 두 개를 만든다. /var/log/btmp(실패한 로그인 기록)의 사본과, ccc 홈 아래 디렉터리의 모의 셸 이력 파일이다. 두 위치의 감시 설정 차이로 경보가 어떻게 달라지는지 본다."
+      "text": "공격자는 흔적을 지우려고 로그 파일을 지우거나 비운다. /var/log는 소유자·그룹·권한만 감시하므로(도식 9-2) 무엇까지 남는지 확인한다."
     },
     {
       "type": "command",
-      "id": "C09-32",
-      "where": "bastion · ccc SSH 셸",
-      "purpose": "감시될 실습 파일 두 개를 만들고 원본 btmp의 해시를 적는다.",
-      "text": "mkdir -m 700 /home/ccc/book09-history\nprintf '%s\\n' 'echo book09-history' \\\n  > /home/ccc/book09-history/.bash_history\nsudo cp -p /var/log/btmp /var/log/book09-btmp\nsudo sha256sum /var/log/btmp",
-      "syntax": "mkdir -m 700은 소유자만 들어갈 수 있는 디렉터리를 만든다. 이 .bash_history는 직접 쓴 텍스트 파일이며 로그인 셸의 실제 이력이 아니다.",
-      "result": "오류 없이 원본 해시가 출력된다. 해시를 사건 노트에 적는다. Discover에서 두 경로의 554가 생긴 것을 확인한 뒤 다음 명령을 실행한다."
+      "id": "C09-11",
+      "where": "office-pc01 · student SSH 셸",
+      "text": "sudo touch /var/log/book09.log\nsudo rm /var/log/book09.log",
+      "purpose": "로그 디렉터리에 파일을 만들었다가 지운다.",
+      "syntax": "touch는 빈 파일을 만든다. 실습용 파일이므로 실제 로그는 건드리지 않는다.",
+      "result": "출력이 없다."
     },
     {
       "type": "command",
-      "id": "C09-33",
-      "where": "bastion · ccc SSH 셸",
-      "purpose": "이력 사본은 비우고, btmp 사본은 지운다.",
-      "text": "> /home/ccc/book09-history/.bash_history\nsudo rm /var/log/book09-btmp\nstat -c '%s %n' /home/ccc/book09-history/.bash_history",
-      "syntax": "명령 없이 >만 쓰면 셸이 파일을 쓰기용으로 열면서 길이를 0으로 만든다. rm은 사본만 지운다.",
-      "result": "0 /home/ccc/book09-history/.bash_history가 나온다. 원본 /var/log/btmp는 그대로이다."
-    },
-    {
-      "type": "query",
-      "id": "Q09-10",
+      "id": "Q09-06",
       "where": "Windows · Discover · wazuh-alerts-*",
-      "purpose": "두 사본의 FIM 경보를 함께 본다.",
-      "text": "agent.name: \"bastion\" AND\n(syscheck.path: \"/var/log/book09-btmp\" OR\nsyscheck.path: \"/home/ccc/book09-history/.bash_history\")",
-      "syntax": "OR로 두 경로를 묶는다. syscheck.event, size_before, size_after 열을 추가한다.",
-      "result": "기록에서는 4건이었다: 두 경로의 554, 이력 사본의 550(size 20→0, diff 1d0 < echo book09-history), btmp 사본의 553."
-    },
-    {
-      "type": "image",
-      "path": "assets/screens/chapter09/history-fields.png",
-      "caption": "화면 9-7. 이력 사본을 비운 경보의 크기.",
-      "width_mm": 85,
-      "asset": "e4a45660d685925095818b676a332509b7af301197d8f761091af732ef226cec.png"
-    },
-    {
-      "type": "image",
-      "path": "assets/screens/chapter09/logdelete-fields.png",
-      "caption": "화면 9-8. btmp 사본 삭제 경보.",
-      "width_mm": 85,
-      "asset": "4bab36f57a716ba17b0452b89eb2528f48350441e9e5a3f49f27d35e3350aad1.png"
+      "text": "agent.name: \"office-pc01\" and\nsyscheck.path: \"/var/log/book09.log\"",
+      "purpose": "로그 파일의 추가·삭제 기록을 찾는다.",
+      "syntax": "Q09-01과 같다.",
+      "result": "554(added)와 553(deleted)이 차례로 나온다."
     },
     {
       "type": "p",
-      "text": "/home/ccc는 속성까지 비교하므로 비우기가 550으로 남았다. /var/log는 check_all=\"no\"이므로 btmp 사본의 554에는 크기가 없고, 삭제만 553으로 남는다. 같은 규칙을 /var/log/auth.log에 적용하면 내용을 비워도 FIM 경보가 없다. 대신 이미 Wazuh로 보낸 로그는 인덱서에 남아 있으므로, 로컬 파일과 인덱서의 기록을 비교하면 비워진 구간을 알 수 있다. 정상적인 로그 회전(logrotate)도 파일 이름을 옮기고 새 파일을 만들며 보관 기간이 지난 파일을 지우므로 554·553 하나로 훼손이라고 판단하지 않고 회전 설정과 시각, 압축된 이전 파일을 대조한다."
+      "text": "파일이 생기고 사라진 것은 남는다. 이 설정은 내용과 크기를 비교하지 않으므로 기존 로그 파일의 내용을 비우거나 줄을 지우는 변경은 FIM에 남지 않는다. 그 대신 Wazuh 에이전트가 읽어 Manager로 보낸 줄은 지워지기 전에 이미 경보와 아카이브에 있다. 로그를 지운 공격자의 흔적은 지운 명령의 sudo 기록(5402)과 이미 수집된 기록에서 찾는다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "책의 실습 환경(2026-11-28)에서 /var/log/book09.log에 다섯 가지를 차례로 해 보았다. touch로 만들기(13:18:53), echo … | sudo tee로 19바이트 쓰기, sudo truncate -s 0으로 비우기, sudo chmod 600으로 권한 바꾸기, sudo rm으로 지우기(13:19:22)이다. FIM에는 554(added, 수준 5), 550(modified, 수준 7, Changed attributes: permission, rw-r--r-- → rw-------), 553(deleted, 수준 7) 세 건만 남았고 쓰기와 비우기는 남지 않았다. 5402는 다섯 명령 모두 data.command에 남았다(/usr/bin/touch · tee · truncate -s 0 · chmod 600 · rm). 내용 변경은 FIM이 아니라 sudo 기록으로 찾는다. truncate는 파일 크기를 지정한 값으로 바꾸는 명령이고 -s 0은 크기를 0으로 만들어 내용을 비운다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "9.11  원상복구와 기록"
+    },
+    {
+      "type": "p",
+      "text": "9.2~9.7에서 남긴 것을 모두 지운다. 지우기 전에 대상이 있는지 확인하고 지운 뒤 다시 확인한다."
     },
     {
       "type": "command",
-      "id": "C09-34",
-      "where": "bastion · ccc SSH 셸",
-      "purpose": "(원상복구) 원본 btmp가 그대로인지 확인하고 이력 사본을 지운 뒤 ccc 셸을 닫는다.",
-      "text": "sudo sha256sum /var/log/btmp\nrm /home/ccc/book09-history/.bash_history\nrmdir /home/ccc/book09-history\nexit",
-      "syntax": "rmdir는 빈 디렉터리만 지운다.",
-      "result": "해시가 C09-32의 값과 같고, 지운 파일에 대해 553이 하나 더 생긴다. 공격자 VM으로 돌아온다."
+      "id": "C09-12",
+      "where": "office-pc01 · student SSH 셸",
+      "text": "ls /etc/sudoers.d/ /usr/bin/book09-tool\ncrontab -l\nid book09\ngrep -c book09 ~/.ssh/authorized_keys",
+      "purpose": "지울 대상이 있는지 확인한다.",
+      "syntax": "grep -c는 일치한 줄 수를 센다.",
+      "result": "99-book09, book09-tool, 예약 작업 한 줄, book09 계정, 키 1줄이 확인된다."
+    },
+    {
+      "type": "command",
+      "id": "C09-13",
+      "where": "office-pc01 · student SSH 셸",
+      "text": "sudo rm /etc/sudoers.d/99-book09\ncrontab -r\nsudo rm /usr/bin/book09-tool\nsudo userdel -r book09\nsed -i '/book09/d' ~/.ssh/authorized_keys",
+      "purpose": "남긴 수단을 모두 지운다.",
+      "syntax": "crontab -r은 현재 계정의 예약 작업 목록을 지운다. sed -i는 파일을 그 자리에서 고치고 /book09/d는 book09가 든 줄을 지운다.",
+      "result": "출력이 없다. userdel이 메일함 안내를 출력할 수 있다(C08-21)."
+    },
+    {
+      "type": "command",
+      "id": "C09-14",
+      "where": "office-pc01 · student SSH 셸",
+      "text": "ls /etc/sudoers.d/ /usr/bin/book09-tool\ncrontab -l\nid book09\ngrep -c book09 ~/.ssh/authorized_keys\nexit",
+      "purpose": "삭제 결과를 확인하고 셸을 닫는다.",
+      "syntax": "C09-12와 같다.",
+      "result": "sudoers.d에는 90-xoc-office와 README만, book09-tool은 No such file or directory, crontab은 no crontab for student, id는 no such user, grep은 0이다."
+    },
+    {
+      "type": "command",
+      "id": "C09-15",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "cd ~ && rm -rf ~/book09\nls -d ~/book09",
+      "purpose": "공격자 VM의 키와 실습 디렉터리를 지운다.",
+      "syntax": "C07-22와 같다.",
+      "result": "No such file or directory가 나온다."
+    },
+    {
+      "type": "p",
+      "text": "삭제도 FIM 553과 /etc 파일의 550으로 남는다. 조사 기록에는 원상복구 시각(책의 사례 10:20:15~23)을 적어 11장에서 공격과 구분한다."
     }
   ],
   "break": false,
   "level": "section",
   "source": {
     "file": "volume01-chapter09.json",
-    "section_index": 8,
-    "revision": "REV01",
-    "mapping_status": "pending-review"
+    "section_index": 7,
+    "revision": "REV05",
+    "mapping_status": "reviewed",
+    "sections": [
+      "9.7",
+      "9.11"
+    ]
   }
 }
