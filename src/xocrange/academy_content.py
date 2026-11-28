@@ -74,8 +74,8 @@ def catalog(root):
         actual = {p for p in package.rglob('*') if p.is_file()}
         if any(p.is_symlink() for p in package.rglob('*')) or actual != expected:
             raise XocError('academy_undeclared','Content package contains undeclared files.')
-        if sum(p.stat().st_size for p in expected)>128*1024**2:
-            raise XocError('academy_size','Course package exceeds 128 MiB.')
+        if sum(p.stat().st_size for p in expected)>256*1024**2:
+            raise XocError('academy_size','Course package exceeds 256 MiB.')
         files.extend(sorted(expected)); courses.append(course)
     if not courses: raise XocError('academy_missing','The selected reader has no content packages.')
     return courses, files

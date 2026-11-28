@@ -14,7 +14,7 @@ import re
 PAYLOAD = {'academy', 'battle-scenarios', 'catalog', 'guides'}
 # Authoring material kept beside the payload (incl. tool bytecode); never installed, never served.
 AUTHORING = {'README.md', 'NOTICE', 'requirements.txt', 'provenance', 'scripts'}
-MAX_EXPANDED = 128 * 1024**2
+MAX_EXPANDED = 256 * 1024**2
 MAX_FILE = 8 * 1024**2
 
 
