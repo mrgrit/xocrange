@@ -1,7 +1,7 @@
 # ADR 0015: 클라우드 실습 모듈(M20)은 Core 밖 공용 서버에서 돈다
 
-상태: **제안(미구현).** 2026-11-27 소유자와 방향을 정했다(Live Fire부터, 공용 서버 방식). 코드는 없다.
-구현 전에 "남은 것"의 항목을 정해야 한다.
+상태: **제안.** 2026-11-27 소유자와 방향을 정했다(Live Fire부터, 공용 서버 방식). 2026-11-28 모듈 본체를 별도
+저장소 `xocrange_cloud`에서 시작했다. **Core 쪽 변경은 아직 없다.** Core를 고치기 전에 "남은 것"의 항목을 정해야 한다.
 
 - 정본: `xocrange_plan`의 `docs/CLOUD-PLAN.md`(범위·순서), `docs/CLOUD-API-INVENTORY.md`(API 목록),
   `docs/MODULES.md`의 M20.
@@ -38,7 +38,8 @@ M20은 AWS와 같은 인터페이스로 동작하는 실습용 클라우드다. 
    끌어온다(밀어 넣기가 아니다). 새 생산자 `xoc-cloud`, 범주 `cloud`를 C1에 추가하고 계약 버전을 올린다.
    `tenant_id`·`range_id`는 지금처럼 Core의 수집원 등록에서만 오고, 기록 안의 계정 ID를 믿지 않는다.
    공용 서버는 계정 ID로 걸러서 다른 학습자의 기록을 주지 않는다.
-5. **API·화면·실행 계층은 전부 Live Fire 저장소에 둔다.** Core 이미지·Compose·Dockerfile·entrypoint에
+5. **API·화면·실행 계층은 전부 별도 저장소 `xocrange_cloud`에 둔다**(2026-11-28 소유자 결정. 처음에는 Live Fire
+   저장소로 적었다). Range Control 쪽 작업만 Live Fire 저장소에 남는다. Core 이미지·Compose·Dockerfile·entrypoint에
    M20 코드가 들어가지 않는다. Core가 M20의 응답을 해석하는 것은 4번의 감사 기록 형식뿐이다.
 6. **격리는 공용 서버의 책임이다.** 계정 사이의 네트워크·저장소·권한 격리, 인스턴스의 외부 인터넷 차단,
    계정별 자원 한도를 공용 서버가 건다. Core는 이를 가정하지 않고, 공용 서버에서 온 값은 4번처럼
@@ -66,6 +67,7 @@ M20은 AWS와 같은 인터페이스로 동작하는 실습용 클라우드다. 
 | `entitlements.py` | 모듈 ID `m20-cloud` 인식 | C7 변경 없음 |
 
 Range Control 쪽(공용 서버 등록, 계정 발급 API, 강사 화면)은 Live Fire 저장소의 문서에서 정한다.
+모듈 본체의 구조는 `xocrange_cloud`의 `docs/adr/`에서 정한다.
 
 ## 남은 것
 
