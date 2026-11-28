@@ -1,74 +1,100 @@
 {
-  "title": "9.7  실행 파일 변경",
+  "title": "9.5  실행 파일 추가 외",
   "kind": "body",
   "blocks": [
     {
       "type": "p",
-      "text": "실습 27. 공격자는 시스템 프로그램을 자기 코드로 바꿔 관리자가 그 프로그램을 쓸 때 실행되게 할 수 있다. xocrange-web의 FIM은 /usr/bin을 realtime으로 감시한다. web의 /usr/bin/yes 끝에 7바이트를 더했다가 되돌려 경보와 패키지 검사 결과를 비교한다. yes는 문자열을 반복 출력하는 coreutils 프로그램이며 실습 중에는 실행하지 않는다. [1]"
+      "text": "공격자는 도구를 시스템 실행 파일 디렉터리에 두어 다른 프로그램처럼 보이게 하기도 한다. 실습에서는 기존 명령 true를 다른 이름으로 복사한다."
     },
     {
       "type": "command",
-      "id": "C09-28",
-      "where": "xOC Range VM · 터미널",
-      "purpose": "web 관리 셸로 들어간다.",
-      "text": "docker exec -it xocrange-web /bin/bash",
-      "syntax": "xOC Range VM 터미널에서 실행한다. 아래 /usr/bin/yes는 xOC Range VM이 아니라 web 컨테이너의 파일이다.",
-      "result": "프롬프트가 web 컨테이너로 바뀐다."
+      "id": "C09-09",
+      "where": "office-pc01 · student SSH 셸",
+      "text": "sudo cp /usr/bin/true /usr/bin/book09-tool",
+      "purpose": "실행 파일 디렉터리에 새 파일을 둔다.",
+      "syntax": "cp는 파일을 복사한다.",
+      "result": "출력이 없다."
     },
     {
       "type": "command",
-      "id": "C09-29",
-      "where": "xocrange-web · root 관리 셸",
-      "purpose": "변경 전 크기·권한·해시를 적고 백업한다.",
-      "text": "ls -l /root/book09-yes.before\nstat -c '%s %a %U %n' /usr/bin/yes\nsha256sum /usr/bin/yes\ncp -p /usr/bin/yes /root/book09-yes.before\ncmp /usr/bin/yes /root/book09-yes.before",
-      "syntax": "stat -c의 %s는 바이트 크기, %a는 숫자 권한, %U는 소유자, %n은 경로이다. sha256sum은 파일 내용의 SHA-256 해시를 계산한다.",
-      "result": "백업 이름은 No such file or directory이다. 기록에서는 31112 755 root /usr/bin/yes였다. 해시를 사건 노트에 적는다. cmp는 출력이 없다."
-    },
-    {
-      "type": "command",
-      "id": "C09-30",
-      "where": "xocrange-web · root 관리 셸",
-      "purpose": "파일 끝에 7바이트를 더하고 패키지 검사로 확인한다.",
-      "text": "printf '\\x00BOOK09' >> /usr/bin/yes\nstat -c '%s %a %U %n' /usr/bin/yes\nsha256sum /usr/bin/yes\ndpkg -V coreutils",
-      "syntax": "printf의 \\x00은 값이 0인 바이트 하나이고 BOOK09가 6바이트이므로 7바이트가 >>로 끝에 붙는다. dpkg -V 패키지는 설치 때 기록한 MD5와 현재 파일을 비교해 다른 파일만 출력한다.",
-      "result": "크기가 7 늘고(기록 31119) 해시가 바뀐다. dpkg 출력에 ??5?????? /usr/bin/yes가 생긴다. 5는 내용(MD5)이 다르다는 표시이다. 이전부터 있던 missing 줄은 문서 파일이 이미지에 없다는 뜻이므로 변경 전에도 있었는지 대조한다."
-    },
-    {
-      "type": "query",
-      "id": "Q09-09",
+      "id": "Q09-04",
       "where": "Windows · Discover · wazuh-alerts-*",
-      "purpose": "yes 파일의 변경 경보를 찾는다.",
-      "text": "agent.name: \"web\" AND syscheck.path: \"/usr/bin/yes\"",
-      "syntax": "size_before·size_after, sha256_before·sha256_after 열을 추가한다.",
-      "result": "550 한 건, size 31112→31119가 나온다. sha256_before가 C09-29의 해시와 같다."
-    },
-    {
-      "type": "command",
-      "id": "C09-31",
-      "where": "xocrange-web · root 관리 셸",
-      "purpose": "(원상복구) 백업으로 되돌리고 해시를 확인한 뒤 나온다.",
-      "text": "cp -p /root/book09-yes.before /usr/bin/yes\ncmp /root/book09-yes.before /usr/bin/yes\nsha256sum /usr/bin/yes\nrm /root/book09-yes.before\nexit",
-      "syntax": "복원 후 cmp와 해시로 원래 파일과 같은지 확인하고 백업을 지운다.",
-      "result": "cmp 출력이 없고 해시가 C09-29의 값과 같다. xOC Range VM 터미널로 돌아온다."
-    },
-    {
-      "type": "image",
-      "path": "assets/screens/chapter09/binary-fields.png",
-      "caption": "화면 9-6. yes 원상복구 경보의 크기 변화.",
-      "width_mm": 85,
-      "asset": "4fae23924b1e98717bfb7e16331406547923466b78ac06ef82af010760e35bca.png"
+      "text": "agent.name: \"office-pc01\" and\nsyscheck.path: \"/usr/bin/book09-tool\"",
+      "purpose": "추가된 실행 파일의 기록을 찾는다.",
+      "syntax": "Q09-01과 같다. syscheck.sha256_after, syscheck.perm_after 열을 추가한다.",
+      "result": "554(added) 한 건이다. sha256_after는 913a39cd…, perm_after는 rwxr-xr-x이다."
     },
     {
       "type": "p",
-      "text": "복원도 FIM에는 변경이다. Q09-09에 550이 하나 더 생기고 size는 31119→31112이다. 두 경보를 변조 두 번으로 세지 않도록 크기와 해시의 방향을 읽는다. web의 /usr/bin 감시에는 report_changes가 없어 diff가 없다. 실행 파일은 텍스트가 아니므로 내용 대신 해시와 패키지 검사로 판단한다. 패키지 데이터베이스까지 바뀌었다면 dpkg -V도 믿을 수 없으므로 신뢰할 수 있는 이미지와 비교한다."
+      "text": "/usr/bin은 diff를 기록하지 않지만 해시를 기록한다. 이 해시가 이미 있는 파일과 같은지 확인하면 정체를 알 수 있다. office-pc01에서 sha256sum /usr/bin/true를 실행하면 같은 913a39cd…가 나온다. 새 파일은 true의 복사본이다. 해시가 시스템의 어떤 파일과도 같지 않으면 외부에서 들여온 파일이므로 VirusTotal 같은 해시 조회 서비스에 해시만 검색해 본다. 패키지가 설치한 파일인지는 dpkg -S <경로>로 확인한다. dpkg는 Ubuntu의 패키지 관리 도구이고 -S는 그 경로를 설치한 패키지 이름을 찾는다. 손으로 둔 파일이면 dpkg-query: no path found matching pattern …이 나온다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "책의 실습 환경(2026-11-28, Ubuntu 26.04.1 LTS)에서 C09-09를 13:09:13에 실행하자 554(수준 5, realtime) 한 건이 남았다. size_after 35288, perm_after rwxr-xr-x, uname_after root, sha256_after 913a39cd…cfd3이었다. 같은 초에 5402(COMMAND=/usr/bin/cp /usr/bin/true /usr/bin/book09-tool)가, 13초 앞에는 이 셸을 연 5715 Accepted publickey(C09-04의 지문)가 있다. 이 시스템의 /usr/bin/true는 gnutrue를 가리키는 링크(ls -l에서 true -> gnutrue)이다. cp와 sha256sum은 링크가 가리키는 파일을 읽으므로 복사본의 해시는 gnutrue의 해시와 같다. dpkg -S /usr/bin/true는 coreutils-from-uutils, dpkg -S /usr/bin/book09-tool은 no path found였다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "9.11  원상복구와 기록"
+    },
+    {
+      "type": "p",
+      "text": "9.2~9.7에서 남긴 것을 모두 지운다. 지우기 전에 대상이 있는지 확인하고 지운 뒤 다시 확인한다."
+    },
+    {
+      "type": "command",
+      "id": "C09-12",
+      "where": "office-pc01 · student SSH 셸",
+      "text": "ls /etc/sudoers.d/ /usr/bin/book09-tool\ncrontab -l\nid book09\ngrep -c book09 ~/.ssh/authorized_keys",
+      "purpose": "지울 대상이 있는지 확인한다.",
+      "syntax": "grep -c는 일치한 줄 수를 센다.",
+      "result": "99-book09, book09-tool, 예약 작업 한 줄, book09 계정, 키 1줄이 확인된다."
+    },
+    {
+      "type": "command",
+      "id": "C09-13",
+      "where": "office-pc01 · student SSH 셸",
+      "text": "sudo rm /etc/sudoers.d/99-book09\ncrontab -r\nsudo rm /usr/bin/book09-tool\nsudo userdel -r book09\nsed -i '/book09/d' ~/.ssh/authorized_keys",
+      "purpose": "남긴 수단을 모두 지운다.",
+      "syntax": "crontab -r은 현재 계정의 예약 작업 목록을 지운다. sed -i는 파일을 그 자리에서 고치고 /book09/d는 book09가 든 줄을 지운다.",
+      "result": "출력이 없다. userdel이 메일함 안내를 출력할 수 있다(C08-21)."
+    },
+    {
+      "type": "command",
+      "id": "C09-14",
+      "where": "office-pc01 · student SSH 셸",
+      "text": "ls /etc/sudoers.d/ /usr/bin/book09-tool\ncrontab -l\nid book09\ngrep -c book09 ~/.ssh/authorized_keys\nexit",
+      "purpose": "삭제 결과를 확인하고 셸을 닫는다.",
+      "syntax": "C09-12와 같다.",
+      "result": "sudoers.d에는 90-xoc-office와 README만, book09-tool은 No such file or directory, crontab은 no crontab for student, id는 no such user, grep은 0이다."
+    },
+    {
+      "type": "command",
+      "id": "C09-15",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "cd ~ && rm -rf ~/book09\nls -d ~/book09",
+      "purpose": "공격자 VM의 키와 실습 디렉터리를 지운다.",
+      "syntax": "C07-22와 같다.",
+      "result": "No such file or directory가 나온다."
+    },
+    {
+      "type": "p",
+      "text": "삭제도 FIM 553과 /etc 파일의 550으로 남는다. 조사 기록에는 원상복구 시각(책의 사례 10:20:15~23)을 적어 11장에서 공격과 구분한다."
     }
   ],
   "break": false,
   "level": "section",
   "source": {
     "file": "volume01-chapter09.json",
-    "section_index": 7,
-    "revision": "REV01",
-    "mapping_status": "pending-review"
+    "section_index": 5,
+    "revision": "REV05",
+    "mapping_status": "reviewed",
+    "sections": [
+      "9.5",
+      "9.11"
+    ]
   }
 }

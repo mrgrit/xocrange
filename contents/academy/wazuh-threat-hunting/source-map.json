@@ -434,9 +434,9 @@
       ],
       "explanation": {
         "file": "volume01-chapter09.json",
-        "section_index": 7,
-        "revision": "REV01",
-        "mapping_status": "pending-review"
+        "section_index": 5,
+        "revision": "REV05",
+        "mapping_status": "reviewed"
       }
     },
     {
