@@ -10,6 +10,10 @@ def catalog(root):
     root = root.resolve()
     base = root/'contents/academy'
     courses = []; files = []
+    from .settings import load, MiB
+    limits = load()
+    package_max = limits['content.course_package_max_mib'] * MiB
+    asset_max = limits['content.course_asset_max_mib'] * MiB
     if not base.is_dir():
         raise XocError('academy_missing', 'The selected reader requires its declared content catalog.')
     for path in sorted(base.glob('*/course.json')):
@@ -66,16 +70,16 @@ def catalog(root):
         for name, info in course['assets'].items():
             if not re.fullmatch(r'[a-f0-9]{64}\.png',name): raise XocError('academy_asset','Invalid screenshot filename.')
             file = within(package, 'assets/'+name); expected.add(file)
-            if file.stat().st_size > 8*1024**2:
-                raise XocError('academy_asset','Screenshot exceeds 8 MiB.')
+            if file.stat().st_size > asset_max:
+                raise XocError('academy_asset',f'Screenshot exceeds {asset_max // 1024**2} MiB (setting content.course_asset_max_mib).')
             raw = file.read_bytes()
             if len(raw) != info['bytes'] or hashlib.sha256(raw).hexdigest() != info['sha256'] or not raw.startswith(b'\x89PNG\r\n\x1a\n') or not info['source_pages'] or any(not 1<=n<=last for n in info['source_pages']):
                 raise XocError('academy_asset','Screenshot hash or source boundary differs.')
         actual = {p for p in package.rglob('*') if p.is_file()}
         if any(p.is_symlink() for p in package.rglob('*')) or actual != expected:
             raise XocError('academy_undeclared','Content package contains undeclared files.')
-        if sum(p.stat().st_size for p in expected)>512*1024**2:
-            raise XocError('academy_size','Course package exceeds 512 MiB.')
+        if sum(p.stat().st_size for p in expected)>package_max:
+            raise XocError('academy_size',f'Course package exceeds {package_max // 1024**2} MiB (setting content.course_package_max_mib).')
         files.extend(sorted(expected)); courses.append(course)
     if not courses: raise XocError('academy_missing','The selected reader has no content packages.')
     return courses, files

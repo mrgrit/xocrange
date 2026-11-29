@@ -305,6 +305,9 @@ runtime=$prefix/venvs/$(basename "$release")
 "$runtime/bin/python" -m pip install --require-hashes -r "$release/requirements.lock"
 "$runtime/bin/python" -m pip install --no-deps "$release"
 xoc=("$runtime/bin/xoc" --root "$release")
+# Operator settings (src/xocrange/settings.py): written with every default when missing, never
+# overwritten; an invalid file stops the installation here, before anything is changed.
+"${xoc[@]}" settings init >/dev/null
 
 # Live Fire enrollment (ADR 0011) before the plan, so the platform starts with the learner's
 # domain. Already enrolled Cores, updates without a terminal and --no-livefire skip it.

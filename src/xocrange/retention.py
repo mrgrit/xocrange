@@ -7,12 +7,28 @@ from .errors import XocError
 
 DEFAULT = {'days': 1, 'ingest_bytes': 24*1024**3, 'database_bytes': 32*1024**3,
            'reserve_bytes': 2*1024**3, 'index_days': 7, 'archive_days': 2}
+INSTALLED = Path('/var/lib/xocrange/siem')
+
+
+def legacy_policy_file():
+    """The installed store's retention.json (older installations), which still takes precedence."""
+    path = INSTALLED/'retention.json'
+    return path if path.exists() else None
+
+
+def from_settings():
+    from .settings import load, GiB, MiB
+    v = load()
+    return {'days': v['siem.days'], 'archive_days': v['siem.archive_days'], 'index_days': v['siem.index_days'],
+            'ingest_bytes': v['siem.ingest_gib']*GiB, 'database_bytes': v['siem.database_gib']*GiB,
+            'reserve_bytes': v['siem.reserve_mib']*MiB}
 
 
 def policy(directory):
     path = Path(directory)/'retention.json'
     if not path.exists():
-        return dict(DEFAULT)
+        # The operator settings file applies to the installed store only; other stores (tests, copies) use defaults.
+        return from_settings() if Path(directory).resolve() == INSTALLED else dict(DEFAULT)
     if path.is_symlink() or path.stat().st_mode & 0o077 or path.stat().st_uid != os.geteuid():
         raise XocError('unsafe_retention', 'Retention policy must be private and locally owned.')
     try:

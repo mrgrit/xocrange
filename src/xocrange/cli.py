@@ -86,6 +86,8 @@ def parser():
     update.add_argument('--source', required=True, type=Path)
     update.add_argument('--preview', action='store_true')
     commands.add_parser('recover', help='Restore the durable checkpoint after an interrupted operation')
+    settings_cmd = commands.add_parser('settings', help='Operator settings in /etc/xocrange/settings.toml')
+    settings_cmd.add_argument('action', choices=['show', 'check', 'init', 'apply'])
     agents = commands.add_parser('agents', help='Local privileged Wazuh agent enrollment and status')
     agents.add_argument('action', choices=['list', 'enroll'])
     agents.add_argument('--plan', required=True)
@@ -108,6 +110,12 @@ def parser():
 
 
 def run(args):
+    if args.command == 'settings':
+        from . import settings
+        if args.action == 'show': return settings.show()
+        if args.action == 'check': settings.load(); return {'status': 'valid', 'path': str(settings.PATH)}
+        if args.action == 'init': return settings.init()
+        return settings.apply()
     if args.command == 'recover':
         from .operations import operation_lock, recover
         with operation_lock():

@@ -183,7 +183,7 @@ def record_snapshot(r):
     value['images']=[str(v) for v in r.images.values_list('id',flat=True)]
     size=len(json.dumps(value,ensure_ascii=False).encode())
     total=MissionRevision.objects.filter(record__user=r.user).aggregate(n=Sum('bytes'))['n'] or 0
-    if total+size>256*1024**2 or r.revisions.count()>=200:raise ValidationError('record_quota')
+    if total+size>settings.ACADEMY_LIMITS['revision_storage_bytes'] or r.revisions.count()>=200:raise ValidationError('record_quota')
     MissionRevision.objects.create(record=r,number=r.revision,snapshot=value,bytes=size)
 
 
@@ -231,7 +231,7 @@ def record(request,rid=None):
     with transaction.atomic():
         if rid is None:
             if value['revision']!=0:raise ValidationError("invalid_input")
-            if MissionRecord.objects.filter(user=request.user).count()>=2000:raise ValidationError('record_quota')
+            if MissionRecord.objects.filter(user=request.user).count()>=settings.ACADEMY_LIMITS['records_per_user']:raise ValidationError('record_quota')
             r=MissionRecord(user=request.user,course=c['id'],lesson=l['id'],mission=value['mission'],scope=scope,content_version=l.get('content_version',c['version']),title=(l['title']+' · '+('실습 노트' if scope=='lesson' else m['title']))[:200])
         else:
             r=owned(request,rid)
@@ -316,7 +316,7 @@ def attach(request,rid):
         if r.revision!=value['revision']:return JsonResponse({'error':'stale_version'},status=409)
         if r.images.count()>=(50 if r.scope=='lesson' else 20 if r.scope=='livefire' else 3):raise ValidationError('image_limit')
         used=MissionEvidence.objects.filter(record__user=request.user).aggregate(n=Sum('bytes'))['n'] or 0
-        if used+len(raw)>512*1024**2:raise ValidationError('image_quota')
+        if used+len(raw)>settings.ACADEMY_LIMITS['image_quota_bytes']:raise ValidationError('image_quota')
         MissionEvidence.objects.create(record=r,image=raw,sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw),width=width,height=height,caption=value['caption'])
         if r.scope=='livefire':
             changed=MissionRecord.objects.filter(id=r.id,user=request.user,revision=value['revision']).update(revision=r.revision+1,status='draft',updated_at=timezone.now())

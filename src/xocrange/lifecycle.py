@@ -116,8 +116,10 @@ def stage_package(package, staged, *, replace=False):
             raise XocError('module_not_package', 'Only a module installed from a package can be upgraded with a package.')
     elif identifier in existing:
         raise XocError('module_exists', 'A package already owns this module identifier.')
-    if sum(p.stat().st_size for p in package.rglob('*') if p.is_file()) > 512*1024**2:
-        raise XocError('module_size', 'Module source exceeds the 512 MiB installation limit.')
+    from .settings import get, MiB
+    limit = get('content.module_install_max_mib') * MiB
+    if sum(p.stat().st_size for p in package.rglob('*') if p.is_file()) > limit:
+        raise XocError('module_size', f'Module source exceeds the {limit // MiB} MiB installation limit (setting content.module_install_max_mib).')
     if replace:
         shutil.rmtree(target)
     shutil.copytree(package, target)

@@ -113,7 +113,8 @@ r.on('error',e=>process.exit(['ERR_TLS_CERT_ALTNAME_INVALID','UNABLE_TO_VERIFY_L
     # after an install the collector is still working through what the installation itself
     # produced (image builds, restarts), and a record can arrive minutes late. Wait for the
     # backlog first, bounded; a collector that never catches up fails the checks as before.
-    caught_up=time.monotonic()+900
+    from xocrange.settings import get as operator_setting
+    caught_up=time.monotonic()+operator_setting('install.siem_backlog_stall_minutes')*60
     while time.monotonic()<caught_up and store.status().get('oldest_pending_seconds',0)>=15:
         time.sleep(5)
     deadline=time.monotonic()+120

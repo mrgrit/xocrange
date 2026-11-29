@@ -14,8 +14,15 @@ import re
 PAYLOAD = {'academy', 'battle-scenarios', 'catalog', 'guides'}
 # Authoring material kept beside the payload (incl. tool bytecode); never installed, never served.
 AUTHORING = {'README.md', 'NOTICE', 'requirements.txt', 'provenance', 'scripts'}
+# Defaults; content.content_module_max_mib and content.content_file_max_mib in the operator settings change them.
 MAX_EXPANDED = 512 * 1024**2
 MAX_FILE = 8 * 1024**2
+
+
+def limits():
+    from .settings import load, MiB
+    values = load()
+    return values['content.content_file_max_mib'] * MiB, values['content.content_module_max_mib'] * MiB
 
 
 def sha(data):
@@ -59,11 +66,16 @@ def verify(directory):
         raise ValueError(f'Content bundle differs from module.json (missing {missing[:3]}, undeclared {extra[:3]}); '
                          'run contents/scripts/content-module.py manifest after editing')
     total = 0
+    max_file, max_expanded = limits()
     for name, digest in files.items():
         p = directory / name
         size = p.stat().st_size
         total += size
-        if size > MAX_FILE or total > MAX_EXPANDED or sha(p.read_bytes()) != digest:
+        if size > max_file:
+            raise ValueError(f'Content file exceeds {max_file // 1024**2} MiB (setting content.content_file_max_mib): {name}')
+        if total > max_expanded:
+            raise ValueError(f'Content module exceeds {max_expanded // 1024**2} MiB (setting content.content_module_max_mib)')
+        if sha(p.read_bytes()) != digest:
             raise ValueError('Content file size or checksum differs: ' + name)
     return len(files)
 

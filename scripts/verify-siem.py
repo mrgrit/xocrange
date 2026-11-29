@@ -19,7 +19,11 @@ engine = Docker(plan_dir / 'compose.yaml', result['compose']['name'])
 # The wait lasts as long as the backlog keeps shrinking: a failed update followed
 # by its restore leaves hours of journal, and giving up while the collector is
 # still working it off only starts another restore. It fails when the oldest
-# waiting input has not become newer for 900 s, or after four hours in total.
+# waiting input has not become newer for install.siem_backlog_stall_minutes (15), or
+# after install.siem_backlog_max_hours (4) in total (operator settings).
+from xocrange.settings import load as operator_settings
+limits = operator_settings()
+stall, longest = limits['install.siem_backlog_stall_minutes']*60, limits['install.siem_backlog_max_hours']*3600
 recovery_started = last_progress = time.monotonic()
 best = None
 last_notice = 0
@@ -33,7 +37,7 @@ while True:
         oldest = max(lag, report['oldest_pending_seconds'], report.get('oldest_native_input_pending_seconds', 0))
         if best is None or oldest < best - 30:
             best = oldest; last_progress = time.monotonic()
-    if time.monotonic() >= min(last_progress + 900, recovery_started + 14400):
+    if time.monotonic() >= min(last_progress + stall, recovery_started + longest):
         result = {'status':'failed', 'phase':'recovery-backlog', 'store':report,
                   'scope':'Retained input has not caught up; no data or cursor was skipped.'}
         Path('/var/lib/xocrange/siem-acceptance.json').write_text(json.dumps(result,indent=2)+'\n')

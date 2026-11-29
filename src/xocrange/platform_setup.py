@@ -56,6 +56,8 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
         write(path, json.dumps(config))
         lab.update(username=config['office_username'], password=config['office_password'])
     platform_config['lab'] = lab
+    from .settings import platform_limits
+    platform_config['limits'] = platform_limits()
     write(config_volume/'config.json', json.dumps(platform_config), 65532)
     if planned is not None:
         write(config_volume/'registry.json', json.dumps(build_registry(planned, config['installation_id'])), 65532)
