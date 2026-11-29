@@ -30,8 +30,31 @@ for package in auditd osquery sysmonforlinux; do
     if [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true) != 'install ok installed' ]]; then missing+=("$package"); fi
 done
 if ((${#missing[@]})); then apt_retry "${apt_options[@]}" install -y --no-install-recommends "${missing[@]}"; fi
-install -m 0600 "$release/components/siem/osquery.conf" /etc/xocrange/osquery.conf
-install -m 0600 "$release/components/siem/sysmon.xml" /etc/xocrange/sysmon.xml
+# Operator-edited telemetry configuration survives updates (like a dpkg conffile): the shipped file
+# replaces the installed one only when the installed one is missing or still equals the file this
+# installer shipped last time. Otherwise the new shipped version is written beside it as .dist.
+shipped_record=/var/lib/xocrange/telemetry-shipped
+install -d -m 0700 "$shipped_record"
+install_conffile() {
+    local source=$1 target=$2 record=$shipped_record/$(basename "$2").sha256
+    local new current shipped
+    new=$(sha256sum "$source" | cut -d' ' -f1)
+    if [[ -f $target ]]; then
+        current=$(sha256sum "$target" | cut -d' ' -f1)
+        shipped=$(cat "$record" 2>/dev/null || true)
+        if [[ $current != "$new" && -n $shipped && $current != "$shipped" ]]; then
+            install -m 0600 "$source" "$target.dist"
+            printf '[xOC] Keeping operator-edited %s; the shipped version is %s.dist\n' "$target" "$target"
+            return
+        fi
+        # Installations from before this record existed: replaced as before, but the old file is kept.
+        if [[ $current != "$new" && -z $shipped ]]; then install -m 0600 "$target" "$target.previous"; fi
+    fi
+    install -m 0600 "$source" "$target"
+    printf '%s\n' "$new" > "$record"; chmod 0600 "$record"
+}
+install_conffile "$release/components/siem/osquery.conf" /etc/xocrange/osquery.conf
+install_conffile "$release/components/siem/sysmon.xml" /etc/xocrange/sysmon.xml
 cat > /etc/systemd/system/xocrange-osquery.service <<'EOF'
 [Unit]
 Description=xOC Core osquery metadata schedule

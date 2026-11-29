@@ -74,7 +74,7 @@
 9. **장비 로그 회전 32 MiB / 24시간**: `log_maintenance.py` `LIMIT`, `MAX_AGE`. 디스크 사용량에 영향이 있다.
 10. **주기 타이머**: 로그 정리 1분(`install-operations.sh`), 운영 점검 2분(`install.sh`), 레지스트리 관찰 15초(`install-registry.sh`).
 11. **TLS 인증서 갱신 시점**: 만료 30일 전(`ui_setup.py`).
-12. **`/etc/xocrange/osquery.conf`, `sysmon.xml`**: 설정 파일처럼 보이지만, 설치·업데이트 때마다 `scripts/install-telemetry.sh`가 덮어쓴다. 운영자가 고쳐도 다음 업데이트 때 사라진다. 운영자 수정을 보존할지 정해야 한다.
+12. **`/etc/xocrange/osquery.conf`, `sysmon.xml`**: 2026-11-29부터 dpkg conffile처럼 동작한다(`scripts/install-telemetry.sh` `install_conffile`). 운영자가 고친 파일은 업데이트에서 보존하고, 새로 배포되는 버전은 옆에 `.dist`로 둔다. 고치지 않은 파일만 새 버전으로 바뀐다. 기록이 없는 예전 설치본은 첫 업데이트 때 한 번 교체하고, 이전 파일을 `.previous`로 남긴다. 샌드박스에서 함수만 확인했고, 실제 설치에서는 아직 확인하지 않았다.
 
 auditd 재개 여유 공간(`log_maintenance.py`)은 원래 SIEM 여유 공간과 같은 값이라는 주석이 있었는데도 2 GiB로 따로 고정되어 있었다. 이번에 `siem.reserve_mib`를 따르도록 고쳤다.
 
