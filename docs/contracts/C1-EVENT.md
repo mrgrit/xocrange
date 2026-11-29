@@ -75,7 +75,7 @@ arguments_sha256·result_sha256·module)를 추가했다. 기존 생성 주체�
 - 내용: 정책이 허용한 호출(`outcome: allowed`)과 거부한 호출(`blocked`, severity 30) 모두 남는다. 인자와
   결과는 해시만 남고 내용은 남지 않는다. 식별 discriminator는 `receipt`.
 - Wazuh 원본 입력으로 보내지 않는다(디코더 없음). 네트워크 출발지가 없으므로 출발지별 집계에 주소로 나타나지 않는다.
-- Wazuh C1 경로: 전달 큐는 `xoc.event/0.2.0`과 `0.3.0`(v0.4부터 `0.4.0`도)을 받고, 규칙 110000이 이 버전들을 묶으며 110009가
+- Wazuh C1 경로: 전달 큐는 `xoc.event/0.2.0`과 `0.3.0`(v0.4부터 `0.4.0`, v0.5부터 `0.5.0`도)을 받고, 규칙 110000이 이 버전들을 묶으며 110009가
   `xoc-agent`를 확인한다(Wazuh 정규식에는 `[23]` 같은 문자 묶음이 없어 `|`로 쓴다).
 - SIEM UI 인덱스 매핑에 `agent.*`(keyword)를 더했다. 매핑이 바뀌면 원래는 기존 이벤트 전체를 다시 내보내는데, 큰
   저장소에서는 이 갱신이 서비스 시작 제한(600초)을 넘었다(2026-11-16 데모 Core). 그래서 저장된 매핑 digest가
@@ -107,3 +107,50 @@ requested_by·message)를 추가했다. 기존 생성 주체는 그대로 `0.2.0
 - SIEM UI 인덱스 매핑에 `facility.*`(keyword)를 더했다. `agent`와 같이 범위가 정해진 추가라서
   (`indexer.SCOPED_FIELDS`) 기존 이벤트 전체를 다시 내보내지 않는다.
 - Core는 기록만 저장한다. 시뮬레이터와 장애 주입은 유료 모듈 쪽에 있다.
+
+## v0.5 — 실습 클라우드 감사 기록(`xoc-cloud`)
+
+생성 주체 `xoc-cloud`, category `cloud`, 선택 필드 `cloud`를 추가했다([ADR 0015](../adr/0015-cloud-practice-module.md) 4번).
+기존 생성 주체의 버전은 그대로이고 `xoc-cloud` 이벤트만 `xoc.event/0.5.0`이다.
+
+- 원천: 실습 클라우드(M20)는 반 공용 서버에서 돌고, 감사 기록을 CloudTrail 레코드 형식으로 쌓는다. Core는 등록된
+  Range Control의 `/v1/range/cloud/events`(계약 `xoc.range-cloud-events/0.1.0`)를 range 인증서로 호출해 **자기 학습자의
+  계정 기록만** 끌어온다(`cloud_pull.py`, 수집원 `cloud-audit`). 밀어 넣는 통로는 없다. Range Control은 직원이 이 Core에
+  배정한 학습자(`/admin/ranges/<id>/assign`)의 계정만 준다.
+- 주기와 표시: 30초마다 끌어오고, 한 번에 최대 4회 응답(응답당 500건)까지 받는다. Range Control이 응답하지 않으면
+  120초 뒤 다시 시도한다. 수집원 상태는 다음과 같다.
+  - `ready`: 정상.
+  - `awaiting-file`: 배정된 계정이 없거나 학교에 실습 클라우드가 없다.
+  - `offline`: Range Control에 닿지 않는다. 반 서버가 꺼진 것은 이 Core의 고장이 아니므로 SIEM 전체 상태를
+    `degraded`로 만들지 않는다.
+  - 등록하지 않은 Core에는 이 수집원이 없다.
+- 입력 검사: 응답 모양을 먼저 검사하고, 레코드는 필드를 하나씩 검사한다.
+  - 필수 필드(`eventSource`, `eventName`, `eventType`, `eventID`, 계정 ID)가 형식에 맞지 않으면 그 레코드는 격리된 근거로 남는다.
+  - 형식에 맞지 않는 선택 필드는 이벤트에 넣지 않는다.
+  - 요청·응답 본문(`requestParameters`·`responseElements`)은 이벤트에 복사하지 않고, 보관되는 원본 근거에만 남는다.
+  - 512 KiB를 넘는 레코드는 두 본문을 뺀 채로 보관한다(`xocBodiesOmitted`).
+  - tenant_id/range_id는 수집기의 서버 측 식별에서만 오고, 레코드 안의 계정 ID는 `cloud.account_id`에 데이터로만 담긴다.
+- `cloud` 필드: `service`(이벤트 소스에서 `.amazonaws.com`을 뗀 것), `action`, `event_type`, `account_id`, `event_id`,
+  `request_id`, `region`, `principal`, `principal_type`, `access_key_id`, `source`(출발 주소 또는 서비스 이름),
+  `user_agent`, `read_only`, `error_code`, `resources`(최대 8개). 출발지가 IP이면 `network.source.ip`에도 넣고,
+  `user.id`는 `principal`이다.
+- 결과와 심각도: `errorCode`가 있거나 콘솔 로그인 실패면 `failure`. 읽기 호출 10, 쓰기 호출 30, 실패 40, 권한 거부·
+  로그인 실패 50, 기록·권한·노출·보호 설정을 바꾸는 호출(`cloud_events.SENSITIVE`) 성공 60. 표시용 가중치이고
+  채점이 아니다. event.type은 읽기 `access`, 나머지 `audit`.
+- Wazuh: 원본 입력으로는 보내지 않는다(디코더 없음). C1 경로 규칙은 다음과 같다. 실제 엔진 확인은
+  `tests/integration/c1_rules.py`(2026-11-29, 16건 통과).
+  - 110030: 클라우드 호출, 수준 3
+  - 110031: 호출 실패, 5
+  - 110032: 권한 거부, 8
+  - 110033: 콘솔 로그인 실패, 8
+  - 110034: 120초 안에 로그인 실패 5회, 10
+  - 110035: 감사 기록 설정 변경, 10
+  - 110036: 사용자·권한 변경, 9
+  - 110037: 노출 설정 변경, 9
+  - 110038: 보호 설정 변경, 9
+- SIEM UI 인덱스 매핑에 `cloud.*`를 더했다. 범위가 정해진 추가(`indexer.SCOPED_FIELDS`)라서 기존 이벤트 전체를 다시
+  내보내지 않는다.
+- Core는 기록만 저장한다. 클라우드 본체와 계정 발급·오설정 주입은 모듈과 Range Control 쪽에 있다.
+- 아직 없는 것: VPC 흐름 로그·WAF 로그·S3 데이터 이벤트(관리 이벤트만 온다), Core 화면의 "클라우드 실습" 메뉴와
+  접속 안내, 실습 PC의 클라이언트 도구 설치(ADR 0015 3번).
+

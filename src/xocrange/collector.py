@@ -516,6 +516,7 @@ class Collector:
                 self.store.health(source_id, 'ready' if chunks else 'awaiting-file')
             except (XocError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
                 self.store.health(source_id, getattr(exc, 'code', 'collection_failed'))
+        self.cloud_audit()
         try:
             with self.store.transaction():
                 for key, value in self.store.db.execute("SELECT name,value FROM cursors WHERE name LIKE 'audit:%'").fetchall():
@@ -549,6 +550,29 @@ class Collector:
             except (XocError,OSError,ValueError) as exc:
                 self.store.health('native-indexer',getattr(exc,'code','native_indexer_failed'))
         return self.store.status()
+
+    def cloud_audit(self):
+        """C1 v0.5: audit records of the learner's practice-cloud accounts, pulled from Range Control (ADR 0015 §4).
+        Only an enrolled Core has this source. The pull runs every 30 s; after Range Control did not answer, every 120 s."""
+        from . import cloud_pull
+        if time.monotonic() >= getattr(self, '_cloud_next', 0):
+            try:
+                self._cloud_state = cloud_pull.pull(self.store)
+                self._cloud_next = time.monotonic() + cloud_pull.INTERVAL
+            except XocError as exc:
+                away = exc.code in ('range_control_unreachable', 'cloud_feed_absent')
+                self._cloud_state = 'offline' if exc.code == 'range_control_unreachable' else 'awaiting-file' if exc.code == 'cloud_feed_absent' else exc.code
+                self._cloud_next = time.monotonic() + (cloud_pull.RETRY if away else cloud_pull.INTERVAL)
+            except (OSError, ValueError) as exc:
+                self._cloud_state, self._cloud_next = 'collection_failed', time.monotonic() + cloud_pull.INTERVAL
+            if self._cloud_state is None and not getattr(self, '_cloud_cleared', False):
+                # Not enrolled (any more): the source does not exist, and an old row must not look like a stalled source.
+                with self.store.db:
+                    self.store.db.execute("DELETE FROM health WHERE source=?", (cloud_pull.SOURCE_ID,))
+                self._cloud_cleared = True
+        if getattr(self, '_cloud_state', None):
+            self._cloud_cleared = False
+            self.store.health(cloud_pull.SOURCE_ID, self._cloud_state)
 
     def maintain(self, budget=MAINTENANCE_BUDGET):
         """One bounded slice of retention work; True when the pass is complete.

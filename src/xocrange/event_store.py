@@ -131,9 +131,9 @@ class Store:
         for event in events:
             self.db.execute("INSERT INTO events(id,ref,producer,observed,event) VALUES (?,?,?,?,?)",
                             (event["event_id"], ref, source, observed, canonical(event).decode()))
-        # Agent activity (C1 v0.3) and facility events (C1 v0.4) have no Wazuh decoder; they stay
-        # normalized C1 records.
-        if error is None and source not in ('xoc-agent', 'xoc-facility') and self.cursor('native-input-enabled'):
+        # Agent activity (C1 v0.3), facility events (C1 v0.4) and cloud audit records (C1 v0.5) have no
+        # Wazuh decoder; they stay normalized C1 records.
+        if error is None and source not in ('xoc-agent', 'xoc-facility', 'xoc-cloud') and self.cursor('native-input-enabled'):
             from .native_input import register
             register(self, ref, source, raw, events, observed)
         return ref
@@ -271,7 +271,9 @@ class Store:
         result['oldest_pending_seconds'] = max(0, int((current - datetime.fromisoformat(oldest.replace('Z', '+00:00'))).total_seconds())) if oldest else 0
         journal = self.cursor('sysmon-journal') or {}
         result['sysmon_source_lag_seconds'] = max(0, int(current.timestamp() - journal['source_time'])) if journal.get('source_time') else None
-        healthy = result['sources'] and all(r['status'] in ('ready', 'awaiting-file') and
+        # The practice cloud's audit feed comes from the school's server (ADR 0015); that server being away
+        # ('offline') is shown on the source but does not make this Core's own SIEM degraded.
+        healthy = result['sources'] and all((r['status'] in ('ready', 'awaiting-file') or (r['source'], r['status']) == ('cloud-audit', 'offline')) and
             (current - datetime.fromisoformat(r['checked'].replace('Z', '+00:00'))).total_seconds() < (600 if r['source']=='retention' else 60) for r in result['sources'])
         result['status'] = 'ready' if healthy and not result['quarantined'] and result['oldest_pending_seconds'] < 120 else 'degraded'
         if self.cursor('native-input-enabled'):

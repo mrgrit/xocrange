@@ -26,6 +26,25 @@ def cases(root):
           ('facility-recover',one('xoc-facility',FACILITY|{'kind':'recover','fault':'crac_fail','target':'crac-01','message':'장애 자동 복구: 항온항습기 정지 (항온항습기 A)'}),'110010',3),
           ('facility-cleared-alarm',one('xoc-facility',FACILITY|{'kind':'info','alarm':'aisle_temp_high.A','message':'경보 해제: 구역 온도 상승 (2F A열)'}),'110010',3),
           ('agent',one('xoc-agent',{'schema_version':'xoc.agent-activity/0.1.0','at':'2026-11-20T12:26:46Z','role':'operator','tool':'siem_search','decision':'allow'}),'110009',3)]
+    # C1 v0.5: practice-cloud audit records (ADR 0015 §4), as Range Control hands them to the collector.
+    account='665579346985'
+    record={'eventVersion':'1.09','userIdentity':{'type':'IAMUser','arn':f'arn:aws:iam::{account}:user/admin','accountId':account,'accessKeyId':'AKIAIOSFODNN7EXAMPLE','userName':'admin'},
+            'eventTime':'2026-11-20T12:26:46Z','eventSource':'ec2.amazonaws.com','eventName':'DescribeInstances','awsRegion':'ap-northeast-2',
+            'sourceIPAddress':'203.0.113.9','userAgent':'aws-cli/2.17.0','requestParameters':None,'responseElements':None,
+            'requestID':'3f1c2d4e-0000-4000-8000-000000000001','eventID':'7d9a1f66-0000-4000-8000-000000000002','readOnly':True,
+            'eventType':'AwsApiCall','managementEvent':True,'recipientAccountId':account,'eventCategory':'Management'}
+    cloud=lambda **changes: one('xoc-cloud',{'account_id':account,'record':record|changes})
+    write=dict(readOnly=False)
+    rows+=[('cloud-read',cloud(),'110030',3),
+           ('cloud-write',cloud(eventName='RunInstances',**write),'110030',3),
+           ('cloud-failed',cloud(eventName='RunInstances',errorCode='InstanceLimitExceeded',**write),'110031',5),
+           ('cloud-denied',cloud(eventName='RunInstances',errorCode='UnauthorizedOperation',**write),'110032',8),
+           ('cloud-signin-failed',cloud(eventSource='signin.amazonaws.com',eventName='ConsoleLogin',eventType='AwsConsoleSignIn',responseElements={'ConsoleLogin':'Failure'},**write),'110033',8),
+           ('cloud-logging',cloud(eventSource='cloudtrail.amazonaws.com',eventName='StopLogging',**write),'110035',10),
+           ('cloud-identity',cloud(eventSource='iam.amazonaws.com',eventName='CreateAccessKey',**write),'110036',9),
+           ('cloud-exposure',cloud(eventName='AuthorizeSecurityGroupIngress',requestParameters={'groupId':'sg-0123456789abcdef0'},**write),'110037',9),
+           ('cloud-protection',cloud(eventSource='kms.amazonaws.com',eventName='DisableKey',**write),'110038',9),
+           ('cloud-denied-logging',cloud(eventSource='cloudtrail.amazonaws.com',eventName='StopLogging',errorCode='AccessDenied',**write),'110032',8)]
     return [dict(name=n,event='xoc-c1: '+e,rule=r,level=l) for n,e,r,l in rows]
 
 

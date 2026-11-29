@@ -388,6 +388,55 @@
               "type": "keyword"
             }
           }
+        },
+        "cloud": {
+          "properties": {
+            "service": {
+              "type": "keyword"
+            },
+            "action": {
+              "type": "keyword"
+            },
+            "event_type": {
+              "type": "keyword"
+            },
+            "account_id": {
+              "type": "keyword"
+            },
+            "event_id": {
+              "type": "keyword"
+            },
+            "request_id": {
+              "type": "keyword"
+            },
+            "region": {
+              "type": "keyword"
+            },
+            "principal": {
+              "type": "keyword"
+            },
+            "principal_type": {
+              "type": "keyword"
+            },
+            "access_key_id": {
+              "type": "keyword"
+            },
+            "source": {
+              "type": "keyword"
+            },
+            "user_agent": {
+              "type": "keyword"
+            },
+            "error_code": {
+              "type": "keyword"
+            },
+            "resources": {
+              "type": "keyword"
+            },
+            "read_only": {
+              "type": "boolean"
+            }
+          }
         }
       }
     }
