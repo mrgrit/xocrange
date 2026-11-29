@@ -420,10 +420,10 @@
         304
       ],
       "explanation": {
-        "file": "volume01-chapter09.json",
-        "section_index": 6,
-        "revision": "REV01",
-        "mapping_status": "pending-review"
+        "file": "volume01-chapter10.json",
+        "section_index": 2,
+        "revision": "REV05",
+        "mapping_status": "reviewed"
       }
     },
     {
