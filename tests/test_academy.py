@@ -52,7 +52,7 @@ def test_catalog_lesson_mapping_and_private_assets(academy):
     c=academy.get('/core/api/academy').json()['courses'][0]
     assert c['missions']==96 and c['completed']==0
     l=academy.get('/core/api/academy/lessons/'+CID+'/case-30').json()
-    assert l['slides'][-1]['page']==339 and l['explanation']['source']['revision']=='REV01'
+    assert l['slides'][-1]['page']==339 and l['explanation']['source']['revision']=='REV05'
     assert academy.get('/core/api/academy/lessons/'+CID+'/case-31').status_code==404
     assert academy.get('/core/api/academy/assets/'+CID+'/source-map.json').status_code==404
 
