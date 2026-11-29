@@ -71,4 +71,17 @@
 7. **화면 갱신 주기**: 대시보드 15초, 시설 5초. 브라우저 JS에 있다.
 8. **보안 민감 항목(설정으로 빼려면 별도 결정 필요)**: 세션 유휴 15분·최대 8시간, 로그인 실패 제한, 비밀번호 최소 14자, 요청 본문 750000 바이트. 750000은 ModSecurity와 플랫폼이 같은 값을 가져야 한다.
 
+9. **장비 로그 회전 32 MiB / 24시간**: `log_maintenance.py` `LIMIT`, `MAX_AGE`. 디스크 사용량에 영향이 있다.
+10. **주기 타이머**: 로그 정리 1분(`install-operations.sh`), 운영 점검 2분(`install.sh`), 레지스트리 관찰 15초(`install-registry.sh`).
+11. **TLS 인증서 갱신 시점**: 만료 30일 전(`ui_setup.py`).
+12. **`/etc/xocrange/osquery.conf`, `sysmon.xml`**: 설정 파일처럼 보이지만, 설치·업데이트 때마다 `scripts/install-telemetry.sh`가 덮어쓴다. 운영자가 고쳐도 다음 업데이트 때 사라진다. 운영자 수정을 보존할지 정해야 한다.
+
+auditd 재개 여유 공간(`log_maintenance.py`)은 원래 SIEM 여유 공간과 같은 값이라는 주석이 있었는데도 2 GiB로 따로 고정되어 있었다. 이번에 `siem.reserve_mib`를 따르도록 고쳤다.
+
+설정으로 빼지 않는 값:
+- 계약값: 증거 조회 한도 `evidence.py` `MAX_*`(C5/M15 계약), `documents.py` 1 MiB, 프로토콜 프레임 크기.
+- 화면 표시 한도: `network_view.py` 64.
+- 라이선스 정책: `entitlements.py` 유예 14일(ADR 0011).
+- 업데이트 여유 공간 계산식: `operations.py`. 복원에 필요한 안전 여유다.
+
 컨테이너 쪽 전체 목록은 2026-11-29 조사 결과(이 문서 작성 시점)로, 약 90곳이다. 2차 작업 때 이 목록에서 고른다.

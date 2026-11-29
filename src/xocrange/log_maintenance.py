@@ -60,6 +60,12 @@ AUDIT_RUN = Path('/run/audit')
 AUDIT_RESUME_FREE = 2*1024**3
 
 
+def audit_resume_free():
+    """The SIEM's reserve (siem.reserve_mib in the operator settings), so both follow one value."""
+    from .settings import get, MiB
+    return get('siem.reserve_mib') * MiB
+
+
 def audit_state(run=AUDIT_RUN, max_age=180):
     """auditd's own state report if recent; None when unavailable or stale."""
     path = run/'auditd.state'
@@ -131,4 +137,4 @@ def maintain():
     if 'web-logs' in affected:
         ops.command(['docker','--context','default','exec','--user','33:33',ops.PROJECT+'-web-1','apache2ctl','graceful'])
     return {'rotated':[n for _,n in rotated],'removed':len(removed),'unread_generations_preserved':True,
-            'auditd':audit_logging()}
+            'auditd':audit_logging(free=audit_resume_free())}

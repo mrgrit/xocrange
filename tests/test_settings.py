@@ -108,3 +108,10 @@ def test_content_module_limits_follow_settings(operator_settings, tmp_path):
 def test_module_install_limit_message_names_the_setting(operator_settings):
     write(operator_settings, '[content]\nmodule_install_max_mib = 16\n')
     assert settings.get('content.module_install_max_mib') == 16
+
+
+def test_audit_resume_threshold_follows_the_siem_reserve(operator_settings):
+    from xocrange import log_maintenance
+    assert log_maintenance.audit_resume_free() == log_maintenance.AUDIT_RESUME_FREE
+    write(operator_settings, '[siem]\nreserve_mib = 8192\n')
+    assert log_maintenance.audit_resume_free() == 8192 * 1024**2
