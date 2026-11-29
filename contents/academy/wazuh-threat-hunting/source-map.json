@@ -19,8 +19,8 @@
       "explanation": {
         "file": "volume01-chapter02.json",
         "section_index": 7,
-        "revision": "REV01",
-        "mapping_status": "pending-review"
+        "revision": "REV05",
+        "mapping_status": "reviewed"
       }
     },
     {
@@ -32,8 +32,8 @@
       "explanation": {
         "file": "volume01-chapter03.json",
         "section_index": 2,
-        "revision": "REV01",
-        "mapping_status": "pending-review"
+        "revision": "REV05",
+        "mapping_status": "reviewed"
       }
     },
     {
@@ -45,8 +45,8 @@
       "explanation": {
         "file": "volume01-chapter03.json",
         "section_index": 4,
-        "revision": "REV01",
-        "mapping_status": "pending-review"
+        "revision": "REV05",
+        "mapping_status": "reviewed"
       }
     },
     {
@@ -58,8 +58,8 @@
       "explanation": {
         "file": "volume01-chapter04.json",
         "section_index": 1,
-        "revision": "REV01",
-        "mapping_status": "pending-review"
+        "revision": "REV05",
+        "mapping_status": "reviewed"
       }
     },
     {
@@ -71,8 +71,8 @@
       "explanation": {
         "file": "volume01-chapter05.json",
         "section_index": 1,
-        "revision": "REV01",
-        "mapping_status": "pending-review"
+        "revision": "REV05",
+        "mapping_status": "reviewed"
       }
     },
     {
@@ -84,8 +84,8 @@
       "explanation": {
         "file": "volume01-chapter05.json",
         "section_index": 5,
-        "revision": "REV01",
-        "mapping_status": "pending-review"
+        "revision": "REV05",
+        "mapping_status": "reviewed"
       }
     },
     {
@@ -279,8 +279,8 @@
       "explanation": {
         "file": "volume01-chapter08.json",
         "section_index": 1,
-        "revision": "REV01",
-        "mapping_status": "pending-review"
+        "revision": "REV05",
+        "mapping_status": "reviewed"
       }
     },
     {

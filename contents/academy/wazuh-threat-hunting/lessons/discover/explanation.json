@@ -1,73 +1,239 @@
 {
-  "title": "3.2  Discover 열고 대상 고르기",
+  "title": "3.2  Discover 열고 대상 고르기 외",
   "kind": "body",
   "blocks": [
     {
       "type": "list",
       "style": "number",
       "items": [
-        "Wazuh 화면 왼쪽 위의 가로줄 세 개 버튼을 누른다.",
+        "https://192.168.16.51/siem/에 로그인한다(1.5).",
+        "왼쪽 위의 가로줄 세 개 버튼을 누른다.",
         "**Explore**를 펼치고 **Discover**를 누른다."
-      ]
-    },
-    {
-      "type": "image",
-      "path": "assets/screens/chapter03/menu.png",
-      "caption": "화면 3-1. Discover 메뉴.",
-      "width_mm": 90,
-      "asset": "c2838c2fccb2240a4139f959d1b26736fc77ea7af930512f452fad667b02f83d.png"
+      ],
+      "keep": false
     },
     {
       "type": "p",
-      "text": "Discover가 열리면 왼쪽에 필드 목록, 위쪽에 기간과 검색창, 가운데에 검색 결과가 보인다. 결과 한 행은 저장된 기록 한 건이다."
+      "text": "Discover가 열리면 왼쪽에 필드 목록, 위쪽에 기간과 검색창, 가운데에 검색 결과가 보인다. 결과 한 행은 저장된 기록 한 건이며 문서라고도 부른다. 결과 표 위의 막대그래프(히스토그램)는 검색 기간을 같은 간격으로 나누고 구간마다 검색된 건수를 막대 높이로 보여 준다."
     },
     {
       "type": "p",
-      "text": "인덱스는 Indexer가 기록을 저장하는 단위이다. Wazuh는 경보를 날짜별 인덱스에 나누어 저장한다. 인덱스 패턴은 이름이 일치하는 여러 인덱스를 묶어 한 번에 검색하게 한다. wazuh-alerts-*의 *는 뒤에 붙는 어떤 문자열과도 일치한다. 예를 들어 wazuh-alerts-4.x-2026.11.01은 이 패턴에 포함된다."
+      "text": "2.7에서 기록 식별로 적은 wazuh-alerts-4.x-2026.11.17는 색인 이름이다. 2.3에서 본 것처럼 Wazuh는 경보를 날짜별 색인에 나누어 저장한다. 색인 패턴은 이름이 일치하는 여러 색인을 묶어 한 번에 검색하게 한다. wazuh-alerts-*의 별표(*)는 그 자리에 어떤 문자열이 와도 일치한다는 표시이므로 날짜가 다른 경보 색인이 모두 이 패턴에 포함된다."
     },
     {
       "type": "list",
       "style": "number",
       "items": [
-        "왼쪽 위의 인덱스 패턴 목록을 연다.",
-        "**wazuh-alerts-***를 선택한다."
-      ]
-    },
-    {
-      "type": "image",
-      "path": "assets/screens/chapter03/index-pattern.png",
-      "caption": "화면 3-2. 인덱스 패턴 목록.",
-      "width_mm": 110,
-      "asset": "3259dad19bff5a7fb7d768c146dbbabf0ae97e4b01b6dfa44733addc065f1387.png"
+        "왼쪽 위의 색인 패턴 목록을 연다.",
+        "**xoc-events-***를 선택한다."
+      ],
+      "keep": false
     },
     {
       "type": "table",
       "head": [
-        "인덱스 패턴",
+        "색인 패턴",
         "저장하는 기록"
       ],
       "rows": [
         [
+          "xoc-events-*",
+          "Core 수집기가 만든 공통 이벤트(C1). 경보 여부와 관계없이 수집한 기록마다 하나씩 있다."
+        ],
+        [
           "wazuh-alerts-*",
-          "탐지 규칙에 일치해 경보가 된 기록. 기본 설정에서 수준 3 이상(2.3)"
-        ],
-        [
-          "wazuh-archives-*",
-          "에이전트가 보낸 모든 기록. 규칙 일치와 관계없다. xOC Range이 켜 둔다(2.3)."
-        ],
-        [
-          "wazuh-monitoring-* 등",
-          "에이전트 연결 상태, 매니저 통계, 취약점 상태"
+          "원문을 분석한 경보(xoc.analysis_route: raw)와 공통 이벤트의 처리 확인 기록. 수준 1 이상(2.3)"
         ]
       ],
       "widths": [
-        40,
-        87
+        30,
+        97
       ]
     },
     {
       "type": "p",
-      "text": "경보를 검색할 때는 wazuh-alerts-*를, 경보가 되지 않은 원본 기록까지 찾을 때는 wazuh-archives-*를 고른다. 목록에 두 패턴이 없으면 Wazuh 로그인 계정과 1.7의 수집기·서비스 상태를 확인한다."
+      "text": "정상 요청처럼 경보가 되지 않은 기록까지 찾을 때는 xoc-events-*를, 원문의 경로·입력값과 탐지 규칙을 읽을 때는 wazuh-alerts-*를 고른다. 목록에 두 패턴이 없으면 Wazuh 로그인 계정과 1.7의 수집 상태를 확인한다."
+    },
+    {
+      "type": "h",
+      "text": "3.3  기간 정하기"
+    },
+    {
+      "type": "p",
+      "text": "시간 범위는 색인 패턴마다 정해진 시각 필드에 적용된다. xoc-events-*는 공통 이벤트의 timestamp를 쓰는데 Apache 기록에서는 원문의 요청 시각이 이 값이다. wazuh-alerts-*의 timestamp는 Manager가 기록을 처리한 시각이다(2.4). Last 1 hour 같은 상대 범위는 조회하는 순간부터 거슬러 올라간 기간이고 Absolute는 시작·종료 시각을 직접 지정한 기간이다."
+    },
+    {
+      "type": "h",
+      "text": "상대 범위"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "검색창 오른쪽의 달력 버튼 **Date quick select**를 누른다.",
+        "**Commonly used**에서 **Last 1 hour**를 누른다.",
+        "결과가 계속 갱신되면 같은 창의 **Refresh every**에서 **Stop**을 누른다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "p",
+      "text": "상대 범위는 조회할 때마다 끝 시각이 현재로 바뀐다. 자동 갱신을 멈춰도 로그 수집은 계속된다. 새 기록을 기다릴 때는 같은 조건으로 다시 조회하는 **Refresh** 버튼을 누른다."
+    },
+    {
+      "type": "h",
+      "text": "시작·종료 시각 지정"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "기간 표시에서 **Show dates**를 누른다. 날짜가 이미 보이면 시작 시각을 누른다.",
+        "**Absolute** 탭을 선택하고 **Start date**에 시작 시각을 화면 3-1과 같은 형식(Nov 17, 2026 @ 18:25:00.000)으로 입력한다.",
+        "팝업 밖을 눌러 닫고 종료 시각을 누른다. **Absolute**의 **End date**에 종료 시각을 입력한다.",
+        "팝업을 닫고 **Update**를 누른다. 시작과 종료가 모두 날짜와 시각으로 표시되는지 확인한다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev05/chapter03/absolute-start.png",
+      "caption": "화면 3-1. 시작 시각 지정.",
+      "width_mm": 94,
+      "crop_px": [
+        1430,
+        200,
+        2244,
+        860
+      ],
+      "asset": "ce724f88a71c93761a2f202035c7d862d70d9634d78083e12caf4a38622a1d39.png"
+    },
+    {
+      "type": "p",
+      "text": "화면의 시각은 브라우저가 실행되는 Windows의 시간대로 표시된다. Windows가 한국 표준시이면 KST로 보인다. 상세 기록의 JSON에 있는 timestamp는 UTC이므로 9시간을 더해 화면 시각과 대조한다(2.4)."
+    },
+    {
+      "type": "p",
+      "text": "특정 사건을 찾을 때는 사건 노트에 적은 시각의 앞뒤 5분 정도를 Absolute로 지정한다. 원문 시각과 처리 시각의 차이(2.4)도 이 범위에 들어간다. 책의 사례에서는 두 요청(18:25:49, 18:38:21)이 함께 들어가도록 18:25~18:40(KST)을 지정했다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "공통 이벤트의 time_basis가 source이면 원문에서 꺼낸 발생 시각을, observed이면 수집기가 원문을 읽은 시각을 timestamp에 쓴다. 원문에 시각이 없거나 형식을 읽지 못한 기록은 observed로 남는다. 그런 기록은 실제 발생 시각보다 늦게 표시될 수 있으므로 time_basis와 observed_at을 함께 읽는다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "3.5  결과 열과 상세 기록"
+    },
+    {
+      "type": "p",
+      "text": "결과 표에는 처음에 시각과 기록 요약(_source)만 보이므로 조사에 필요한 필드를 열로 추가한다."
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "왼쪽 **Search field names**에 http.method를 입력한다. 해당 필드에 마우스를 올리고 **Add … to table** 버튼을 누른다.",
+        "같은 방법으로 http.status_code를 추가한다. 필드 검색창을 비우면 추가한 필드가 **Selected fields**에 모인다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "table",
+      "head": [
+        "열",
+        "확인할 내용"
+      ],
+      "rows": [
+        [
+          "Time",
+          "색인 패턴의 시각 필드. 브라우저 시간대로 표시"
+        ],
+        [
+          "producer",
+          "기록을 만든 생성원"
+        ],
+        [
+          "http.method",
+          "요청 메서드"
+        ],
+        [
+          "http.status_code",
+          "응답 코드"
+        ]
+      ],
+      "widths": [
+        34,
+        93
+      ]
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "결과 한 행의 왼쪽 화살표 **Toggle row details**를 눌러 상세 기록을 펼친다.",
+        "**Table**에서 timestamp와 correlation.transaction_id를 찾는다. **JSON**은 같은 기록을 중괄호와 키·값으로 보여 준다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "p",
+      "text": "JSON 맨 위의 _index와 _id는 이 기록이 저장된 색인과 그 안의 식별자이다. 조사 기록에 함께 적어 두면 같은 기록을 다시 찾을 수 있다(2.7). 경보를 펼치면 full_log에서 분석에 쓴 원문을 읽는다. 원문의 시각·대상·동작·결과를 읽고 rule.description과 대조한다."
+    },
+    {
+      "type": "h",
+      "text": "화면 필터"
+    },
+    {
+      "type": "p",
+      "text": "상세 기록의 한 줄에 마우스를 올리면 돋보기 모양 버튼이 나온다. **Filter for value**를 누르면 그 값이 검색창 아래에 필터로 붙는다. 필터는 직접 만들 수도 있다."
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "검색창 아래의 **Add filter**를 누른다.",
+        "**Field**에 http.status_code를 입력하고 목록에서 고른다.",
+        "**Operator**에서 **is**를, **Value**에 404를 넣고 **Save**를 누른다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev05/chapter03/filter-editor.png",
+      "caption": "화면 3-2. 필터의 필드·연산자·값.",
+      "width_mm": 112,
+      "crop_px": [
+        636,
+        388,
+        1442,
+        628
+      ],
+      "asset": "8659bac9496d67cd5f948917b879c3dcd62c74fbb946b17d7a36257333a8d82d.png"
+    },
+    {
+      "type": "p",
+      "text": "필터는 검색식과 함께 적용되는 조건이어서 검색창을 바꾸거나 비워도 남는다. 404 필터가 붙은 채로 검색창에 http.status_code: 200을 더하면 두 조건을 모두 만족하는 문서가 없어 No Results가 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev05/chapter03/conflicting-filter.png",
+      "caption": "화면 3-3. 404 필터와 200 검색식이 함께 적용된 결과.",
+      "width_mm": 110,
+      "crop_px": [
+        540,
+        80,
+        2100,
+        720
+      ],
+      "asset": "d7307ba216c2262ac21566465dcc6d02a0fa9c7408a12cae7458f976f4698692.png"
+    },
+    {
+      "type": "p",
+      "text": "잘못 붙인 필터는 필터를 누르고 **Delete**를 고르거나 필터의 ×로 지운다. 여기서 Delete는 저장된 기록이 아니라 화면의 조회 조건을 지운다. 필터로 값의 분포를 좁히는 방법은 6장에서 다시 쓴다."
     }
   ],
   "break": false,
@@ -75,7 +241,12 @@
   "source": {
     "file": "volume01-chapter03.json",
     "section_index": 2,
-    "revision": "REV01",
-    "mapping_status": "pending-review"
+    "revision": "REV05",
+    "mapping_status": "reviewed",
+    "sections": [
+      "3.2",
+      "3.3",
+      "3.5"
+    ]
   }
 }
