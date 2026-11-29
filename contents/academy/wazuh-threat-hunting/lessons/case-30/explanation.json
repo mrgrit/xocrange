@@ -1,105 +1,91 @@
 {
-  "title": "10.3  포트 스캔과 방화벽 기록",
+  "title": "10.4  포트 스캔과 방화벽 기록 외",
   "kind": "body",
   "blocks": [
     {
-      "type": "p",
-      "text": "실습 30. 포트 스캔은 대상의 포트마다 연결을 시도해 응답으로 열림 여부를 판단하는 정찰이다. 공격자 VM의 Nmap으로 xOC Range VM의 TCP 1~1000번을 한 번 조사한다. Nmap은 포트를 open(연결을 받음), closed(응답했지만 대기 프로그램 없음), filtered(응답이 없거나 필터에 막혀 판단할 수 없음)로 표시한다. [5]"
-    },
-    {
       "type": "command",
-      "id": "C10-07",
-      "where": "xOC Range VM · 터미널",
-      "purpose": "경계 방화벽 체인의 규칙을 읽는다.",
-      "text": "sudo iptables -S xocrange-PERIMETER",
-      "syntax": "xocrange-PERIMETER는 xOC Range이 만든 사용자 체인이다. INPUT에서 이 체인으로 넘어와 위에서부터 차례로 적용된다.",
-      "result": "ESTABLISHED,RELATED … -j RETURN, 포트마다 -p tcp --dport 번호 -j RETURN, -p tcp --syn -m limit --limit 100/s --limit-burst 200 -j LOG --log-prefix \"DROP \", -p tcp --syn -j DROP 순서로 나온다."
+      "id": "C10-01",
+      "where": "공격자 VM · ccc 터미널",
+      "text": "ssh -p 2202 student@192.168.16.51",
+      "purpose": "창 A에서 내장 공격 단말에 접속한다.",
+      "syntax": "C08-16과 같은 형식이다. 처음 접속하면 호스트 키를 확인한다.",
+      "result": "attack_terminal 암호를 입력하면 프롬프트가 student@attacker로 바뀐다."
     },
     {
       "type": "p",
-      "text": "RETURN은 이 체인을 빠져나가 원래 체인으로 돌아간다는 뜻이며, 이후 기본 정책에 따라 받아들여진다. 예외 포트 목록은 xocrange-perimeter 서비스가 적용될 때의 수신 대기 포트로 만들어진다. 그 뒤에 연 31337은 목록에 없으므로 밖에서 온 SYN은 LOG 뒤 DROP된다. ss의 LISTEN은 서버 안의 상태이고, 밖에서 닿는지는 방화벽이 정한다. LOG 줄의 limit는 기록 수의 상한이다. 처음 200줄까지 바로 남기고 그 뒤로는 초당 100줄까지만 남긴다. 상한을 넘은 패킷도 다음 줄의 DROP으로 버려진다. [1][6]"
+      "text": "창 A로 돌아가 Ctrl+C로 웹 서버를 끈다. 단말에서 office-pc01의 포트를 조사하면 방금 연 4444가 보일까?"
     },
     {
       "type": "command",
-      "id": "C10-08",
-      "where": "공격자 VM · 터미널",
-      "purpose": "공격자 VM의 Nmap을 확인한다.",
-      "text": "nmap --version",
-      "syntax": "1.9의 C01-24로 설치했다.",
-      "result": "Nmap version 7.80이 나온다."
+      "id": "C10-12",
+      "where": "내장 공격 단말 · student 셸",
+      "text": "nmap -Pn -p 20-25,80,443,4444,8000 10.20.70.21",
+      "purpose": "단말에서 office-pc01의 포트를 조사한다.",
+      "syntax": "-p 20-25는 범위, 쉼표는 목록이다. 나머지는 C08-02와 같다.",
+      "result": "22만 open이고 나머지는 모두 filtered이다. 4444도 filtered이다."
+    },
+    {
+      "type": "p",
+      "text": "filtered는 응답이 없어 열렸는지 닫혔는지 알 수 없다는 nmap의 판정이다. 4444는 office-pc01에서 열려 있지만 방화벽이 단말에서 office-pc01로 가는 연결을 22번만 허용하므로 바깥에서는 보이지 않는다. 그래서 공격자는 PC에서 기다리는 대신 PC가 단말의 4444나 8000으로 나가게 만든다(역방향 연결). 도식 10-2의 허용 규칙이 그 방향만 열어 두었다."
     },
     {
       "type": "command",
-      "id": "C10-09",
-      "where": "공격자 VM · 터미널",
-      "purpose": "xOC Range VM의 TCP 1~1000번을 한 번 조사한다.",
-      "text": "date\nnmap -sT -Pn -n -p 1-1000 --max-retries 1 192.168.0.189",
-      "syntax": "-sT는 TCP 연결을 끝까지 맺어 보는 방식, -Pn은 사전 생존 확인을 생략, -n은 이름 조회 생략, -p는 포트 범위, --max-retries 1은 응답이 없을 때 다시 보내는 횟수의 상한이다. 대상은 자신의 xOC Range VM 하나로 한정한다.",
-      "result": "기록에서는 4.91초가 걸렸고 Not shown: 993 filtered ports와 open 7개(22, 25, 53, 80, 443, 587, 993)가 나왔다. SERVICE 열은 포트 번호로 붙인 이름이며 실제 서비스를 확인한 결과가 아니다. 시각과 결과를 공격 일지에 적는다."
-    },
-    {
-      "type": "command",
-      "id": "C10-10",
-      "where": "xOC Range VM · 터미널",
-      "purpose": "방화벽이 남긴 커널 기록을 읽는다.",
-      "text": "sudo grep -F 'SRC=192.168.0.202 ' /var/log/kern.log \\\n  | tail -n 3",
-      "syntax": "grep -F는 글자 그대로 찾는다. 주소 뒤 공백까지 넣어 .2020 같은 다른 주소와 구분한다. 주소는 자신의 공격자 VM 주소로 바꾼다.",
-      "result": "DROP IN=ens33 … SRC=192.168.0.202 DST=192.168.0.189 … PROTO=TCP SPT=… DPT=… SYN 줄이 나온다. DPT가 목적지 포트이다."
-    },
-    {
-      "type": "query",
       "id": "Q10-04",
-      "where": "Windows · Discover · wazuh-alerts-*",
-      "purpose": "같은 출발지의 반복 차단 경보를 찾는다.",
-      "text": "agent.name: \"xocrange-host\" AND rule.id: \"4151\"",
-      "syntax": "4151은 같은 출발지의 차단(4101)이 45초 안에 18건 쌓이면 붙고, 붙은 뒤 240초 동안은 다시 붙지 않는다.",
-      "result": "스캔 시각에 수준 10의 4151 한 건이 나온다. 기록에서는 08:37:47, data.dstport 565였다."
+      "where": "Windows · Discover · xoc-events-*",
+      "text": "producer: \"nftables\" and\nnetwork.source.ip: \"10.20.30.202\" and\nevent.action: \"drop\"",
+      "purpose": "포트 스캔이 방화벽에 남긴 차단 기록을 찾는다.",
+      "syntax": "Q10-01과 같다. network.destination.port 열을 추가하고 왼쪽 필드 목록에서 network.destination.port의 Top 5 values를 본다.",
+      "result": "같은 초에 drop 20여 건이 나온다. 목적지 포트가 20~25·80·443·4444·8000이고 포트마다 2~3건이다. 22번은 action이 accept인 별도 문서이다(화면 10-1)."
     },
     {
       "type": "image",
-      "path": "assets/screens/chapter10/firewall.png",
-      "caption": "화면 10-2. 반복 차단 경보의 주소·포트 필드.",
-      "width_mm": 75,
-      "asset": "9c1ccd4300c67c8a5d02db6a7d4167242d5aece89c201322b56fe594f4b0ae29.png"
+      "path": "assets/screens/rev05/chapter10/discover-scan.png",
+      "caption": "화면 10-1. 포트 스캔의 방화벽 drop 기록(xoc-events-*). 시각은 한국 표준시이다.",
+      "width_mm": 127,
+      "asset": "f15aaecdc926d348a1ec7915ff04a91ee0f15f9750793e4fe85b6e6840f0aa6f.png"
     },
     {
       "type": "p",
-      "text": "data.dstport 565는 이 경보를 만든 마지막 패킷 하나의 목적지 포트이다. 스캔한 포트 범위가 아니다. 4101은 no_log 옵션 때문에 경보 인덱스에 저장되지 않고 4151의 집계에만 쓰인다. 개별 차단 기록은 아카이브에서 찾는다. agent.ip 10.20.32.254는 에이전트가 Manager에 등록된 주소이며 패킷의 목적지(data.dstip)와 다르다. [7]"
-    },
-    {
-      "type": "query",
-      "id": "Q10-05",
-      "where": "Windows · Discover · wazuh-archives-*",
-      "purpose": "개별 차단 기록을 아카이브에서 찾는다.",
-      "text": "agent.name: \"xocrange-host\" AND\nlocation: \"/var/log/kern.log\" AND\ndata.action: \"DROP\" AND\ndata.srcip: \"192.168.0.202\"",
-      "syntax": "인덱스 패턴을 wazuh-archives-*로 바꾼다(4.4). data.dstport 열을 추가한다.",
-      "result": "기록에서는 592건이었고 data.dstport는 817, 267, 48처럼 순서 없이 섞여 있었다."
-    },
-    {
-      "type": "image",
-      "path": "assets/screens/chapter10/archives.png",
-      "caption": "화면 10-3. 아카이브의 개별 차단 기록.",
-      "width_mm": 70,
-      "asset": "88d8ea34c7a2e73bfd2c06e78b6cc89e5bd7b9293a5508474dfd5465507b4ed6.png"
-    },
-    {
-      "type": "p",
-      "text": "필드 분포(6.6)로는 표본의 상위 값만 보인다. 서로 다른 목적지 포트의 수와 스캔 시작·끝 시각은 Dev Tools로 센다. 복사용 파일은 examples/rev01/chapter10/D10-01.json이다."
-    },
-    {
-      "type": "query",
-      "id": "D10-01",
-      "where": "Windows · Indexer management · Dev Tools",
-      "purpose": "한 출발지의 차단 기록에서 서로 다른 목적지 포트 수와 처음·마지막 시각을 센다.",
-      "text": "GET wazuh-archives-*/_search\n{\n  \"size\": 0,\n  \"query\": {\"bool\": {\"filter\": [\n    {\"term\": {\"agent.name\": \"xocrange-host\"}},\n    {\"term\": {\"data.srcip\": \"192.168.0.202\"}},\n    {\"term\": {\"data.action\": \"DROP\"}},\n    {\"range\": {\"timestamp\": {\"gte\": \"now-1h\"}}}\n  ]}},\n  \"aggs\": {\n    \"ports\": {\"cardinality\": {\"field\": \"data.dstport\"}},\n    \"first\": {\"min\": {\"field\": \"timestamp\"}},\n    \"last\": {\"max\": {\"field\": \"timestamp\"}}\n  }\n}",
-      "syntax": "cardinality는 서로 다른 값의 수를 센다(근사값). min·max는 가장 이른·늦은 timestamp이다. now-1h는 지금부터 1시간 전까지이며 스캔 시각을 포함하도록 바꾼다.",
-      "result": "hits.total.value에 차단 기록 수, aggregations.ports.value에 목적지 포트 수, first·last에 시각이 나온다. 포트 수를 Nmap의 filtered 993과 비교한다."
+      "text": "포트마다 기록이 두세 건인 것은 nmap이 응답 없는 포트에 패킷을 다시 보내기 때문이다. 짧은 시간에 한 출발지가 여러 포트로 drop을 쌓으면 포트 스캔이다. 방화벽 차단은 경보로도 올라온다. xOC 수집기가 옮긴 drop 문서마다 110020(xOC confirmed control block: nftables, 수준 7)이 붙고, 방화벽 커널 로그 원문을 Wazuh 기본 규칙이 묶어 같은 출발지의 drop이 쌓이면 4151(Multiple Firewall drop events from same source., 수준 10)을 한 건 낸다. wazuh-alerts-*에서 rule.id: \"4151\"로 스캔 시각을 먼저 잡고 xoc-events-*의 drop으로 포트를 센다. 방화벽 로그 규칙은 초당 10건(순간 20건)으로 기록을 제한하므로 큰 스캔에서는 일부만 남는다."
     },
     {
       "type": "box",
-      "kind": "blind",
+      "kind": "field",
       "text": [
-        "아카이브의 차단 기록으로는 스캔한 포트 전체를 셀 수 없다. 기록의 스캔은 4.91초 동안 filtered 포트 993개에 SYN을 보냈다. LOG 상한으로 그 시간에 남을 수 있는 줄은 약 690줄(처음 200 + 초당 100 × 4.9)이므로 적어도 300개 가까운 포트는 커널 로그부터 빠진다. 실제로 남은 것은 592건이었다. 스캔 범위는 공격자 쪽 기록이나 네트워크 장비의 기록과 함께 판단한다."
+        "책의 실습 환경(2026-11-29)에서 C10-12는 1.81초 만에 끝났고 4444는 office-pc01에서 열려 있는데도 filtered였다. Q10-04는 drop 26건이었다(01:50:20.7~01:50:21.8 UTC, 80번만 2건이고 나머지 포트는 3건). 22번 accept 1건은 별도 문서이다. 같은 스캔으로 wazuh-alerts-*에 110020(수준 7) 26건과 4151(수준 10, frequency 18) 1건이 01:50:26에 생겼다. 4151의 full_log는 fw kernel: [xoc-fw] DROP … SRC=10.20.30.202 DST=10.20.70.21 PROTO=TCP … DPT=25 같은 커널 로그 원문이다. 이 환경에 설치한 뒤 4151은 이 한 건이 처음이었다. 공격자 쪽 nmap 실행은 Sysmon 111201(01:50:20)에도 남는다."
+      ]
+    },
+    {
+      "type": "h",
+      "text": "10.5  원상복구와 닫힌 포트"
+    },
+    {
+      "type": "command",
+      "id": "C10-13",
+      "where": "office-pc01 · student SSH 셸",
+      "text": "kill %1\nrm /tmp/b10.sh\nexit",
+      "purpose": "office-pc01의 수신 대기 프로세스와 내려받은 파일을 지우고 나간다.",
+      "syntax": "kill %1은 이 셸의 1번 백그라운드 작업을 끝낸다.",
+      "result": "rm 뒤에 [1]+  Terminated  nc -lk 4444가 나오고, exit 뒤 공격자 VM 프롬프트로 돌아온다."
+    },
+    {
+      "type": "command",
+      "id": "C10-14",
+      "where": "내장 공격 단말 · student 셸",
+      "text": "rm /tmp/b10.sh\nexit",
+      "purpose": "단말의 실습 파일을 지우고 나간다.",
+      "syntax": "rm은 파일을 지운다.",
+      "result": "공격자 VM 프롬프트로 돌아온다."
+    },
+    {
+      "type": "p",
+      "text": "다음 포트 수집 때 533이 한 번 더 생긴다. 이번 full_log에는 4444 줄이 없다. 열린 시각과 닫힌 시각은 각각 수집 주기 안의 어느 시점이므로 조사 기록에는 \"10:30:23 이후 열림(Sysmon), 10:34:40 수집에서 확인, 10:40:40 수집에서 닫힘 확인\"처럼 근거별로 적는다. /tmp는 FIM 감시 범위 밖이어서 b10.sh의 생성과 삭제는 FIM에 남지 않는다. Sysmon의 rm 프로세스로 확인한다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "책의 실습 환경(2026-11-29)에서는 nc -lk 4444가 01:36:05(Sysmon)에 시작했고, 01:41:31 수집의 533에 4444 줄이 처음 보였다. 01:50:47 무렵 kill %1로 끝낸 뒤(kill은 셸 내장 명령이라 Sysmon에 없다) 01:53:31 수집의 533에서 4444 줄이 사라졌다. 조사 기록에는 01:36:05 이후 열림(Sysmon), 01:41:31 수집에서 확인, 01:53:31 수집에서 닫힘 확인으로 적는다."
       ]
     }
   ],
@@ -107,8 +93,13 @@
   "level": "section",
   "source": {
     "file": "volume01-chapter10.json",
-    "section_index": 3,
-    "revision": "REV01",
-    "mapping_status": "pending-review"
+    "section_index": 4,
+    "revision": "REV05",
+    "mapping_status": "reviewed",
+    "sections": [
+      "10.1",
+      "10.4",
+      "10.5"
+    ]
   }
 }
