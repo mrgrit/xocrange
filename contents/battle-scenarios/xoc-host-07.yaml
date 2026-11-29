@@ -84,6 +84,7 @@ instructor_setup:
   - Sysmon 프로세스 및 auditd 파일/명령 관측을 실습 경로에 설정
   - XOC_LINUX_IP를 Blue 대상 web 실습 Linux의 SSH/관측 주소에 바인딩. 관리/Assessor 호스트 주소와 분리
   - 실습 Linux의 로그가 Blue 대상 Assessor web/siem에 연결됨을 확인. 1v1 Red에는 해당 실습 Linux의 초기 접근 계정만 발급
+  - web 실습 Linux에 python3가 있는지 확인한다. xOC Core의 office-pc01에는 python3가 없다(교재 10.2)
   execution_status: 실습 인프라에서 교관이 사전 재현한 후 학생 실행을 연다. 이번 패키지는 채점 계약과 학습 콘텐츠이며 Core에서 실행하지 않는다.
   cleanup: 배틀 스냅샷 복원. 스냅샷 없이 진행했다면 해당 시나리오가 만든 계정·키·/tmp 파일·주석·리스너만 변경 기록과 지문을 확인해 제거한다. 기존 자료는 보존한다.
 red_missions:

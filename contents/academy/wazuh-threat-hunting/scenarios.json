@@ -1532,11 +1532,11 @@
       "id": "xoc-host-06",
       "category": "xoc-host-defense",
       "title": "바이너리 무결성과 로그 변경의 증거 보존",
-      "description": "바이너리 무결성 경보와 로그 크기 변화가 보인다. Red는 실제 시스템 파일 대신 훈련 사본을 바꾸고 Blue는 변경과 증거 손실을 구분한다.\n\n해시 변화는 내용 변화의 근거이며 악성 판정은 별도 분석이다. 로그 축소 뒤 기록 부재를 무사고 근거로 삼지 않고 원격 수집본과 FIM·감사 기록을 확인한다.\n\n진행: Red 공격 재현 → Blue 관측·대응 설계 → Purple 분석·인계. 각 미션은 학습자 시도·시스템 반응·학습자의 해석을 함께 등록하며, 총 100점입니다.",
+      "description": "바이너리 사본의 해시와 로그 사본의 크기가 바뀐다. Red는 실제 시스템 파일 대신 훈련 사본을 바꾸고 Blue는 변경과 증거 손실을 구분한다.\n\n해시 변화는 내용 변화의 근거이며 악성 판정은 별도 분석이다. 로그 축소 뒤 기록 부재를 무사고 근거로 삼지 않고 원격 수집본과 FIM·감사 기록을 확인한다.\n\n진행: Red 공격 재현 → Blue 관측·대응 설계 → Purple 분석·인계. 각 미션은 학습자 시도·시스템 반응·학습자의 해석을 함께 등록하며, 총 100점입니다.",
       "difficulty": "medium",
       "time_limit": 3600,
       "briefing": {
-        "story": "바이너리 무결성 경보와 로그 크기 변화가 보인다. Red는 실제 시스템 파일 대신 훈련 사본을 바꾸고 Blue는 변경과 증거 손실을 구분한다.",
+        "story": "바이너리 사본의 해시와 로그 사본의 크기가 바뀐다. Red는 실제 시스템 파일 대신 훈련 사본을 바꾸고 Blue는 변경과 증거 손실을 구분한다.",
         "concept": "해시 변화는 내용 변화의 근거이며 악성 판정은 별도 분석이다. 로그 축소 뒤 기록 부재를 무사고 근거로 삼지 않고 원격 수집본과 FIM·감사 기록을 확인한다.",
         "entry": "Red 2개 → Blue 3개 → Purple 2개를 순서대로 진행합니다.",
         "learner_level": "처음 로그를 읽는 학습자",
@@ -1825,7 +1825,7 @@
         }
       ],
       "total_points": 100,
-      "source_sha256": "39318c7d13bc023cf68150a6130b0a29c468c7bf8a78eba31fe010fbf51e620a",
+      "source_sha256": "e4df8d2a127d47e13f729bc34aa2b0eb07ddeb4c6e6ecceca23d37b3ff713998",
       "execution_available": false,
       "minimum_tier": "live-fire"
     },
@@ -2139,7 +2139,7 @@
         }
       ],
       "total_points": 100,
-      "source_sha256": "ab71980fc829e84ff2e0cdccfdbb3373ba447bb3ca11643e4421d79bbba2fb5c",
+      "source_sha256": "e0d4a8b553e2c2503c25d7836d83fdc3415d42a87e6c1787f22f4ba4849abe0b",
       "execution_available": false,
       "minimum_tier": "live-fire"
     },
