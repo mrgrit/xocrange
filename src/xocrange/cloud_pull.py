@@ -1,6 +1,7 @@
-"""Pull this Core's practice-cloud audit records from the school's Range Control (ADR 0015 §4).
+"""Pull this Core's practice-cloud records from the school's Range Control (ADR 0015 §4): audit records, and the
+VPC flow log records and Network Firewall alerts the learner turned on.
 
-The practice cloud (M20) runs on a class server, not in this Core. Range Control hands an enrolled Core the audit
+The practice cloud (M20) runs on a class server, not in this Core. Range Control hands an enrolled Core the
 records of the accounts held by the learner assigned to it; the Core asks with its range certificate, over the same
 mutual-TLS gateway as license renewal, and keeps the cursor. Nothing is pushed into the Core.
 
@@ -17,7 +18,10 @@ from .documents import canonical
 from .entitlements import LIVEFIRE_CREDENTIALS
 from .errors import XocError
 
-SCHEMA = 'xoc.range-cloud-events/0.1.0'
+SCHEMAS = ('xoc.range-cloud-events/0.1.0', 'xoc.range-cloud-events/0.2.0')
+# Security log records this Core can turn into events, besides audit records (cloud_events.KINDS). A Range Control
+# from before these existed ignores the request and answers with audit records only (0.1.0).
+KINDS = 'vpc-flow,network-firewall-alert'
 SOURCE, SOURCE_ID, CURSOR = 'xoc-cloud', 'cloud-audit', 'cloud-audit'
 INTERVAL = 30           # seconds between pulls
 RETRY = 120             # seconds before the next try after Range Control did not answer
@@ -43,7 +47,7 @@ def fetch(credentials, after, limit=LIMIT):
         context.load_cert_chain(str(credentials / 'client.crt'), str(credentials / 'client.key'))
     except (OSError, ValueError, ssl.SSLError) as exc:
         raise XocError('not_enrolled', 'This Core has no usable Range Control enrollment.') from exc
-    query = urllib.parse.urlencode({'after': after, 'limit': limit})
+    query = urllib.parse.urlencode({'after': after, 'limit': limit, 'kinds': KINDS})
     request = urllib.request.Request(f'{url}/v1/range/cloud/events?{query}', headers={'user-agent': 'xoc-cloud-audit/1'})
     try:
         with urllib.request.urlopen(request, context=context, timeout=10) as response:
@@ -63,7 +67,7 @@ def fetch(credentials, after, limit=LIMIT):
 
 
 def _checked(reply):
-    if (not isinstance(reply, dict) or reply.get('schema') != SCHEMA or not isinstance(reply.get('records'), list)
+    if (not isinstance(reply, dict) or reply.get('schema') not in SCHEMAS or not isinstance(reply.get('records'), list)
             or len(reply['records']) > 1000 or not isinstance(reply.get('next'), str) or len(reply['next']) > 8192):
         raise XocError('cloud_feed_invalid', 'The cloud audit reply has an unexpected shape.')
     return reply

@@ -45,6 +45,21 @@ def cases(root):
            ('cloud-exposure',cloud(eventName='AuthorizeSecurityGroupIngress',requestParameters={'groupId':'sg-0123456789abcdef0'},**write),'110037',9),
            ('cloud-protection',cloud(eventSource='kms.amazonaws.com',eventName='DisableKey',**write),'110038',9),
            ('cloud-denied-logging',cloud(eventSource='cloudtrail.amazonaws.com',eventName='StopLogging',errorCode='AccessDenied',**write),'110032',8)]
+    # Security logs of the practice cloud: VPC flow log records and Network Firewall alerts.
+    flow={'version':2,'account-id':account,'interface-id':'eni-0a1b2c3d4e5f60718','srcaddr':'203.0.113.9','dstaddr':'10.0.1.4','srcport':40000,'dstport':22,
+          'protocol':6,'packets':4,'bytes':240,'start':1795953600,'end':1795953660,'action':'ACCEPT','log-status':'OK','vpc-id':'vpc-0123456789abcdef0',
+          'subnet-id':'subnet-0123456789abcdef0','instance-id':'-','flow-direction':'ingress'}
+    alert={'firewall_name':'edge','availability_zone':'ap-northeast-2a','event_timestamp':'1795953700','event':{'timestamp':'2026-11-20T12:26:46.000000+0000',
+           'event_type':'alert','src_ip':'10.0.1.4','src_port':51000,'dest_ip':'93.184.216.34','dest_port':80,'proto':'TCP','app_proto':'http',
+           'alert':{'action':'allowed','signature_id':1000001,'signature':'admin page','severity':3},'http':{'hostname':'shop.example'}}}
+    log=lambda kind,record: one('xoc-cloud',{'account_id':account,'kind':kind,'region':'ap-northeast-2','record':record})
+    blocked=json.loads(json.dumps(alert));blocked['event']['alert'].update(action='blocked',severity=1,signature='not matching any HTTP allowlisted FQDNs')
+    rows+=[('cloud-flow-accepted',log('vpc-flow',flow),'110040',3),
+           ('cloud-flow-rejected',log('vpc-flow',flow|{'action':'REJECT'}),'110041',5),
+           # A call of the Network Firewall API is an audit record of the same service name, not an alert.
+           ('cloud-firewall-api-call',cloud(eventSource='network-firewall.amazonaws.com',eventName='CreateRuleGroup',**write),'110030',3),
+           ('cloud-firewall-alert',log('network-firewall-alert',alert),'110043',6),
+           ('cloud-firewall-blocked',log('network-firewall-alert',blocked),'110044',8)]
     return [dict(name=n,event='xoc-c1: '+e,rule=r,level=l) for n,e,r,l in rows]
 
 

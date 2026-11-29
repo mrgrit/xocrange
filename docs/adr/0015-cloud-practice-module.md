@@ -74,6 +74,10 @@ Range Control 쪽(공용 서버 등록, 계정 발급 API, 강사 화면)은 Liv
 - **4번(감사 기록을 C1로)은 구현했다.** C1 v0.5(`xoc-cloud`), `cloud_events.py`, `cloud_pull.py`, 수집기 연결, Wazuh
   규칙 110030~110038, 인덱스 매핑. Range Control 쪽은 `GET /v1/range/cloud/events`(Live Fire 저장소). 단위 테스트와
   Wazuh 실제 엔진 확인은 했고, **설치된 Core에서 끝까지 흐르는 것은 아직 확인하지 않았다**(Core 설치본 갱신이 필요).
+- **보안 로그도 같은 통로로 받는다(2026-11-29).** 학습자가 클라우드에서 플로우 로그를 만들거나 방화벽의 경보 로깅을
+  구성하면, 그 레코드가 감사 기록 뒤에 이어서 온다(`kinds`, 계약 `xoc.range-cloud-events/0.2.0`). 켜지 않은 것은 오지
+  않는다: 실제 클라우드 앞의 SIEM과 같다. Wazuh 규칙 110040~110044. 실제 서버 세 대(클라우드, Range Control, 이 Core의
+  등록 정보)로 끌어와 임시 저장소에 넣는 데까지 확인했고, 설치본의 SIEM 화면은 아직이다.
 - 정한 값: 끌어오는 주기 30초, Range Control 무응답 때 120초 뒤 재시도. 보존 기간은 SIEM 보존 정책(`siem.*` 설정)을
   그대로 따른다. 반 서버가 꺼졌을 때는 수집원에 `offline`으로 표시하고 SIEM 전체 상태는 낮추지 않는다.
 - Core가 어느 계정의 기록을 받는지는 Range Control이 정한다: 직원이 그 Core에 배정한 학습자의 계정.

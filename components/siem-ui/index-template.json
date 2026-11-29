@@ -435,6 +435,42 @@
             },
             "read_only": {
               "type": "boolean"
+            },
+            "interface_id": {
+              "type": "keyword"
+            },
+            "vpc_id": {
+              "type": "keyword"
+            },
+            "subnet_id": {
+              "type": "keyword"
+            },
+            "instance_id": {
+              "type": "keyword"
+            },
+            "direction": {
+              "type": "keyword"
+            },
+            "firewall_name": {
+              "type": "keyword"
+            },
+            "availability_zone": {
+              "type": "keyword"
+            },
+            "signature": {
+              "type": "keyword"
+            },
+            "app_protocol": {
+              "type": "keyword"
+            },
+            "hostname": {
+              "type": "keyword"
+            },
+            "packets": {
+              "type": "long"
+            },
+            "bytes": {
+              "type": "long"
             }
           }
         }

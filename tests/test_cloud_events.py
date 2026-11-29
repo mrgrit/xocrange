@@ -85,6 +85,115 @@ def test_items_without_a_record_or_account_are_refused(context):
             normalize("xoc-cloud", raw, context)
 
 
+# ── Security logs: VPC flow log records and Network Firewall alerts ─────────
+FLOW = {"version": 2, "account-id": ACCOUNT, "interface-id": "eni-0a1b2c3d4e5f60718", "srcaddr": "203.0.113.9", "dstaddr": "10.0.1.4", "srcport": 40000,
+        "dstport": 22, "protocol": 6, "packets": 4, "bytes": 240, "start": 1795953600, "end": 1795953660, "action": "REJECT", "log-status": "OK",
+        "vpc-id": "vpc-0123456789abcdef0", "subnet-id": "subnet-0123456789abcdef0", "instance-id": "-", "flow-direction": "ingress"}
+ALERT = {"firewall_name": "edge", "availability_zone": "ap-northeast-2a", "event_timestamp": "1795953700", "event": {
+    "timestamp": "2026-11-29T16:00:00.000000+0000", "flow_id": 1234, "event_type": "alert", "src_ip": "10.0.1.4", "src_port": 51000,
+    "dest_ip": "93.184.216.34", "dest_port": 80, "proto": "TCP", "app_proto": "http",
+    "alert": {"action": "blocked", "gid": 1, "signature_id": 2, "rev": 1, "signature": "not matching any HTTP allowlisted FQDNs", "category": "", "severity": 1},
+    "http": {"hostname": "blocked.example", "url": "/"}}}
+
+
+def log_item(kind, record, **changes):
+    return json.dumps({"account_id": ACCOUNT, "kind": kind, "region": "ap-northeast-2", "record": record} | changes).encode()
+
+
+def test_flow_log_record_is_a_cloud_event_with_the_network_fields(context):
+    event, = normalize("xoc-cloud", log_item("vpc-flow", FLOW), context)
+    validate(event, "c1-event")
+    assert event["schema_version"] == "xoc.event/0.5.0" and event["producer"] == "xoc-cloud" and event["range_id"] == "range-01"
+    assert event["event"] == {"category": "cloud", "type": "transaction", "action": "reject", "outcome": "blocked", "severity": 40}
+    assert event["timestamp"].startswith("2026-11-29T12:01:00") and event["time_basis"] == "source"          # the end of the minute it covers
+    assert event["network"] == {"source": {"ip": "203.0.113.9", "port": 40000}, "destination": {"ip": "10.0.1.4", "port": 22}, "protocol": "tcp"}
+    cloud = event["cloud"]
+    assert len(cloud.pop("event_id")) == 32
+    assert cloud == {"service": "vpc-flow-logs", "action": "REJECT", "event_type": "VpcFlowLog", "account_id": ACCOUNT, "region": "ap-northeast-2",
+                     "interface_id": "eni-0a1b2c3d4e5f60718", "vpc_id": "vpc-0123456789abcdef0", "subnet_id": "subnet-0123456789abcdef0",
+                     "direction": "ingress", "packets": 4, "bytes": 240}                                     # instance-id "-" is left out
+    accepted, = normalize("xoc-cloud", log_item("vpc-flow", FLOW | {"action": "ACCEPT", "protocol": "1", "srcport": "0", "dstport": 0, "packets": "7"}), context)
+    validate(accepted, "c1-event")
+    assert accepted["event"]["outcome"] == "allowed" and accepted["event"]["severity"] == 0 and accepted["network"]["protocol"] == "icmp"
+    assert accepted["cloud"]["packets"] == 7 and accepted["event_id"] != event["event_id"]
+    other, = normalize("xoc-cloud", log_item("vpc-flow", FLOW | {"protocol": 47}), context)
+    assert other["network"]["protocol"] == "47"
+
+
+def test_firewall_alert_is_a_cloud_event_with_the_rule(context):
+    event, = normalize("xoc-cloud", log_item("network-firewall-alert", ALERT), context)
+    validate(event, "c1-event")
+    assert event["event"] == {"category": "cloud", "type": "alert", "action": "rule-match", "outcome": "blocked", "severity": 80}
+    assert event["timestamp"].startswith("2026-11-29T16:00:00") and event["rule"] == {"id": "2", "original_severity": "1"}
+    assert event["network"] == {"source": {"ip": "10.0.1.4", "port": 51000}, "destination": {"ip": "93.184.216.34", "port": 80}, "protocol": "tcp"}
+    cloud = event["cloud"]
+    assert len(cloud.pop("event_id")) == 32
+    assert cloud == {"service": "network-firewall", "action": "alert", "event_type": "NetworkFirewallAlert", "account_id": ACCOUNT, "region": "ap-northeast-2",
+                     "firewall_name": "edge", "availability_zone": "ap-northeast-2a", "signature": "not matching any HTTP allowlisted FQDNs",
+                     "app_protocol": "http", "hostname": "blocked.example"}
+    watched = copy.deepcopy(ALERT)
+    watched["event"]["alert"].update(action="allowed", severity=3, signature="admin page\nsecond line")
+    watched["event"].update(app_proto="failed", tls={"sni": "shop.example"})
+    del watched["event"]["http"], watched["event"]["src_port"]
+    event, = normalize("xoc-cloud", log_item("network-firewall-alert", watched), context)
+    validate(event, "c1-event")
+    assert event["event"]["outcome"] == "observed" and event["event"]["severity"] == 20 and event["network"]["source"] == {"ip": "10.0.1.4"}
+    assert event["cloud"]["hostname"] == "shop.example" and "app_protocol" not in event["cloud"] and "signature" not in event["cloud"]
+
+
+@pytest.mark.parametrize("kind, record", [
+    ("vpc-flow", FLOW | {"action": "MAYBE"}), ("vpc-flow", FLOW | {"srcaddr": "not-an-address"}), ("vpc-flow", FLOW | {"dstport": 70000}),
+    ("vpc-flow", FLOW | {"packets": -1}), ("vpc-flow", FLOW | {"end": "soon"}), ("vpc-flow", FLOW | {"protocol": True}),
+    ("vpc-flow", {k: v for k, v in FLOW.items() if k != "bytes"}),
+    ("network-firewall-alert", ALERT | {"event": {"event_type": "flow"}}), ("network-firewall-alert", ALERT | {"event": "text"}),
+    ("network-firewall-alert", ALERT | {"event": ALERT["event"] | {"alert": {"severity": 9, "signature_id": 2}}}),
+    ("network-firewall-alert", ALERT | {"event": ALERT["event"] | {"dest_ip": "nowhere"}}),
+    ("network-firewall-alert", ALERT | {"event": ALERT["event"] | {"timestamp": "yesterday"}}),
+    ("something-newer", FLOW), (7, FLOW)])
+def test_security_log_records_fail_closed(context, kind, record):
+    with pytest.raises(XocError):
+        normalize("xoc-cloud", log_item(kind, record), context)
+    with pytest.raises(XocError):
+        normalize("xoc-cloud", log_item("vpc-flow", FLOW, account_id="12"), context)
+
+
+def test_pull_asks_for_security_logs_and_ingests_them_once(tmp_path):
+    """The Core names the kinds it understands; flow records and alerts arrive in the same stream as audit records."""
+    store, credentials = Store(tmp_path / "store"), enroll(tmp_path)
+    mixed = {"schema": cloud_pull.SCHEMAS[1], "connected": True, "linked": True, "more": False, "next": "s1", "records": [
+        {"account_id": ACCOUNT, "record": RECORD},
+        {"account_id": ACCOUNT, "kind": "vpc-flow", "region": "ap-northeast-2", "record": FLOW},
+        {"account_id": ACCOUNT, "kind": "vpc-flow", "region": "ap-northeast-2", "record": FLOW | {"srcport": 40001}},
+        {"account_id": ACCOUNT, "kind": "network-firewall-alert", "region": "ap-northeast-2", "record": ALERT},
+        {"account_id": ACCOUNT, "kind": "something-newer", "region": "ap-northeast-2", "record": {}}]}
+    assert cloud_pull.pull(store, credentials, lambda *a, **k: mixed) == "ready"
+    cloud_pull.pull(store, credentials, lambda *a, **k: mixed)                                          # the same reply again: nothing doubles
+    rows = [tuple(r) for r in store.db.execute("SELECT json_extract(event,'$.cloud.service'), json_extract(event,'$.event.outcome') FROM events ORDER BY rowid")]
+    assert rows == [("ec2", "success"), ("vpc-flow-logs", "blocked"), ("vpc-flow-logs", "blocked"), ("network-firewall", "blocked")]
+    assert store.db.execute("SELECT COUNT(*) FROM records WHERE error IS NOT NULL").fetchone()[0] == 1   # the unknown kind is kept as quarantined evidence
+    # What the Core asks Range Control for.
+    seen = {}
+
+    class Reply:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self, n): return json.dumps(reply([], "")).encode()
+
+    def opened(request, context=None, timeout=None):
+        seen["url"] = request.full_url
+        return Reply()
+    import ssl
+    import urllib.request
+    original, context_maker = urllib.request.urlopen, ssl.create_default_context
+    try:
+        urllib.request.urlopen = opened
+        ssl.create_default_context = lambda cafile=None: type("C", (), {"minimum_version": None, "load_cert_chain": lambda self, *a: None})()
+        cloud_pull.fetch(credentials, "c7")
+    finally:
+        urllib.request.urlopen, ssl.create_default_context = original, context_maker
+    assert seen["url"] == "https://rc.test:9443/v1/range/cloud/events?after=c7&limit=500&kinds=vpc-flow%2Cnetwork-firewall-alert"
+
+
 # ── Pull from Range Control ─────────────────────────────────────────────────
 def enroll(tmp_path):
     credentials = tmp_path / "credentials"
@@ -95,7 +204,7 @@ def enroll(tmp_path):
 
 
 def reply(records, nxt, more=False, linked=True, connected=True):
-    return {"schema": cloud_pull.SCHEMA, "connected": connected, "linked": linked, "more": more, "next": nxt,
+    return {"schema": cloud_pull.SCHEMAS[0], "connected": connected, "linked": linked, "more": more, "next": nxt,
             "records": [{"account_id": ACCOUNT, "record": r} for r in records]}
 
 

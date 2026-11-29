@@ -21,8 +21,9 @@ K06의 현재 선택 구성 수집·SIEM 회귀와 K07 공통 보안을 구현�
 2026-11-29 운영자 설정 파일과 실습 클라우드 감사 기록:
 - **설정 파일**: 코드에 박혀 있던 한도를 `/etc/xocrange/settings.toml`로 뺐다([SETTINGS.md](SETTINGS.md), 301deb0·e3109e0). `osquery.conf`·`sysmon.xml`은 운영자가 고친 내용을 업데이트에서 보존한다(516b779).
 - **클라우드 감사 기록**: 실습 클라우드(M20, [ADR 0015](../adr/0015-cloud-practice-module.md))의 감사 기록을 C1 v0.5 `xoc-cloud`로 받는다([C1-EVENT.md](../contracts/C1-EVENT.md) v0.5). 수집기가 Range Control에서 range 인증서로 끌어온다.
-- **실행 검증**: 단위 테스트, Wazuh 실제 엔진 규칙 확인(`tests/integration/c1_rules.py` 16건).
-- **코드 존재(설치본 미검증)**: 설정 파일의 설치 경로, 수집기가 실제 Range Control에서 끌어와 SIEM 화면까지 가는 흐름. `.100` 설치본은 공유 디스크 문제로 갱신하지 못했다(2026-11-28~29 `xoc update` 3회 실패, 원인은 SETTINGS.md와 메모). 새 장비 설치 때 확인한다.
+- **클라우드 보안 로그(같은 날 추가)**: 학습자가 클라우드에서 켠 VPC 플로우 로그 레코드와 Network Firewall 경보도 같은 통로로 받아 C1 v0.5 이벤트로 만든다(`cloud.event_type`이 `VpcFlowLog`·`NetworkFirewallAlert`, Wazuh 규칙 110040~110044, [C1-EVENT.md](../contracts/C1-EVENT.md) "v0.5 보강").
+- **실행 검증**: 단위 테스트, Wazuh 실제 엔진 규칙 확인(`tests/integration/c1_rules.py` 21건). 실제 서버로 끝에서 끝까지: 클라우드 서버에서 플로우 로그와 방화벽 차단을 실제로 일으키고, 이 Core의 등록 인증서로 Range Control을 거쳐 끌어와, 수집기의 저장 코드로 임시 저장소에 넣었다(플로우 6건: 허용 5·거부 1, 방화벽 차단 1건, 격리 0건, 감사 기록 1,978건과 함께).
+- **코드 존재(설치본 미검증)**: 설정 파일의 설치 경로, 설치된 수집기가 끌어온 기록이 Wazuh를 지나 SIEM 화면에 보이는 것(위 확인은 설치본의 SIEM이 아니라 임시 저장소까지다). `.100` 설치본은 공유 디스크 문제로 갱신하지 못했다(2026-11-28~29 `xoc update` 3회 실패, 원인은 SETTINGS.md와 메모). 새 장비 설치 때 확인한다.
 
 2026-11-20 저녁, 운영 결함과 보완: (1) `.51`·`.52` 두 Core를 동시에 업데이트하자 같은 디스크를 쓰는 탓에 수집기 시작과 SIEM 수용 검사가 멈춰 둘 다 실패했고, `.51`은 자동 복원도 공간 부족(`restore_space`)으로 멈춰 수동 복구가 필요했다(이전 실패 사본 `failed-state/`가 자동으로 지워지지 않아 공간을 차지). 그래서 업데이트가 아무것도 멈추기 전에 복원 공간을 미리 확인해 부족하면 `update_space`로 거절하게 했고(`operations.rollback_room`, 단위 시험), 수집기 시작 때 `native_inputs` 전체를 읽던 초기화 쿼리가 대기 인덱스를 타게 했다. 설치는 한 번에 한 대씩 한다. (2) 시설 모듈이 학교 Range Control에서 반 전체 장애를 받도록 자격 증명 볼륨을 붙였다(ADR 0014 추가). (3) `xoc license renew`: 등록한 Core가 학교 Range Control에서 지금 기준의 라이선스를 다시 받는다([절차](../LICENSE-ACTIVATION.md)). (2)(3)은 단위 시험 통과, 설치본 실행 검증 전이다.
 

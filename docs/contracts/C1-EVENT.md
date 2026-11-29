@@ -151,6 +151,43 @@ requested_by·message)를 추가했다. 기존 생성 주체는 그대로 `0.2.0
 - SIEM UI 인덱스 매핑에 `cloud.*`를 더했다. 범위가 정해진 추가(`indexer.SCOPED_FIELDS`)라서 기존 이벤트 전체를 다시
   내보내지 않는다.
 - Core는 기록만 저장한다. 클라우드 본체와 계정 발급·오설정 주입은 모듈과 Range Control 쪽에 있다.
-- 아직 없는 것: VPC 흐름 로그·WAF 로그·S3 데이터 이벤트(관리 이벤트만 온다), Core 화면의 "클라우드 실습" 메뉴와
-  접속 안내, 실습 PC의 클라이언트 도구 설치(ADR 0015 3번).
+- 아직 없는 것: WAF 로그·S3 데이터 이벤트, Core 화면의 "클라우드 실습" 메뉴와 접속 안내, 실습 PC의 클라이언트
+  도구 설치(ADR 0015 3번).
+
+### v0.5 보강(2026-11-29) — VPC 플로우 로그와 Network Firewall 경보
+
+v0.5가 설치본에 나가기 전에 `cloud`의 선택 필드를 더했다. 버전은 `xoc.event/0.5.0` 그대로이고, 감사 기록 이벤트의
+모양은 바뀌지 않았다.
+
+- 원천: 같은 통로(`/v1/range/cloud/events`)다. Core가 `kinds=vpc-flow,network-firewall-alert`로 자기가 아는 종류를
+  말하면 Range Control이 감사 기록 뒤에 그 레코드를 이어 준다(계약 `xoc.range-cloud-events/0.2.0`). `kinds`를
+  모르는 예전 Range Control은 감사 기록만 준다(0.1.0). Core는 두 응답을 모두 받는다.
+- **학습자가 클라우드에서 켠 것만 온다.** 플로우 로그를 만든 VPC·서브넷·인터페이스의 레코드, 경보 로깅을 구성한
+  방화벽의 경보다. 켜지 않으면 SIEM에 아무것도 오지 않는다.
+- 항목 모양: `{"account_id", "kind", "region", "record"}`. 모르는 `kind`는 격리된 근거로 남고 이벤트가 되지 않는다.
+- 플로우 로그 레코드(`kind: vpc-flow`)
+  - event: category `cloud`, type `transaction`, action `accept`/`reject`, outcome `allowed`/`blocked`, 심각도 0/40.
+  - 시각은 레코드가 덮는 1분의 끝(`end`)이다.
+  - `network.source`/`destination`(주소와 포트), `network.protocol`(tcp·udp·icmp, 그 밖은 번호).
+  - `cloud`: `service`=`vpc-flow-logs`, `action`=`ACCEPT`/`REJECT`, `event_type`=`VpcFlowLog`, `interface_id`, `vpc_id`,
+    `subnet_id`, `instance_id`, `direction`(`ingress`/`egress`), `packets`, `bytes`.
+  - 필수: `action`, 두 주소와 포트, `protocol`, `packets`, `bytes`, `end`. 맞지 않으면 격리된다.
+- Network Firewall 경보(`kind: network-firewall-alert`)
+  - event: category `cloud`, type `alert`, action `rule-match`, outcome `blocked`(차단) 또는 `observed`, 심각도는
+    Core의 IPS와 같은 기준(엔진 심각도 1→80, 2→50, 3→20).
+  - `rule.id`는 규칙의 sid, `network.*`는 연결의 양 끝.
+  - `cloud`: `service`=`network-firewall`, `action`=`alert`, `event_type`=`NetworkFirewallAlert`, `firewall_name`,
+    `availability_zone`, `signature`, `app_protocol`, `hostname`(HTTP Host 또는 TLS SNI).
+- 이 레코드에는 자기 식별자가 없어서 `cloud.event_id`는 원본의 SHA-256 앞 32자다. 같은 레코드가 다시 와도 한 번만 들어간다.
+- 종류는 `cloud.event_type`으로 가린다(`VpcFlowLog`, `NetworkFirewallAlert`). `cloud.service`만으로는 가릴 수 없다:
+  Network Firewall API 호출의 감사 기록도 `service`가 `network-firewall`이다.
+- Wazuh 규칙(실제 엔진 확인: `tests/integration/c1_rules.py`, 2026-11-29, 21건 통과)
+  - 110040: 플로우 레코드, 수준 3
+  - 110041: 보안 그룹·네트워크 ACL이 거부한 플로우, 5
+  - 110042: 120초 안에 거부 12회, 8
+  - 110043: 클라우드 방화벽 경보, 6
+  - 110044: 클라우드 방화벽 차단, 8
+- 양: 플로우 로그는 인터페이스·연결마다 1분에 한 건이다. 한 번 끌어올 때 최대 2,000건(30초마다)이므로 그보다 많이
+  쌓이면 뒤로 밀린다. 클라우드는 넘겨주기 전 레코드를 7일까지만 보관한다(`XOC_CLOUD_FEED_DAYS`).
+- 실행 검증과 코드 존재의 구분은 `docs/development/ROADMAP-STATUS.md`를 본다.
 
