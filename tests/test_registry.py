@@ -201,6 +201,35 @@ def test_lab_page_lists_targets_and_lab_hosts_only_when_installed(app,registry_f
     assert 'office' in {s['id'] for s in app.get('/core/api/lab').json()['segments']}
 
 
+def test_practice_cloud_page_shows_addresses_and_account_names_only(app,registry_files,tmp_path,monkeypatch):
+    """ADR 0015 §3: the entry appears only when the school's server has a practice cloud; no secret value is shown."""
+    from django.conf import settings
+    path=tmp_path/'cloud.json';monkeypatch.setattr(settings,'CLOUD_FILE',str(path),raising=False)
+    now=datetime.now(timezone.utc)
+    document={'schema_version':'xoc.cloud-access/0.1.0','observed_at':now.isoformat(),'state':'ready','connected':True,'linked':True,
+              'endpoint_url':'https://cloud.example.lab:4567','console_url':'https://cloud.example.lab:4567/console/',
+              'credentials_url':'https://rc.example.lab/mycloud','accounts':[{'class':'1반','account_id':'235015505978','user_name':'student','secret_access_key':'never-shown'}]}
+    assert app.get('/core/api/cloud').status_code==401
+    login(app,'viewer')
+    assert app.get('/core/api/session').json()['cloud'] is False and app.get('/core/api/cloud').status_code==404      # not enrolled: no entry
+    path.write_text(json.dumps(dict(document,connected=False,accounts=[])))
+    assert app.get('/core/api/session').json()['cloud'] is False                                                    # the school runs no practice cloud
+    path.write_text(json.dumps(document))
+    assert app.get('/core/api/session').json()['cloud'] is True
+    shown=app.get('/core/api/cloud').json()
+    assert shown['state']=='ready' and shown['accounts']==[{'class':'1반','account_id':'235015505978','user_name':'student'}]
+    assert (shown['endpoint_url'],shown['console_url'],shown['credentials_url'])==(document['endpoint_url'],document['console_url'],document['credentials_url'])
+    assert 'never-shown' not in json.dumps(shown) and shown['edition']['tier']=='community'
+    # Range Control stopped answering: the last addresses stay, marked; an old document is marked too.
+    path.write_text(json.dumps(dict(document,state='unreachable')))
+    assert app.get('/core/api/cloud').json()['state']=='unreachable'
+    path.write_text(json.dumps(dict(document,observed_at=(now-timedelta(minutes=10)).isoformat())))
+    assert app.get('/core/api/cloud').json()['state']=='stale'
+    for broken in ('{',json.dumps(dict(document,schema_version='other')),json.dumps(dict(document,state='x')),json.dumps(dict(document,accounts='x'))):
+        path.write_text(broken)
+        assert app.get('/core/api/cloud').status_code==404 and app.get('/core/api/session').json()['cloud'] is False
+
+
 def test_license_page_is_for_administrators(app,registry_files,issuer,tmp_path,monkeypatch):
     from django.conf import settings
     _,_,_=registry_files;sign,keys=issuer

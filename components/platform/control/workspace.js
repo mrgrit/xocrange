@@ -9,7 +9,8 @@ function workspaceNavigation(){
  fill('workspace-nav',navigation.filter(p=>p.id==='datacenter').map(button));
  fill('learn-nav',navigation.filter(p=>p.id==='academy').map(button),'learn-caption');
  // Installed modules bring their own entry (C4 panel on its component-owned route).
- fill('module-nav',navigation.filter(p=>p.route.startsWith('/core/#module/')).map(p=>`<a href="${esc(p.route.slice(6))}" title="${esc(p.title)}">${icon('grid')}<span>${esc(p.title)}</span></a>`),'module-caption');
+ // The practice cloud runs on the school's server, not in this Core: its entry sits beside the installed modules (ADR 0015 §3).
+ fill('module-nav',navigation.filter(p=>p.route.startsWith('/core/#module/')).map(p=>`<a href="${esc(p.route.slice(6))}" title="${esc(p.title)}">${icon('grid')}<span>${esc(p.title)}</span></a>`).concat(session.cloud?[`<button data-nav="cloud" title="클라우드 실습" aria-label="클라우드 실습">${icon('cloud')}<span>클라우드 실습</span></button>`]:[]),'module-caption');
  $('devices-nav').hidden=!(session.consoles||[]).length;
  const first=navigation.find(p=>p.id==='datacenter');
  document.querySelector('.brand').href=first?.route||'#lab';

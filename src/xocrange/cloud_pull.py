@@ -9,6 +9,7 @@ Everything in the reply is untrusted input: the shape is checked here and every 
 (`cloud_events.py`). tenant_id/range_id of the resulting events come from this collector's identity.
 """
 import json
+import re
 import ssl
 import urllib.error
 import urllib.parse
@@ -36,8 +37,8 @@ def enrolled(credentials=None):
     return all((credentials / name).is_file() for name in ('range-control.url', 'client.crt', 'client.key', 'ca.crt'))
 
 
-def fetch(credentials, after, limit=LIMIT):
-    """One reply of Range Control's `/v1/range/cloud/events` as a dict."""
+def _get(credentials, path, agent, timeout=10, limit=MAX_REPLY):
+    """One GET on Range Control's gateway with this Core's range certificate; the reply as parsed JSON."""
     try:
         url = (credentials / 'range-control.url').read_text().strip().rstrip('/')
         if not url.startswith('https://'):
@@ -47,23 +48,96 @@ def fetch(credentials, after, limit=LIMIT):
         context.load_cert_chain(str(credentials / 'client.crt'), str(credentials / 'client.key'))
     except (OSError, ValueError, ssl.SSLError) as exc:
         raise XocError('not_enrolled', 'This Core has no usable Range Control enrollment.') from exc
-    query = urllib.parse.urlencode({'after': after, 'limit': limit, 'kinds': KINDS})
-    request = urllib.request.Request(f'{url}/v1/range/cloud/events?{query}', headers={'user-agent': 'xoc-cloud-audit/1'})
+    request = urllib.request.Request(url + path, headers={'user-agent': agent})
     try:
-        with urllib.request.urlopen(request, context=context, timeout=10) as response:
-            raw = response.read(MAX_REPLY + 1)
+        with urllib.request.urlopen(request, context=context, timeout=timeout) as response:
+            raw = response.read(limit + 1)
     except urllib.error.HTTPError as exc:
         # 404: a Range Control from before this feed existed. Not an outage of this Core.
         raise XocError('cloud_feed_absent' if exc.code == 404 else 'cloud_feed_refused',
-                       f'Range Control answered HTTP {exc.code} to the cloud audit request.') from exc
+                       f'Range Control answered HTTP {exc.code} to the practice-cloud request.') from exc
     except (OSError, ssl.SSLError) as exc:
         raise XocError('range_control_unreachable', 'Range Control could not be reached.') from exc
-    if len(raw) > MAX_REPLY:
-        raise XocError('cloud_feed_invalid', 'The cloud audit reply exceeds its size limit.')
+    if len(raw) > limit:
+        raise XocError('cloud_feed_invalid', 'The practice-cloud reply exceeds its size limit.')
     try:
         return json.loads(raw)
     except ValueError as exc:
-        raise XocError('cloud_feed_invalid', 'The cloud audit reply is not JSON.') from exc
+        raise XocError('cloud_feed_invalid', 'The practice-cloud reply is not JSON.') from exc
+
+
+def fetch(credentials, after, limit=LIMIT):
+    """One reply of Range Control's `/v1/range/cloud/events` as a dict."""
+    query = urllib.parse.urlencode({'after': after, 'limit': limit, 'kinds': KINDS})
+    return _get(credentials, f'/v1/range/cloud/events?{query}', 'xoc-cloud-audit/1')
+
+
+# ── Where the practice cloud is, for the "클라우드 실습" page (ADR 0015 §3) ──
+ACCESS_SCHEMA = 'xoc.range-cloud/0.1.0'         # Range Control's answer
+ACCESS_DOCUMENT = 'xoc.cloud-access/0.1.0'      # what the host observer publishes to the platform
+ACCESS_SECONDS = 60                             # the observer asks at most this often
+_URL = re.compile(r'https?://[A-Za-z0-9.-]{1,120}(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~/-]{0,120})?\Z')
+_ACCOUNT = re.compile(r'[0-9]{12}\Z')
+_USER = re.compile(r'[A-Za-z0-9+=,.@_-]{1,64}\Z')
+
+
+def access(credentials=None, fetch=None, now=None):
+    """The document the platform shows on its practice-cloud page, or None when this Core is not enrolled or the
+    school's Range Control has no such answer (then there is no menu entry).
+
+    It holds addresses and account names only. Access keys and console passwords are not asked for and Range
+    Control does not send them to a Core: the platform's observation volume is a file on this host.
+    Every value from Range Control is checked here; anything else in the reply is dropped.
+    """
+    from datetime import datetime, timezone
+    credentials = credentials or LIVEFIRE_CREDENTIALS
+    if not enrolled(credentials):
+        return None
+    document = {'schema_version': ACCESS_DOCUMENT, 'observed_at': (now or datetime.now(timezone.utc)).isoformat()}
+    try:
+        reply = (fetch or (lambda c: _get(c, '/v1/range/cloud', 'xoc-cloud-access/1', timeout=5, limit=65536)))(credentials)
+    except XocError as exc:
+        if exc.code == 'cloud_feed_absent':
+            return None
+        return {**document, 'state': 'unreachable' if exc.code == 'range_control_unreachable' else 'refused'}
+    if not isinstance(reply, dict) or reply.get('schema') != ACCESS_SCHEMA or not isinstance(reply.get('accounts'), list):
+        return {**document, 'state': 'refused'}
+    url = lambda name: reply[name] if isinstance(reply.get(name), str) and _URL.match(reply[name]) else None
+    accounts = [{'account_id': a['account_id'], 'user_name': a['user_name'],
+                 'class': a['class'][:80] if isinstance(a.get('class'), str) else '-'}
+                for a in reply['accounts'][:20]
+                if isinstance(a, dict) and isinstance(a.get('account_id'), str) and _ACCOUNT.match(a['account_id'])
+                and isinstance(a.get('user_name'), str) and _USER.match(a['user_name'])]
+    return {**document, 'state': 'ready', 'connected': reply.get('connected') is True, 'linked': bool(accounts),
+            'endpoint_url': url('endpoint_url'), 'console_url': url('console_url'), 'credentials_url': url('credentials_url'),
+            'accounts': accounts}
+
+
+def refresh_access(target, publish, credentials=None, fetch=None, now=None):
+    """Keep the published access document current (called by the host observer every 15 seconds).
+    Asks Range Control when the document is older than ACCESS_SECONDS; removes it when this Core has nothing to
+    show; when Range Control does not answer, the last known addresses stay and the state says so."""
+    from datetime import datetime, timezone
+    credentials = credentials or LIVEFIRE_CREDENTIALS
+    now = now or datetime.now(timezone.utc)
+    previous = None
+    try:
+        previous = json.loads(target.read_text())
+        age = (now - datetime.fromisoformat(previous['observed_at'])).total_seconds()
+        if previous.get('schema_version') != ACCESS_DOCUMENT:
+            previous = None
+        elif enrolled(credentials) and 0 <= age < ACCESS_SECONDS - 5:
+            return 'fresh'
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        previous = None
+    value = access(credentials, fetch, now)
+    if value is None:
+        target.unlink(missing_ok=True)
+        return 'absent'
+    if value['state'] != 'ready' and previous:
+        value = {**{k: v for k, v in previous.items() if k not in ('observed_at', 'state')}, **value}
+    publish(value)
+    return value['state']
 
 
 def _checked(reply):

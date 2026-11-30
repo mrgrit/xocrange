@@ -300,3 +300,63 @@ def test_rules_queue_manifest_and_index_know_v05():
     fields = set(template["template"]["mappings"]["properties"]["cloud"]["properties"])
     event, = normalize("xoc-cloud", item(), Context("community", "range-01", "cloud-audit", "fixture://cloud/1", "2026-11-29T11:02:10Z"))
     assert set(event["cloud"]) <= fields
+
+
+def test_access_document_keeps_addresses_and_names_and_drops_everything_else(tmp_path):
+    """ADR 0015 §3: what the host observer publishes for the practice-cloud page. Values from Range Control are checked."""
+    from xocrange import cloud_pull
+    from xocrange.errors import XocError
+    assert cloud_pull.access(tmp_path, fetch=lambda c: 1/0) is None                       # not enrolled: Range Control is not asked
+    for name in ('range-control.url', 'client.crt', 'client.key', 'ca.crt'):
+        (tmp_path/name).write_text('x')
+    reply = {'schema': 'xoc.range-cloud/0.1.0', 'connected': True, 'linked': True, 'endpoint_url': 'https://cloud.example.lab:4567',
+             'console_url': 'https://cloud.example.lab:4567/console/', 'credentials_url': 'javascript:alert(1)', 'secret': 'x',
+             'accounts': [{'class': '1반', 'account_id': '235015505978', 'user_name': 'student', 'secret_access_key': 'never'},
+                          {'class': '1반', 'account_id': '<script>', 'user_name': 'student'}, 'x']}
+    value = cloud_pull.access(tmp_path, fetch=lambda c: reply)
+    assert value['schema_version'] == 'xoc.cloud-access/0.1.0' and value['state'] == 'ready' and value['connected'] is True and value['linked'] is True
+    assert value['accounts'] == [{'account_id': '235015505978', 'user_name': 'student', 'class': '1반'}]
+    assert value['endpoint_url'] == 'https://cloud.example.lab:4567' and value['credentials_url'] is None
+    assert set(value) == {'schema_version', 'observed_at', 'state', 'connected', 'linked', 'endpoint_url', 'console_url', 'credentials_url', 'accounts'}
+
+    def fails(code):
+        def fetch(credentials):
+            raise XocError(code, 'x')
+        return fetch
+    assert cloud_pull.access(tmp_path, fetch=fails('cloud_feed_absent')) is None            # an older Range Control: no entry
+    assert cloud_pull.access(tmp_path, fetch=fails('range_control_unreachable'))['state'] == 'unreachable'
+    assert cloud_pull.access(tmp_path, fetch=fails('cloud_feed_refused'))['state'] == 'refused'
+    assert cloud_pull.access(tmp_path, fetch=lambda c: {'schema': 'other'})['state'] == 'refused'
+
+
+def test_observer_refreshes_the_access_document_once_a_minute_and_keeps_the_last_addresses(tmp_path):
+    import json
+    from datetime import datetime, timedelta, timezone
+    from xocrange import cloud_pull
+    from xocrange.errors import XocError
+    target, credentials = tmp_path/'cloud.json', tmp_path/'credentials'
+    credentials.mkdir()
+    publish = lambda value: target.write_text(json.dumps(value))
+    reply = {'schema': 'xoc.range-cloud/0.1.0', 'connected': True, 'linked': True, 'endpoint_url': 'https://cloud.example.lab:4567', 'console_url': None,
+             'credentials_url': None, 'accounts': [{'class': '1반', 'account_id': '235015505978', 'user_name': 'student'}]}
+    asked = []
+    def fetch(c):
+        asked.append(1)
+        return reply
+    def away(c):
+        raise XocError('range_control_unreachable', 'x')
+    start = datetime(2026, 11, 30, tzinfo=timezone.utc)
+    target.write_text('left over')
+    assert cloud_pull.refresh_access(target, publish, credentials, fetch, start) == 'absent' and not target.exists() and not asked   # not enrolled
+    for name in ('range-control.url', 'client.crt', 'client.key', 'ca.crt'):
+        (credentials/name).write_text('x')
+    assert cloud_pull.refresh_access(target, publish, credentials, fetch, start) == 'ready' and len(asked) == 1
+    assert cloud_pull.refresh_access(target, publish, credentials, fetch, start + timedelta(seconds=30)) == 'fresh' and len(asked) == 1
+    assert cloud_pull.refresh_access(target, publish, credentials, away, start + timedelta(seconds=70)) == 'unreachable'
+    kept = json.loads(target.read_text())
+    assert kept['state'] == 'unreachable' and kept['endpoint_url'] == reply['endpoint_url'] and kept['accounts'][0]['account_id'] == '235015505978'
+    assert kept['observed_at'] == (start + timedelta(seconds=70)).isoformat()
+    assert cloud_pull.refresh_access(target, publish, credentials, fetch, start + timedelta(seconds=140)) == 'ready' and json.loads(target.read_text())['state'] == 'ready'
+    def gone(c):
+        raise XocError('cloud_feed_absent', 'x')
+    assert cloud_pull.refresh_access(target, publish, credentials, gone, start + timedelta(seconds=210)) == 'absent' and not target.exists()

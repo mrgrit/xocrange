@@ -18,6 +18,11 @@ K06의 현재 선택 구성 수집·SIEM 회귀와 K07 공통 보안을 구현�
 | K11 운영 | portable 백업·업데이트·자동 복구, 빈 VM 설치+복원, 로그 회전, 버전/이미지/패키지 목록, 최소 구성 자원 검증 | 장기 운영·다중 사용자 부하와 RC 권리 확정 |
 | K12 RC | 단계별 실행 증거와 미완료 범위 관리, [G1 체크리스트](K12-RC-CHECKLIST.md) | G1 전체 통합·배포 검증. 체크리스트의 "RC를 막는 항목" |
 
+2026-11-30 "클라우드 실습" 메뉴([ADR 0015](../adr/0015-cloud-practice-module.md) 3번):
+- 왼쪽 메뉴의 "모듈" 묶음(DCOC와 같은 수준)에 "클라우드 실습"이 생겼다. 학교 서버(Range Control)에 등록된 Core이고 그 서버에 실습 클라우드가 연결되어 있을 때만 보인다. 화면은 엔드포인트·콘솔 주소, 계정 ID와 IAM 사용자 이름, AWS CLI 설정 줄, SIEM 검색식을 보여 준다. 액세스 키와 콘솔 암호는 Core에 오지 않고, 화면이 Range Control의 "내 클라우드"로 안내한다.
+- 통로: 호스트 관측기가 1분에 한 번 Range Control의 `GET /v1/range/cloud`를 읽어 관측 볼륨의 `cloud.json`으로 둔다. 웹 프로세스는 그 파일만 읽는다.
+- **실행 검증**: 단위 테스트, 실제 브라우저(로컬 개발 서버, 17개 항목). **코드 존재(설치본 미검증)**: 설치된 관측기가 실제 Range Control을 읽어 메뉴가 뜨는 것. 실습 단말의 클라이언트 도구(AWS CLI 등)는 아직 없다.
+
 2026-11-29 운영자 설정 파일과 실습 클라우드 감사 기록:
 - **설정 파일**: 코드에 박혀 있던 한도를 `/etc/xocrange/settings.toml`로 뺐다([SETTINGS.md](SETTINGS.md), 301deb0·e3109e0). `osquery.conf`·`sysmon.xml`은 운영자가 고친 내용을 업데이트에서 보존한다(516b779).
 - **클라우드 감사 기록**: 실습 클라우드(M20, [ADR 0015](../adr/0015-cloud-practice-module.md))의 감사 기록을 C1 v0.5 `xoc-cloud`로 받는다([C1-EVENT.md](../contracts/C1-EVENT.md) v0.5). 수집기가 Range Control에서 range 인증서로 끌어온다.

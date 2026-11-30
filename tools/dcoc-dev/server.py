@@ -43,7 +43,14 @@ REPO = HERE.parents[1]
 CONTROL = REPO / "components" / "platform" / "control"
 BRANDING = REPO / "assets" / "branding"
 
-DEV = {"role": "admin", "license": "active"}          # /dev 페이지에서 바꾼다
+# 클라우드 실습 화면(workspace.cloud)의 응답 모양. 주소와 계정 이름뿐이고 비밀 값은 없다.
+_CLOUD = {"endpoint_url": "https://cloud.lab.local:4567", "console_url": "https://cloud.lab.local:4567/console/",
+          "credentials_url": "https://range-control.lab.local/mycloud"}
+CLOUD = {"none": None,
+         "ready": dict(_CLOUD, state="ready", accounts=[{"class": "클라우드 보안 1반", "account_id": "235015505978", "user_name": "student"}]),
+         "empty": dict(_CLOUD, state="ready", accounts=[]),
+         "away": dict(_CLOUD, state="unreachable", accounts=[{"class": "클라우드 보안 1반", "account_id": "235015505978", "user_name": "student"}])}
+DEV = {"role": "admin", "license": "active", "cloud": "none"}          # /dev 페이지에서 바꾼다
 
 
 def _roles() -> dict:
@@ -271,6 +278,7 @@ DEV_PAGE = """<!doctype html><meta charset=utf-8><title>개발 조작</title><bo
 <h1>DCOC 개발 서버 조작</h1><p>현재: 권한 <b>{role}</b> · 라이선스 <b>{license}</b></p>
 <p>권한: <a href=/dev?role=admin>관리자</a> · <a href=/dev?role=operator>운영자</a> · <a href=/dev?role=viewer>조회자</a></p>
 <p>라이선스: <a href=/dev?license=active>유효</a> · <a href=/dev?license=expired>만료(읽기 전용)</a> · <a href=/dev?license=none>없음</a></p>
+<p>실습 클라우드(ADR 0015): <a href=/dev?cloud=ready>계정 있음</a> · <a href=/dev?cloud=empty>계정 없음</a> · <a href=/dev?cloud=away>학교 서버 응답 없음</a> · <a href=/dev?cloud=none>없음(메뉴 숨김)</a></p>
 <p>강사 반 전체 장애(drills.py 흉내): <a href=/dev/class-drill?hidden=1>원인 숨김으로 시작</a> · <a href=/dev/class-drill?hidden=0>원인 공개로 시작</a> · <a href=/dev/class-drill?stop=1>종료</a></p>
 <p><a href=/core/#datacenter>데이터센터</a> · <a href=/core/#module/m4-facility>DCOC 설비 운영</a></p>
 <style>a{{color:#7ee8e1}}</style>"""
@@ -319,8 +327,8 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/siem"):
                 return self.send(200, SIEM_PAGE.encode("utf-8"), "text/html; charset=utf-8")
             if path == "/dev":
-                for key in ("role", "license"):
-                    if query.get(key, [""])[0] in {"role": ROLES, "license": ("active", "expired", "none")}[key]:
+                for key in ("role", "license", "cloud"):
+                    if query.get(key, [""])[0] in {"role": ROLES, "license": ("active", "expired", "none"), "cloud": tuple(CLOUD)}[key]:
                         DEV[key] = query[key][0]
                 return self.send(200, DEV_PAGE.format(**DEV).encode("utf-8"), "text/html; charset=utf-8")
             if path == "/dev/class-drill":
@@ -354,7 +362,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"csrf_token": "dev", "authenticated": True, "siem_available": True, "consoles": [],
                               "username": request.user.username, "role": role, "must_change_password": False,
                               "navigation": PANELS(REGISTRY, role), "edition": EDITION(), "lab_domain": "lab.local",
-                              "public_host": "127.0.0.1"})
+                              "public_host": "127.0.0.1", "cloud": DEV["cloud"] != "none"})
+        if name == "cloud":
+            if DEV["cloud"] == "none":
+                return self.json({"error": "cloud_not_available"}, 404)
+            return self.json(dict(CLOUD[DEV["cloud"]], observed_at=datetime.now(timezone.utc).isoformat(), edition=EDITION(), siem="/siem/"))
         if name in ("registry", "noc"):
             value = {k: REGISTRY[k] for k in ("schema_version", "plan_id", "components")}
             value.update(SNAPSHOT(REGISTRY), panels=PANELS(REGISTRY, DEV["role"]), floor="2F")

@@ -159,6 +159,39 @@ def lab(request):
         return JsonResponse({'error': 'registry_unavailable'}, status=503)
 
 
+CLOUD_FRESH_SECONDS = 300      # the host observer asks Range Control once a minute
+
+
+def cloud_access():
+    """Where the school's practice cloud is (ADR 0015 §3), as the host observer last read it from Range Control.
+    None when this Core is not enrolled or the school runs no practice cloud: then there is no menu entry.
+    The document never holds access keys or passwords."""
+    try:
+        value = document('CLOUD_FILE', '/run/xoc-observation/cloud.json')
+        if value.get('schema_version') != 'xoc.cloud-access/0.1.0' or value.get('state') not in ('ready', 'unreachable', 'refused'):
+            return None
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(value['observed_at'])).total_seconds()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    if value.get('connected') is not True or not isinstance(value.get('accounts'), list):
+        return None                                 # the school's server has no practice cloud, or it is not known yet
+    text = lambda name: value[name] if isinstance(value.get(name), str) and len(value[name]) <= 300 else None
+    accounts = [{k: str(a.get(k, ''))[:80] for k in ('class', 'account_id', 'user_name')} for a in value['accounts'][:20] if isinstance(a, dict)]
+    return {'state': value['state'] if 0 <= age <= CLOUD_FRESH_SECONDS else 'stale', 'observed_at': value['observed_at'],
+            'endpoint_url': text('endpoint_url'), 'console_url': text('console_url'), 'credentials_url': text('credentials_url'),
+            'accounts': accounts}
+
+
+@require_GET
+@protected('registry.read')
+def cloud(request):
+    """The practice-cloud page: addresses, the learner's account names and how to set up the tools. Read-only."""
+    value = cloud_access()
+    if value is None:
+        return JsonResponse({'error': 'cloud_not_available'}, status=404)
+    return JsonResponse(dict(value, edition=edition(), siem='/siem/' if settings.CONFIG.get('siem_available') else None))
+
+
 @require_GET
 @protected('users.manage')
 def license_status(request):
