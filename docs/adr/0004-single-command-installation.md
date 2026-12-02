@@ -18,7 +18,7 @@ Docker·containerd 저장소를 함께 구성하고, 기존 타 서비스나 런
 
 소유자 결정(2026-11-29): Core는 학습자마다 미니PC 한 대(N95, 16 GB, 512 GB)에 설치한다. "전용 VM만 허용한다"는 "xOC만 쓰는 전용 VM 또는 물리 장비"로 바꾼다. 설치기는 컨테이너 안에서만 거부한다(커널 모듈·브리지·방화벽 설정을 바꾸므로 자기 커널이 필요하다). 전용 여부는 종전처럼 다른 프로젝트의 컨테이너·겹치는 Docker 망·경로가 있으면 중단하는 검사로 본다. 검사 이름은 `virtual_machine`에서 `own_kernel`로 바뀌었다.
 
-상태: 코드와 단위 테스트만 있다. 물리 장비에서의 설치·수용 검사는 아직 실행 검증하지 않았다.
+상태: 실행 검증(2026-12-02). 미니PC 한 대(Intel N150 4코어, 16 GB, NVMe 512 GB, Ubuntu Server 26.04, Secure Boot 켜짐)에 새로 설치했다. `--include target-dvwa --include target-juice`와 반 등록 코드로 실행해 Live Fire 등록·라이선스 활성화, 이미지 빌드, 수용 검사, SIEM 화면 검사까지 9분 50초에 `INSTALL_EXIT=0`으로 끝났다. 설치 뒤 Core·수집기·osquery·Sysmon·auditd가 active였고, 관측기가 Range Control에서 실습 클라우드 접속 정보를 읽었다(`cloud.json` `state: ready`). 확인하지 않은 것: 재부팅 뒤 자동 기동, 업데이트·복구, 브라우저 화면(첫 로그인의 암호 변경은 운영자가 한다).
 
 ## 후속 범위
 
