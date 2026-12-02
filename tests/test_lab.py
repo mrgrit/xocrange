@@ -79,7 +79,7 @@ def test_boot_resume_keeps_core_when_paid_module_and_dependency_are_denied(lab_c
 
 
 def test_cleanup_works_after_bridge_configuration_changes(lab_checkout, monkeypatch):
-    checks = {key: True for key in ("ubuntu_26_04", "virtual_machine", "local_daemon", "linux_daemon", "rootful_daemon", "dedicated_daemon")}
+    checks = {key: True for key in ("ubuntu_26_04", "own_kernel", "local_daemon", "linux_daemon", "rootful_daemon", "dedicated_daemon")}
     checks["bridge_netfilter_disabled"] = False
     monkeypatch.setattr(lab, "host_check", lambda *_: {"status": "blocked", "checks": checks})
     calls = []
@@ -95,7 +95,8 @@ def fake_host(tmp_path, monkeypatch):
         path = tmp_path / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text(content)
     (tmp_path / "sys/module/nfnetlink_queue").mkdir(parents=True)
     monkeypatch.setattr(lab, "Path", lambda value: tmp_path / value.lstrip("/"))
-    monkeypatch.setattr(lab.subprocess, "run", lambda args, **_: SimpleNamespace(returncode=0, stdout="kvm\n" if args[0] == "systemd-detect-virt" else "[]"))
+    host = {"container": SimpleNamespace(returncode=1, stdout="none\n")}     # systemd-detect-virt --container on a VM or physical machine
+    monkeypatch.setattr(lab.subprocess, "run", lambda args, **_: host["container"] if args[0] == "systemd-detect-virt" else SimpleNamespace(returncode=0, stdout="[]"))
     state = {"containers": [], "endpoint": "unix:///var/run/docker.sock", "security_options": [], "networks": []}
 
     class Engine:
@@ -108,12 +109,21 @@ def fake_host(tmp_path, monkeypatch):
             if args[0] == "compose": return "Docker Compose version 5"
             raise AssertionError(args)
 
+    state["host"] = host
     return tmp_path, state, Engine()
 
 
 def test_clean_dedicated_vm_passes_prerequisites(fake_host):
     _, _, engine = fake_host
     assert lab.host_check(engine, "xoc-core-security-path")["status"] == "ready"
+
+
+def test_a_container_is_refused_and_a_physical_machine_is_not(fake_host):
+    _, state, engine = fake_host
+    assert lab.host_check(engine, "xoc-core-security-path")["checks"]["own_kernel"]       # "none": physical machine or VM
+    state["host"]["container"] = SimpleNamespace(returncode=0, stdout="lxc\n")
+    report = lab.host_check(engine, "xoc-core-security-path")
+    assert report["status"] == "blocked" and not report["checks"]["own_kernel"]
 
 
 def test_builtin_docker_networks_can_have_null_ipam_config(fake_host):

@@ -154,7 +154,9 @@ unset DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG COMPOSE_FILE COMPOSE_PROJECT_NAME
 source /etc/os-release
 [[ ${ID:-} == ubuntu && ${VERSION_ID:-} == 26.04 ]] || fail 'Ubuntu Server 26.04 LTS is required'
 [[ $(dpkg --print-architecture) == amd64 ]] || fail 'The current installation target is amd64'
-systemd-detect-virt --vm >/dev/null || fail 'Use a dedicated VM for this experimental release'
+# A VM or a physical machine of its own (ADR 0004, 2026-12-02). A container shares its host's kernel,
+# and this installer loads kernel modules and changes bridge and firewall settings.
+if systemd-detect-virt --container --quiet; then fail 'Use a dedicated VM or physical machine, not a container'; fi
 [[ -d /run/systemd/system ]] || fail 'systemd is required'
 awk '/MemTotal/ {exit ($2 < 3500000)}' /proc/meminfo || fail 'At least 4 GB RAM is needed for this profile'
 if ((${#ui_selection[@]})); then

@@ -52,7 +52,7 @@ sudo xoc siem credentials
 
 xOC의 설치 원칙은 **Linux 설치 후 설치 프로그램 한 번 실행으로 선택한 기능의 설치와 검증을 마치는 것**이다. Docker·Python·커널 모듈 등의 준비도 설치기가 담당한다.
 
-Ubuntu Server 26.04 LTS amd64 전용 VM에서 저장소 또는 별도로 받은 `install.sh`를 실행한다. 스크립트만 받은 경우 소스도 자동 다운로드한다.
+Ubuntu Server 26.04 LTS amd64 전용 VM 또는 물리 장비에서 저장소 또는 별도로 받은 `install.sh`를 실행한다. 스크립트만 받은 경우 소스도 자동 다운로드한다.
 
 ```bash
 sudo bash install.sh

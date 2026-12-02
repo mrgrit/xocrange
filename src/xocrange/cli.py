@@ -96,7 +96,7 @@ def parser():
     lab = commands.add_parser("lab", help="run packet-path checks on a dedicated Ubuntu 26.04 VM")
     lab.add_argument("action", choices=("check", "up", "start", "resume", "verify", "down"))
     lab.add_argument("--plan", required=True, help="plan directory name beneath .local/plans")
-    lab.add_argument("--isolated-vm", action="store_true", help="confirm this is the dedicated lab VM")
+    lab.add_argument("--isolated-vm", action="store_true", help="confirm this machine (VM or physical) is used only for xOC Range")
     siem = commands.add_parser("siem", help="local evidence, Wazuh decoding and search")
     siem.add_argument("action", choices=("collect", "once", "status", "query", "evidence", "retry", "credentials", "clear"))
     siem.add_argument("--yes", action="store_true", help="clear: confirm removing all collected evidence and device logs")

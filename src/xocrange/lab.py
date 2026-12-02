@@ -58,8 +58,9 @@ def host_check(engine, project):
     try:
         release = dict(line.split("=", 1) for line in Path("/etc/os-release").read_text().splitlines() if "=" in line)
         checks["ubuntu_26_04"] = release.get("ID", "").strip('"') == "ubuntu" and release.get("VERSION_ID", "").strip('"') == "26.04"
-        vm = subprocess.run(["systemd-detect-virt", "--vm"], capture_output=True, text=True, timeout=5)
-        checks["virtual_machine"] = vm.returncode == 0
+        # A VM or a physical machine: both have a kernel of their own. Exit status 0 means a container.
+        container = subprocess.run(["systemd-detect-virt", "--container"], capture_output=True, text=True, timeout=5)
+        checks["own_kernel"] = container.returncode != 0
         bridge = Path("/proc/sys/net/bridge/bridge-nf-call-iptables")
         checks["bridge_netfilter_disabled"] = bridge.is_file() and bridge.read_text().strip() == "0"
         checks["nfqueue_module_loaded"] = Path("/sys/module/nfnetlink_queue").is_dir()
@@ -105,7 +106,7 @@ def host_check(engine, project):
     except (OSError, ValueError, subprocess.TimeoutExpired, XocError):
         checks["host_inspection_complete"] = False
     return {"status": "ready" if checks and all(checks.values()) else "blocked", "checks": checks,
-            "scope": "Dedicated VM prerequisites only; packet-path acceptance requires lab verify."}
+            "scope": "Dedicated host prerequisites only; packet-path acceptance requires lab verify."}
 
 
 def records(text):
@@ -215,10 +216,10 @@ def run_lab(root, name, action, isolated_vm=False):
     project = result["compose"]["name"]
     engine = Docker(directory / "compose.yaml", project)
     if action != "check" and not isolated_vm:
-        raise XocError("isolated_vm_required", "Execution requires --isolated-vm on the dedicated test VM.")
+        raise XocError("isolated_vm_required", "Execution requires --isolated-vm on the dedicated host.")
     report = host_check(engine, project)
     if action == "down" and all(report["checks"].get(key) for key in (
-            "ubuntu_26_04", "virtual_machine", "local_daemon", "linux_daemon", "rootful_daemon", "dedicated_daemon")):
+            "ubuntu_26_04", "own_kernel", "local_daemon", "linux_daemon", "rootful_daemon", "dedicated_daemon")):
         # Cleanup must still work if a restart changed bridge/NFQUEUE prerequisites.
         engine.run(["down"], compose=True, timeout=120)
         return {"status": "stopped", "project": project}
