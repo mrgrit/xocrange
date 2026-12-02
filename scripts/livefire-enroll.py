@@ -127,6 +127,12 @@ def ask(prompt: str, interactive: bool) -> str:
         return ''
 
 
+def same_key(one: str, other: str) -> bool:
+    """The same PEM text apart from white space: a key file copied by hand often gains a trailing
+    space or other line endings, and the key itself is the base64 text between the markers."""
+    return ''.join(one.split()) == ''.join(other.split()) != ''
+
+
 def private(path: Path, data: bytes, mode: int = 0o600) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, mode)
     with os.fdopen(fd, 'wb') as stream:
@@ -146,8 +152,8 @@ def run(a) -> dict:
         raise Stop(4, '이 Range Control은 아직 학생 등록을 받을 수 없습니다(공급사 발급자 인증서 없음). 관리자에게 문의하세요.')
     vendor = info['vendor_key']
     trusted = Path(a.trust_dir) / f'{vendor["key_id"]}.pem'
-    known = trusted.read_text().strip() if trusted.exists() else (Path(a.trust_key).read_text().strip() if a.trust_key else None)
-    if known != vendor['pem'].strip():
+    known = trusted.read_text() if trusted.exists() else (Path(a.trust_key).read_text() if a.trust_key else None)
+    if known is None or not same_key(known, vendor['pem']):
         raise Stop(4, f'공급사 키({vendor["key_id"]})를 확인할 수 없습니다. 이 Core가 신뢰하는 공급사 키가 아니면 등록하지 않습니다 '
                       '(공급사 공개키 파일을 --trust-vendor-key로 주거나, Core만 설치하려면 --no-livefire).')
     code = a.code or ask('  반 등록 코드 (강사에게 받은 코드, Enter=Core만 설치): ', a.interactive)

@@ -48,3 +48,10 @@ def test_hosts_block_keeps_other_entries_and_only_writes_lab_names(tmp_path):
     assert text.startswith('127.0.0.1 localhost\n192.168.16.100 core.example\n')
     assert 'carol.lab' in text and 'alice.lab' not in text and text.count('# BEGIN XOC LAB DOMAINS') == 1
     assert path.stat().st_mode & 0o777 == 0o644
+
+
+def test_a_hand_copied_vendor_key_file_is_the_same_key():
+    key = '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAxjcqm9JsWZ7m0Fjzb+2u4rlvRopIbaOFfG0ExXftkMY=\n-----END PUBLIC KEY-----\n'
+    assert enroll.same_key(key, key.replace('KEY-----\nMC', 'KEY----- \r\nMC') + '\n')       # trailing space, CRLF, blank line
+    assert not enroll.same_key(key, key.replace('MCow', 'MCoW'))
+    assert not enroll.same_key('', '')
