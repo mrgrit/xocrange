@@ -632,6 +632,7 @@ printf 'Core login details: sudo xoc platform credentials\n'
 if [[ -n $livefire_enrolled ]]; then
     printf 'Live Fire: enrolled as %s (targets as dvwa.%s). Classmates are reached by their own domains.\n' "$livefire_enrolled" "$livefire_enrolled"
     printf 'Licensed modules: sudo xoc module add <id> --package <folder> (each gets the Range Control credentials of this enrollment)\n'
+    printf 'Practice cloud on this machine (needs /dev/kvm for usable speed): sudo xoc cloud install --package <cloud package folder>\n'
 fi
 if ((${#ui_selection[@]})); then
     printf 'SIEM login details: sudo xoc siem credentials\nLocal CA certificate: /etc/xocrange/ca.crt\n'

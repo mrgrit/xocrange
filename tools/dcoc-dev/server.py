@@ -50,6 +50,12 @@ CLOUD = {"none": None,
          "ready": dict(_CLOUD, state="ready", accounts=[{"class": "클라우드 보안 1반", "account_id": "235015505978", "user_name": "student"}]),
          "empty": dict(_CLOUD, state="ready", accounts=[]),
          "away": dict(_CLOUD, state="unreachable", accounts=[{"class": "클라우드 보안 1반", "account_id": "235015505978", "user_name": "student"}])}
+# 이 장비의 실습 클라우드(ADR 0015, 2026-12-04 개정): 내 PC 준비에 필요한 공개 값이 더 온다.
+_OWN = {"endpoint_url": "https://cloud.core2.lab:4567", "console_url": "https://cloud.core2.lab:4567/console/", "credentials_url": None,
+        "local": True, "hosts_line": "192.0.2.11 cloud.core2.lab", "route": "198.18.0.0/16 via 192.0.2.11",
+        "ca_certificate": "-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgIUdevelopmentOnly\n-----END CERTIFICATE-----\n"}
+CLOUD["own"] = dict(_OWN, state="ready", accounts=[{"class": "-", "account_id": "512839703483", "user_name": "admin"}])
+CLOUD["own-away"] = dict(_OWN, state="unreachable", accounts=[])
 DEV = {"role": "admin", "license": "active", "cloud": "none"}          # /dev 페이지에서 바꾼다
 
 
@@ -278,7 +284,7 @@ DEV_PAGE = """<!doctype html><meta charset=utf-8><title>개발 조작</title><bo
 <h1>DCOC 개발 서버 조작</h1><p>현재: 권한 <b>{role}</b> · 라이선스 <b>{license}</b></p>
 <p>권한: <a href=/dev?role=admin>관리자</a> · <a href=/dev?role=operator>운영자</a> · <a href=/dev?role=viewer>조회자</a></p>
 <p>라이선스: <a href=/dev?license=active>유효</a> · <a href=/dev?license=expired>만료(읽기 전용)</a> · <a href=/dev?license=none>없음</a></p>
-<p>실습 클라우드(ADR 0015): <a href=/dev?cloud=ready>계정 있음</a> · <a href=/dev?cloud=empty>계정 없음</a> · <a href=/dev?cloud=away>학교 서버 응답 없음</a> · <a href=/dev?cloud=none>없음(메뉴 숨김)</a></p>
+<p>실습 클라우드(ADR 0015): <a href=/dev?cloud=ready>계정 있음</a> · <a href=/dev?cloud=empty>계정 없음</a> · <a href=/dev?cloud=away>학교 서버 응답 없음</a> · <a href=/dev?cloud=own>이 장비의 클라우드</a> · <a href=/dev?cloud=own-away>이 장비의 클라우드 응답 없음</a> · <a href=/dev?cloud=none>없음(메뉴 숨김)</a></p>
 <p>강사 반 전체 장애(drills.py 흉내): <a href=/dev/class-drill?hidden=1>원인 숨김으로 시작</a> · <a href=/dev/class-drill?hidden=0>원인 공개로 시작</a> · <a href=/dev/class-drill?stop=1>종료</a></p>
 <p><a href=/core/#datacenter>데이터센터</a> · <a href=/core/#module/m4-facility>DCOC 설비 운영</a></p>
 <style>a{{color:#7ee8e1}}</style>"""

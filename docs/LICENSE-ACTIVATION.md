@@ -68,6 +68,24 @@ sudo xoc module add <모듈 ID> --package <패키지 폴더>
   `sudo xoc module credentials <모듈 ID> --from <폴더>`를 쓴다. 등록하지 않고 라이선스 파일로 활성화한 Core는 이 명령을 직접 실행한다.
 - 모듈을 새 버전으로 바꿀 때는 `sudo xoc module upgrade --package <패키지 폴더>`.
 
+## 4.1 실습 클라우드를 이 장비에 설치 (Live Fire 이상, 2026-12-04)
+
+실습 클라우드는 Core의 구성요소가 아니라 같은 장비에서 따로 도는 서비스다([ADR 0015](adr/0015-cloud-practice-module.md)의
+"2026-12-04 개정"). 그 장비의 학습자 혼자 쓴다.
+
+```bash
+sudo xoc cloud install --package <클라우드 패키지 폴더>   # 등급 확인 → 클라우드 설치 → 학습자 계정 1개 → Core에 연결
+sudo xoc cloud status                                    # 상태, 주소, 내 PC에 넣을 hosts 줄과 경로
+sudo xoc cloud credentials                               # 액세스 키와 콘솔 암호 (화면에는 나오지 않는다)
+```
+
+- 활성 라이선스가 Live Fire 이상이 아니면 `cloud_not_licensed`로 거절한다. `/dev/kvm`이 있으면 `kvm`, 없으면 소프트웨어
+  에뮬레이션(`tcg`, 인스턴스가 훨씬 느리다)으로 설치한다.
+- 설치 뒤 1분 안에 Core의 "클라우드 실습" 메뉴가 이 장비의 클라우드를 보여 주고, 학습자의 API 호출 기록이 SIEM에 들어온다.
+  학교 서버에 공용 클라우드가 있어도 이 장비의 것이 우선한다.
+- 다시 실행하면 클라우드를 그 패키지로 갱신한다. 계정과 관리 토큰은 그대로 둔다.
+- 학습자 PC 준비(hosts 한 줄, 경로, 인증기관 인증서)는 "클라우드 실습" 화면의 "내 PC 준비"에 있다.
+
 ## 5. 확인
 
 | 확인할 것 | 방법 |
