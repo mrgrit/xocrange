@@ -165,6 +165,7 @@
               "service_state",
               "file",
               "attacker_record",
+              "terminal_record",
               "submission"
             ]
           },

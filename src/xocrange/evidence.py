@@ -21,6 +21,8 @@ QUERY = 'xoc.evidence-query/0.1.0'
 RESULT = 'xoc.evidence-result/0.1.0'
 QUERY_V2 = 'xoc.evidence-query/0.2.0'   # adds c1_aggregate (Joint Force skills)
 RESULT_V2 = 'xoc.evidence-result/0.2.0'
+QUERY_V3 = 'xoc.evidence-query/0.3.0'   # adds terminal_command (ADR 0019)
+RESULT_V3 = 'xoc.evidence-result/0.3.0'
 MAX_GROUPS = 200
 MAX_EVIDENCE = 16
 MAX_FILE = 256 * 1024
@@ -43,6 +45,15 @@ def alert_excerpt(raw) -> str:
         return excerpt(f"rule {rule.get('id')} L{rule.get('level')} {rule.get('description', '')}: {alert.get('full_log', '')}")
     except (ValueError, TypeError, AttributeError):
         return excerpt(raw)
+
+
+def record_excerpt(command, status, output, needle=None) -> str:
+    """One terminal record for instructor review: the command, its exit status, and the output around what was asked for."""
+    head = f"$ {command[:200]} [exit {'?' if status is None else status}] "
+    room = EXCERPT - len(head)
+    at = output.find(needle) if needle else -1
+    start = max(0, at - room // 3) if at > 0 else 0
+    return excerpt(head + ('…' if start else '') + output[start:start + room])
 
 
 def event_excerpt(event: str) -> str:
@@ -82,8 +93,10 @@ def parse(value: str) -> datetime:
 class Sources:
     """Where evidence lives. Production wiring is in `host_sources`; tests pass fakes."""
 
-    def __init__(self, store: Path, policy: dict | None = None, pid=None, processes=None, now=None, services=None):
+    def __init__(self, store: Path, policy: dict | None = None, pid=None, processes=None, now=None, services=None, terminal=None):
         self.store = Path(store)
+        # The web terminal's journal of finished commands (ADR 0019), if this appliance has the terminal.
+        self.terminal = Path(terminal) if terminal else None
         # Services whose files, ports and processes may be inspected: the range's security
         # devices and learner targets only, never Core infrastructure or other modules.
         self.services = frozenset(services if services is not None else RANGE_SERVICES)
@@ -133,7 +146,7 @@ class Evaluator:
                 if reason:
                     item['reason'] = reason[:500]
                 results.append(item)
-        version = RESULT_V2 if self.request.get('schema_version') == QUERY_V2 else RESULT
+        version = {QUERY_V2: RESULT_V2, QUERY_V3: RESULT_V3}.get(self.request.get('schema_version'), RESULT)
         return {'schema_version': version, 'request_id': self.request['request_id'],
                 'evaluated_at': stamp(self.sources.now()), 'results': results}
 
@@ -247,6 +260,33 @@ class Evaluator:
                     for r in rows[:MAX_EVIDENCE]]
         return bool(rows), len(rows), evidence, None
 
+    # ── What the learner ran in the web terminal (ADR 0019) ─────
+    def check_terminal_command(self, check):
+        """Commands finished in the web terminal on one endpoint. The record is written from marks the learner's own
+        shell prints, so it says what the session showed — a learner can make the shell print anything. It is a fact
+        about the session, not proof that a program ran; the module that asks decides how far to trust it."""
+        store = self.sources.terminal
+        if store is None or not store.is_file():
+            raise XocError('terminal_records_unavailable', 'This appliance keeps no web terminal records.')
+        p = check['params']
+        since, until = self.window(p)
+        try:
+            db = sqlite3.connect(f'file:{store}?mode=ro', uri=True, timeout=10)
+            try:
+                rows = db.execute('SELECT id, at, command, exit, output FROM records WHERE target=? AND at>=? AND at<=? AND instr(command, ?)>0 '
+                                  'ORDER BY at, id LIMIT ?', (check['target'], int(parse(since).timestamp()), int(parse(until).timestamp()) + 1,
+                                                              p['pattern'], MAX_SCAN)).fetchall()
+            finally:
+                db.close()
+        except sqlite3.Error:
+            raise XocError('terminal_records_unavailable', 'The web terminal records could not be read.')
+        hits = [r for r in rows if ('exit_code' not in p or r[3] == p['exit_code']) and ('output_pattern' not in p or p['output_pattern'] in r[4])]
+        evidence = [{'kind': 'terminal_record', 'ref': f'terminal:{check["target"]}:{r[0]}',
+                     'sha256': hashlib.sha256(canonical({'target': check['target'], 'at': r[1], 'command': r[2], 'exit': r[3], 'output': r[4]})).hexdigest(),
+                     'observed_at': stamp(datetime.fromtimestamp(r[1], timezone.utc)), 'excerpt': record_excerpt(r[2], r[3], r[4], p.get('output_pattern'))}
+                    for r in hits[:MAX_EVIDENCE]]
+        return len(hits) >= p.get('min_count', 1), len(hits), evidence, None
+
     # ── Device policy and service state ─────────────────────────
     def check_device_config(self, check):
         directory = self.sources.policy.get(check['target'])
@@ -358,8 +398,10 @@ def read_bounded(base: Path, relative: str) -> bytes:
 
 def evaluate(sources: Sources, request: dict) -> dict:
     validate(request, 'evidence-query')
-    if 'checks' not in request or request.get('schema_version') not in (QUERY, QUERY_V2):
+    if 'checks' not in request or request.get('schema_version') not in (QUERY, QUERY_V2, QUERY_V3):
         raise XocError('schema_violation', 'Expected an evidence query.')
+    if request['schema_version'] != QUERY_V3 and any(c.get('type') == 'terminal_command' for c in request['checks']):
+        raise XocError('schema_violation', 'terminal_command needs evidence query v0.3.')
     if request['schema_version'] == QUERY and any(c.get('type') == 'c1_aggregate' for c in request['checks']):
         raise XocError('schema_violation', 'c1_aggregate needs evidence query v0.2.')
     return validate(Evaluator(sources, request).run(), 'evidence-query')
@@ -443,8 +485,11 @@ def host_sources(engine, result):
         return [row.split(None, 1)[1].strip() for row in rows if len(row.split(None, 1)) == 2]
 
     targets = {t['service'] for t in result.get('registry', {}).get('targets', [])}
+    terminal = None
+    if 'terminal-data' in (result['compose'].get('volumes') or {}):
+        terminal = Path(_volume(engine, project, 'terminal-data')) / 'records.sqlite3'
     return Sources(STATE / 'siem' / 'events.sqlite3', policy=policy, pid=pid, processes=processes,
-                   services=set(RANGE_SERVICES) | targets)
+                   services=set(RANGE_SERVICES) | targets, terminal=terminal)
 
 
 def audit(module, request, response=None, error=None):

@@ -301,3 +301,78 @@ def test_a_module_added_on_an_enrolled_core_gets_the_enrollment_credentials(tmp_
     for name in evidence.CREDENTIAL_FILES:
         (volume / name).write_text('by hand')
     assert evidence.enrolled_credentials('m4-facility', enrolled) is None and len(installed) == 1    # what it has is kept
+
+
+# ── ADR 0019: what the learner ran in the web terminal ──────────────────────
+def _journal(path, rows):
+    """A journal written by the terminal's own code, so the writer and the reader are tested against each other."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('xoc_web_terminal_for_evidence', Path(__file__).resolve().parents[1] / 'components/web-terminal/server.py')
+    server = importlib.util.module_from_spec(spec); spec.loader.exec_module(server)
+    journal = server.Journal(path)
+    for number, (user, target, at, command, status, output) in enumerate(rows, 1):
+        journal.add(user, target, {'id': number, 'at': at, 'seconds': 0.5, 'command': command, 'exit': status, 'output': output, 'interactive': False, 'truncated': False})
+    journal.db.close()
+
+
+def test_terminal_commands_are_answered_from_the_terminal_journal(sources, tmp_path):
+    from datetime import datetime, timezone
+    from xocrange.evidence import QUERY_V2, QUERY_V3
+    at = lambda text: int(datetime.fromisoformat(text).replace(tzinfo=timezone.utc).timestamp())
+    path = tmp_path / 'records.sqlite3'
+    _journal(path, [('alice', 'attacker', at('2026-11-14T00:05:00'), 'nmap -sT 10.20.30.1', 0, 'Starting Nmap\n' + 'x' * 900 + '\n80/tcp open  http\n443/tcp closed'),
+                    ('alice', 'attacker', at('2026-11-14T00:06:00'), 'nmap -sV 10.20.30.9', 1, 'Failed to resolve'),
+                    ('alice', 'office-pc', at('2026-11-14T00:07:00'), 'nmap -sT 10.20.30.1', 0, '80/tcp open  http'),
+                    ('alice', 'attacker', at('2026-11-14T02:00:00'), 'nmap -sT 10.20.30.1', 0, '80/tcp open  http'),          # after the window
+                    ('alice', 'attacker', at('2026-11-14T00:08:00'), 'sqlmap -u http://dvwa.xoc.range/?id=1 --batch', None, '')])
+    sources.terminal = path
+    ask = lambda *checks: evaluate(sources, query(*[{'type': 'terminal_command', **c} for c in checks], schema_version=QUERY_V3))
+    answer = ask({'target': 'attacker', 'params': {'pattern': 'nmap'}},
+                 {'target': 'attacker', 'params': {'pattern': 'nmap', 'exit_code': 0}},
+                 {'target': 'attacker', 'params': {'pattern': 'nmap', 'output_pattern': '80/tcp open'}},
+                 {'target': 'attacker', 'params': {'pattern': 'nmap', 'min_count': 3}},
+                 {'target': 'office-pc', 'params': {'pattern': 'nmap -sT'}},
+                 {'target': 'attacker', 'params': {'pattern': 'hydra'}},
+                 {'target': 'attacker', 'params': {'pattern': 'sqlmap', 'exit_code': 0}},                # no end mark: the status is unknown, not 0
+                 {'target': 'attacker', 'params': {'pattern': "nmap' OR '1'='1"}},
+                 {'target': 'web', 'params': {'pattern': 'nmap'}})
+    assert answer['schema_version'] == 'xoc.evidence-result/0.3.0'
+    assert [(r['result'], r['count']) for r in answer['results']] == [('passed', 2), ('passed', 1), ('passed', 1), ('failed', 2), ('passed', 1),
+                                                                      ('failed', 0), ('failed', 0), ('failed', 0), ('failed', 0)]
+    first = answer['results'][0]['evidence']
+    assert [e['kind'] for e in first] == ['terminal_record'] * 2 and first[0]['ref'] == 'terminal:attacker:1' and first[0]['observed_at'] == '2026-11-14T00:05:00.000000Z'
+    assert first[0]['excerpt'].startswith('$ nmap -sT 10.20.30.1 [exit 0] Starting Nmap') and len(first[0]['excerpt']) <= 600
+    assert 'alice' not in json.dumps(answer)                                                          # the account's name does not leave the appliance
+    shown = answer['results'][2]['evidence'][0]['excerpt']
+    assert '80/tcp open' in shown and '…' in shown and len(shown) <= 600                              # the part that was asked for is in view
+    assert len({e['sha256'] for r in answer['results'] for e in r['evidence']}) == 3
+    # An older query version cannot ask for it; an appliance without the terminal says so instead of "failed".
+    for version in (QUERY, QUERY_V2):
+        with pytest.raises(XocError) as refused:
+            evaluate(sources, query({'type': 'terminal_command', 'target': 'attacker', 'params': {'pattern': 'nmap'}}, schema_version=version))
+        assert refused.value.code == 'schema_violation'
+    for missing in (None, tmp_path / 'nothing.sqlite3', tmp_path):
+        sources.terminal = missing
+        got = ask({'target': 'attacker', 'params': {'pattern': 'nmap'}})['results'][0]
+        assert (got['result'], got['reason']) == ('inconclusive', 'terminal_records_unavailable')
+    (tmp_path / 'rubbish.sqlite3').write_bytes(b'not a database' * 100); sources.terminal = tmp_path / 'rubbish.sqlite3'
+    assert ask({'target': 'attacker', 'params': {'pattern': 'nmap'}})['results'][0]['reason'] == 'terminal_records_unavailable'
+    # Closed parameters.
+    sources.terminal = path
+    for params in ({}, {'pattern': ''}, {'pattern': 'a', 'regex': '.*'}, {'pattern': 'a', 'exit_code': 300}, {'pattern': 'a', 'user': 'alice'}, {'pattern': 'a\nb'}):
+        with pytest.raises(XocError):
+            ask({'target': 'attacker', 'params': params})
+    # The other checks still answer in the same query, and the reader leaves the journal as it was.
+    mixed = evaluate(sources, query({'type': 'terminal_command', 'target': 'attacker', 'params': {'pattern': 'nmap'}},
+                                    {'type': 'c1_event', 'target': 'siem', 'params': {'producer': 'suricata'}}, schema_version=QUERY_V3))
+    assert [r['result'] for r in mixed['results']] == ['passed', 'passed']
+    assert not list(tmp_path.glob('records.sqlite3-*'))
+
+
+def test_the_host_wiring_finds_the_terminal_journal_only_when_the_terminal_is_installed(tmp_path, monkeypatch):
+    from xocrange import evidence
+    monkeypatch.setattr(evidence, '_volume', lambda engine, project, short: tmp_path / short)
+    base = {'compose': {'name': 'xoc-core', 'services': {}, 'volumes': {}}}
+    assert evidence.host_sources(None, base).terminal is None
+    with_terminal = {'compose': {'name': 'xoc-core', 'services': {}, 'volumes': {'terminal-data': {}, 'terminal-config': {}}}}
+    assert evidence.host_sources(None, with_terminal).terminal == tmp_path / 'terminal-data' / 'records.sqlite3'

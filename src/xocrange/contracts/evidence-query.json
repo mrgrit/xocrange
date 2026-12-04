@@ -1,6 +1,6 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
- "title": "Evidence query v0.2 (ADR-0008; v0.2 adds per-source aggregation for Joint Force skills)",
+ "title": "Evidence query v0.3 (ADR-0008; v0.2 adds per-source aggregation for Joint Force skills; v0.3 adds what was run in the web terminal, ADR-0019)",
  "description": "Read-only evidence questions an entitled module asks over its evidence socket, and the answers. Closed parameter sets; patterns are literal substrings. Core returns facts with evidence references, never scores.",
  "oneOf": [
   {
@@ -87,7 +87,8 @@
       "file_hash",
       "port_listening",
       "process_running",
-      "c1_aggregate"
+      "c1_aggregate",
+      "terminal_command"
      ]
     },
     "target": {
@@ -570,6 +571,50 @@
        }
       }
      }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "terminal_command"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "target": {
+        "$ref": "#/definitions/service"
+       },
+       "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "pattern"
+        ],
+        "properties": {
+         "pattern": {
+          "$ref": "#/definitions/literal"
+         },
+         "output_pattern": {
+          "$ref": "#/definitions/literal"
+         },
+         "exit_code": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+         },
+         "min_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+         },
+         "since_sec": {
+          "$ref": "#/definitions/since_sec"
+         }
+        }
+       }
+      }
+     }
     }
    ]
   },
@@ -585,7 +630,8 @@
     "schema_version": {
      "enum": [
       "xoc.evidence-query/0.1.0",
-      "xoc.evidence-query/0.2.0"
+      "xoc.evidence-query/0.2.0",
+      "xoc.evidence-query/0.3.0"
      ]
     },
     "request_id": {
@@ -645,7 +691,8 @@
     "schema_version": {
      "enum": [
       "xoc.evidence-result/0.1.0",
-      "xoc.evidence-result/0.2.0"
+      "xoc.evidence-result/0.2.0",
+      "xoc.evidence-result/0.3.0"
      ]
     },
     "request_id": {
@@ -707,7 +754,8 @@
             "alert",
             "device_config",
             "service_state",
-            "file"
+            "file",
+            "terminal_record"
            ]
           },
           "ref": {

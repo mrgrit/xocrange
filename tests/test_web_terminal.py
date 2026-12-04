@@ -320,3 +320,52 @@ def test_the_entrance_sends_only_the_terminal_path_to_the_terminal():
     assert "backend terminal\n    mode http\n    timeout tunnel 1h\n    timeout server 60s\n    server terminal 10.20.30.21:8080\n" in with_terminal
     assert with_terminal.replace("    use_backend terminal if { path_beg /terminal/ }\n", "").replace(
         "backend terminal\n    mode http\n    timeout tunnel 1h\n    timeout server 60s\n    server terminal 10.20.30.21:8080\n", "") == without
+
+
+def test_finished_commands_are_kept_in_a_journal_that_survives_a_restart_and_obeys_forget(tmp_path):
+    """ADR 0019: the journal on the terminal's own volume. What the learner clears is gone there too; old rows
+    are pruned; a journal that cannot be written never stops the terminal."""
+    import base64, sqlite3, stat
+    start = lambda text: b"\x1b]133;C;" + base64.b64encode(("  7  " + text).encode()) + b"\x07"
+    end = lambda code: b"\x1b]133;D;" + str(code).encode() + b"\x07"
+    config = {"targets": {"attacker": ("10.20.30.202", 22), "office-pc": ("10.20.30.1", 2222)}, "username": "student", "key": KEY}
+    path = tmp_path/"records.sqlite3"
+    terminals = server.Terminals(config, None, journal=server.Journal(path))
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    alice = terminals.records.setdefault(("alice", "attacker"), terminals._list(("alice", "attacker")))
+    bob = terminals.records.setdefault(("bob", "attacker"), terminals._list(("bob", "attacker")))
+    alice.feed(start("nmap -sT 10.20.30.1") + b"80/tcp open\r\n" + end(0) + start("ls /nope") + b"ls: cannot access\r\n" + end(2))
+    bob.feed(start("id") + b"uid=1000\r\n" + end(0))
+    rows = sqlite3.connect(path).execute("SELECT user, target, number, command, exit, output, interactive, truncated FROM records ORDER BY id").fetchall()
+    assert rows == [("alice", "attacker", 1, "nmap -sT 10.20.30.1", 0, "80/tcp open", 0, 0), ("alice", "attacker", 2, "ls /nope", 2, "ls: cannot access", 0, 0),
+                    ("bob", "attacker", 1, "id", 0, "uid=1000", 0, 0)]
+    # A restarted terminal has the lists again, numbered on.
+    again = server.Terminals(config, None, journal=server.Journal(path))
+    assert [r["command"] for r in again.recorded("alice", "attacker")] == ["nmap -sT 10.20.30.1", "ls /nope"]
+    again.records[("alice", "attacker")].feed(start("whoami") + b"student\r\n" + end(0))
+    assert [r["id"] for r in again.recorded("alice", "attacker")] == [1, 2, 3]
+    # "Forget" empties the learner's list and the journal's rows of it; another learner's stay.
+    assert len(again.recorded("alice", "attacker", forget=True)) == 3 and again.recorded("alice", "attacker") == []
+    assert sqlite3.connect(path).execute("SELECT user, command FROM records").fetchall() == [("bob", "id")]
+    # Rows older than a day go; the journal holds a bounded number.
+    db = sqlite3.connect(path)
+    db.execute("UPDATE records SET at=?", (int(time.time()) - server.JOURNAL_HOURS * 3600 - 5,)); db.commit()
+    again.sweep()
+    assert db.execute("SELECT count(*) FROM records").fetchone()[0] == 0
+    journal = server.Journal(path)
+    for n in range(server.JOURNAL_ROWS + 30):
+        journal.add("alice", "attacker", {"id": n, "at": int(time.time()), "seconds": 0.1, "command": f"echo {n}", "exit": 0, "output": "", "interactive": False, "truncated": False})
+    journal.prune()
+    assert db.execute("SELECT count(*), min(number) FROM records").fetchone() == (server.JOURNAL_ROWS, 30)
+    # Nothing older than the list's own lifetime comes back after a restart.
+    db.execute("UPDATE records SET at=? WHERE number<1000", (int(time.time()) - server.RECORD_HOURS * 3600 - 5,)); db.commit()
+    assert len(server.Terminals(config, None, journal=server.Journal(path)).recorded("alice", "attacker")) == server.RECORDS
+    assert server.Terminals(config, None, journal=server.Journal(path)).recorded("alice", "attacker")[0]["command"] == f"echo {server.JOURNAL_ROWS + 30 - server.RECORDS}"
+    # No journal (a directory in its place, a closed database): the terminal goes on in memory.
+    broken = server.Terminals(config, None, journal=server.Journal(tmp_path))
+    listed = broken.records.setdefault(("alice", "attacker"), broken._list(("alice", "attacker")))
+    listed.feed(start("id") + b"uid\r\n" + end(0))
+    assert [r["command"] for r in broken.recorded("alice", "attacker", forget=True)] == ["id"]
+    closed = server.Journal(tmp_path/"other.sqlite3"); closed.db.close()
+    closed.add("a", "attacker", {"id": 1, "at": 1, "seconds": 0, "command": "x", "exit": 0, "output": "", "interactive": False, "truncated": False})
+    assert closed.db is None and closed.recent() == {}

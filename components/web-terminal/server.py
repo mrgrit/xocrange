@@ -20,6 +20,7 @@ import json
 import os
 import re
 import signal
+import sqlite3
 import struct
 import subprocess
 import termios
@@ -127,6 +128,8 @@ ENVIRONMENT = {'PATH': '/usr/local/bin:/usr/bin:/bin', 'HOME': '/tmp', 'TERM': '
 RECORDS = 300                   # commands kept per user and endpoint
 RECORD_OUTPUT = 64 * 1024       # bytes of output kept per command
 RECORD_HOURS = 12               # a list nobody added to is forgotten after this
+JOURNAL_HOURS = 24              # a finished command stays in the journal (on this installation's disk) this long
+JOURNAL_ROWS = 2000             # and the journal holds at most this many, over all users
 MARK = re.compile(rb'\x1b\]133;(C|D);([A-Za-z0-9+/=]{0,8192})\x07')
 _SEQUENCE = re.compile(r'\x1b\][^\x07\x1b]*(?:\x07|\x1b\\\\)|\x1b\[[0-9;?<=>!]*[ -/]*[@-~]|\x1b[()][0-9A-Za-z]|\x1b[=>78DEHMNOZc]')
 _MARK_START = b'\x1b]133;'
@@ -146,12 +149,68 @@ def plain(raw):
     return '\n'.join(lines).strip('\n')
 
 
-class Records:
-    """What one user ran on one endpoint, as the shell marked it: command, exit status, output. Kept in memory only,
-    for the user to put into their own lesson notes; nothing here scores or judges it."""
+class Journal:
+    """Finished commands on the terminal's own volume (ADR 0019): the list survives a restart of the terminal, and
+    the installation's evidence service can answer an entitled assessor module's question about what was run.
+    Nothing here scores or judges. A journal that cannot be opened or written never stops the terminal."""
 
-    def __init__(self):
-        self.items, self.open, self.carry, self.touched, self.number = [], None, b'', time.time(), 0
+    def __init__(self, path):
+        self.db = None
+        try:
+            self.db = sqlite3.connect(path, isolation_level=None, timeout=2)
+            os.chmod(path, 0o600)
+            self.db.execute('CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY, user TEXT NOT NULL, target TEXT NOT NULL, '
+                            'number INTEGER NOT NULL, at INTEGER NOT NULL, seconds REAL NOT NULL, command TEXT NOT NULL, exit INTEGER, '
+                            'output TEXT NOT NULL, interactive INTEGER NOT NULL, truncated INTEGER NOT NULL)')
+            self.db.execute('CREATE INDEX IF NOT EXISTS records_at ON records(at)')
+            self.db.execute('CREATE INDEX IF NOT EXISTS records_owner ON records(user, target)')
+        except (sqlite3.Error, OSError) as problem:
+            self._broken(problem)
+
+    def _broken(self, problem):
+        print(json.dumps({'event': 'journal_unavailable', 'reason': type(problem).__name__}), flush=True)
+        self.db = None
+
+    def _run(self, statement, values=()):
+        if self.db is None:
+            return []
+        try:
+            return self.db.execute(statement, values).fetchall()
+        except sqlite3.Error as problem:
+            self._broken(problem)
+            return []
+
+    def add(self, user, target, item):
+        self._run('INSERT INTO records(user, target, number, at, seconds, command, exit, output, interactive, truncated) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                  (user, target, item['id'], item['at'], item['seconds'], item['command'], item['exit'], item['output'],
+                   int(item['interactive']), int(item['truncated'])))
+
+    def forget(self, user, target):
+        self._run('DELETE FROM records WHERE user=? AND target=?', (user, target))
+
+    def prune(self, now=None):
+        self._run('DELETE FROM records WHERE at<?', (int((now or time.time()) - JOURNAL_HOURS * 3600),))
+        self._run('DELETE FROM records WHERE id<=(SELECT id FROM records ORDER BY id DESC LIMIT 1 OFFSET ?)', (JOURNAL_ROWS,))
+
+    def recent(self, now=None):
+        """(user, target) -> the items a restarted terminal shows again: those the list would still hold."""
+        found = {}
+        for user, target, number, at, seconds, command, status, output, interactive, truncated in self._run(
+                'SELECT user, target, number, at, seconds, command, exit, output, interactive, truncated FROM records WHERE at>=? ORDER BY id',
+                (int((now or time.time()) - RECORD_HOURS * 3600),)):
+            found.setdefault((user, target), []).append({'id': number, 'at': at, 'seconds': seconds, 'command': command, 'exit': status,
+                                                         'output': output, 'interactive': bool(interactive), 'truncated': bool(truncated)})
+        return found
+
+
+class Records:
+    """What one user ran on one endpoint, as the shell marked it: command, exit status, output. For the user to put
+    into their own lesson notes; each finished command also goes to `sink` (the journal). Nothing here scores or
+    judges it."""
+
+    def __init__(self, sink=None, items=()):
+        self.items, self.open, self.carry, self.touched = list(items)[-RECORDS:], None, b'', time.time()
+        self.number, self.sink = (self.items[-1]['id'] if self.items else 0), sink
 
     def feed(self, data):
         """Read a piece of the shell's output. Marks may arrive split over two pieces."""
@@ -203,6 +262,8 @@ class Records:
                            'output': '' if item['interactive'] else plain(bytes(item['raw'])),
                            'interactive': item['interactive'], 'truncated': item['truncated']})
         del self.items[:-RECORDS]
+        if self.sink is not None:
+            self.sink(self.items[-1])
 
 
 class Session:
@@ -302,9 +363,16 @@ class Session:
 
 
 class Terminals:
-    def __init__(self, config, loop, command=command, environment=None):
+    def __init__(self, config, loop, command=command, environment=None, journal=None):
         self.config, self.loop, self.command, self.environment = config, loop, command, environment or ENVIRONMENT
-        self.sessions, self.seen, self.records = {}, {}, {}
+        self.sessions, self.seen, self.records, self.journal = {}, {}, {}, journal
+        if journal is not None:
+            journal.prune()
+            for key, items in journal.recent().items():
+                self.records[key] = self._list(key, items)
+
+    def _list(self, key, items=()):
+        return Records((lambda item: self.journal.add(key[0], key[1], item)) if self.journal is not None else None, items)
 
     def open(self, user, target, fresh=False):
         """The user's shell on the endpoint: the one already running, or a new one. (session, resumed)"""
@@ -324,7 +392,7 @@ class Terminals:
         host, port = self.config['targets'][target]
         session = Session(key, self.command(host, port, self.config['username']), self.environment, self.loop,
                           lambda ended: self.sessions.pop(ended.key, None) if self.sessions.get(ended.key) is ended else None,
-                          self.records.setdefault(key, Records()))
+                          self.records.setdefault(key, self._list(key)))
         self.sessions[key] = session
         return session, False
 
@@ -341,11 +409,16 @@ class Terminals:
                 alone[0].close()
         for key in [k for k, r in self.records.items() if k not in self.sessions and time.time() - r.touched > RECORD_HOURS * 3600]:
             del self.records[key]
+        if self.journal is not None:
+            self.journal.prune()
 
     def recorded(self, user, target, forget=False):
-        """The commands the user ran on the endpoint, oldest first. With `forget`, the list is emptied."""
+        """The commands the user ran on the endpoint, oldest first. With `forget`, the list is emptied, and so is
+        what the journal holds of it."""
         if target not in self.config['targets']:
             raise Refused('target')
+        if forget and self.journal is not None:
+            self.journal.forget(user, target)
         records = self.records.get((user, target))
         if records is None:
             return []
@@ -451,7 +524,7 @@ def respond(terminals, request):
 async def main(host='0.0.0.0', port=8080):
     from websockets.asyncio.server import serve
     loop = asyncio.get_running_loop()
-    terminals = Terminals(settings(), loop)
+    terminals = Terminals(settings(), loop, journal=Journal(DATA / 'records.sqlite3'))
 
     async def sweeper():
         while True:
