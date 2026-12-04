@@ -38,3 +38,18 @@
 .ac-range-mission .ac-code{max-width:100%;overflow:auto;white-space:pre}.ac-range-mission .ac-code code{background:none;color:inherit;padding:0}
 .ac-range-mission p,.ac-range-mission li{font-size:16px;line-height:1.8}.ac-range-mission li{margin:5px 0}.ac-range-mission :not(pre)>code{overflow-wrap:anywhere}
 .ac-range-missions button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}.ac-range-missions button span{overflow-wrap:anywhere}.ac-range-missions button small{grid-column:1/-1}
+/* 실습 노트: 터미널 기록 넣기 (ADR 0016) */
+#nb-terminal{width:min(880px,92vw)}
+.nb-term-actions{display:flex;gap:8px;align-items:center;margin:0 0 12px}
+.nb-term-actions button{font-size:12px;padding:7px 12px}
+.nb-term-actions .primary{margin-left:auto}
+.nb-term-list{max-height:56vh;overflow:auto;border:1px solid #e7dcee;border-radius:6px}
+.nb-term-row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid #f0e8f5;cursor:pointer}
+.nb-term-row:last-child{border-bottom:0}
+.nb-term-row:hover{background:#faf6fd}
+.nb-term-row input{margin-top:3px}
+.nb-term-main{display:block;min-width:0;flex:1}
+.nb-term-meta{display:block;font-size:11px;color:#8b7a99;margin-bottom:4px}
+.nb-term-fail{color:#b4233a;font-weight:600}
+.nb-term-main code{display:block;font:13px ui-monospace,Consolas,monospace;color:#2c2140;overflow-wrap:anywhere}
+.nb-term-main pre{margin:6px 0 0;font:12px ui-monospace,Consolas,monospace;color:#6a6077;white-space:pre-wrap;overflow-wrap:anywhere;max-height:5.6em;overflow:hidden}

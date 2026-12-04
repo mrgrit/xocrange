@@ -152,15 +152,19 @@ def terminal_ticket(request):
     from .security import audit
     from .views import data
     try:
-        target = data(request, ('target',))['target']
+        body = data(request, ('target',), ('purpose',))
     except ValidationError:
+        return JsonResponse({'error': 'invalid_body'}, status=400)
+    target, purpose = body['target'], body.get('purpose', 'shell')
+    if purpose not in ('shell', 'records'):
         return JsonResponse({'error': 'invalid_body'}, status=400)
     if not isinstance(target, str) or target not in terminal_targets():
         return JsonResponse({'error': 'terminal_not_available'}, status=404)
     body = base64.urlsafe_b64encode(json.dumps({'u': request.user.username, 't': target, 'e': int(time.time()) + TICKET_SECONDS,
                                                 'n': secrets.token_hex(12)}, separators=(',', ':')).encode()).decode().rstrip('=')
     ticket = body + '.' + hmac.new(settings.CONFIG['terminal']['key'].encode(), body.encode(), hashlib.sha256).hexdigest()
-    audit(request, 'terminal_open', 'allowed', target)
+    # The same ticket opens the shell or reads the user's own command list; the audit record says which was asked for.
+    audit(request, 'terminal_open' if purpose == 'shell' else 'terminal_records', 'allowed', target)
     return JsonResponse({'ticket': ticket, 'expires_in': TICKET_SECONDS})
 
 

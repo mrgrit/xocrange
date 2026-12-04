@@ -39,7 +39,7 @@ const AcademyNotebook=(()=>{
   }).join('')}</div>`;
  }
  function render(){const d=current;if(!d)return '';
-  return `<section class="ac-notebook" id="ac-notebook"><header class="nb-head"><div><strong>나의 실습 노트</strong><small id="nb-status" role="status"></small></div><div><button class="secondary" data-nb-save="draft">지금 저장</button><button class="primary" data-nb-save="complete">작성 완료</button></div></header><p class="nb-intro">실습하며 사용한 명령, 검색식, 전체 결과, 시행착오와 해석을 기록하세요. 글과 캡처를 원하는 순서로 이어 붙일 수 있습니다.</p><div class="nb-tools" aria-label="기록 추가"><button data-nb-add="paragraph">＋ 글</button><button data-nb-add="heading">제목</button><button data-nb-add="code">명령 · 출력</button><label class="nb-file">캡처 추가<input id="nb-file" type="file" multiple accept="image/png,image/jpeg,image/webp"></label><button data-nb-preview>미리보기</button></div><div id="nb-blocks">${d.blocks.map((b,i)=>editBlock(d,b,i)).join('')}</div><button class="nb-append" data-nb-add="paragraph">＋ 이어서 글쓰기</button><p class="nb-hint">Ctrl+V로 캡처 붙여넣기 · 여러 이미지 선택/끌어놓기 · 순서 변경 가능</p><dialog id="nb-preview"><header><strong>실습 노트 미리보기</strong><button data-nb-close>닫기</button></header><div id="nb-preview-body"></div></dialog></section>`;
+  return `<section class="ac-notebook" id="ac-notebook"><header class="nb-head"><div><strong>나의 실습 노트</strong><small id="nb-status" role="status"></small></div><div><button class="secondary" data-nb-save="draft">지금 저장</button><button class="primary" data-nb-save="complete">작성 완료</button></div></header><p class="nb-intro">실습하며 사용한 명령, 검색식, 전체 결과, 시행착오와 해석을 기록하세요. 글과 캡처를 원하는 순서로 이어 붙일 수 있습니다.</p><div class="nb-tools" aria-label="기록 추가"><button data-nb-add="paragraph">＋ 글</button><button data-nb-add="heading">제목</button><button data-nb-add="code">명령 · 출력</button><label class="nb-file">캡처 추가<input id="nb-file" type="file" multiple accept="image/png,image/jpeg,image/webp"></label>${(session.terminal||[]).length?'<button data-nb-terminal title="웹 터미널에서 실행한 명령과 출력을 노트에 넣습니다">터미널 기록 넣기</button>':''}<button data-nb-preview>미리보기</button></div><div id="nb-blocks">${d.blocks.map((b,i)=>editBlock(d,b,i)).join('')}</div><button class="nb-append" data-nb-add="paragraph">＋ 이어서 글쓰기</button><p class="nb-hint">Ctrl+V로 캡처 붙여넣기 · 여러 이미지 선택/끌어놓기 · 순서 변경 가능</p><dialog id="nb-preview"><header><strong>실습 노트 미리보기</strong><button data-nb-close>닫기</button></header><div id="nb-preview-body"></div></dialog><dialog id="nb-terminal"><header><strong>터미널 기록 넣기</strong><button data-nb-terminal-close>닫기</button></header><div id="nb-terminal-body"></div></dialog></section>`;
  }
  function editBlock(d,b,i){const image=b.type==='image'?d.record?.images.find(x=>x.id===b.image_id):null;
   return `<section class="nb-block nb-${b.type}" data-nb-block="${b.id}"><div class="nb-block-tools"><small>${i+1} · ${{paragraph:'글',heading:'제목',code:'명령 · 출력',image:'캡처'}[b.type]}</small><span><button data-nb-move="-1" ${i===0?'disabled':''} aria-label="위로 이동">↑</button><button data-nb-move="1" ${i===d.blocks.length-1?'disabled':''} aria-label="아래로 이동">↓</button><button data-nb-remove aria-label="블록 삭제">×</button></span></div>${image?`<a href="${image.url}" target="_blank" rel="noopener"><img loading="lazy" width="${image.width}" height="${image.height}" src="${image.url}" alt="실습 캡처"></a>`:''}<textarea data-nb-text="${b.id}" rows="${b.type==='code'?5:2}" aria-label="${b.type==='image'?'캡처 설명':'실습 '+(b.type==='heading'?'제목':'내용')}" spellcheck="false" placeholder="${b.type==='image'?'이 화면에서 확인한 내용을 설명하세요.':b.type==='code'?'명령과 전체 출력, 로그를 붙여넣으세요.':b.type==='heading'?'구간 제목':'실습 과정과 확인한 내용을 자유롭게 기록하세요.'}">${esc(b.text)}</textarea></section>`;
@@ -76,6 +76,41 @@ const AcademyNotebook=(()=>{
    }catch(e){failure(d,e);if(d===current)repaint();throw e;}finally{d.pending--;status(d);}
   });
  }
+ // 웹 터미널(ADR 0016)이 기억하고 있는 명령·종료 코드·출력을 "명령 · 출력" 블록으로 넣는다. 가져오는 것은 이 사용자의 기록뿐이다.
+ const terminalNames={attacker:'공격 실습 단말','office-pc':'업무용 PC'};let terminalItems=[];
+ const terminalText=r=>'$ '+r.command+(r.interactive?'\n(전체 화면 프로그램이라 출력은 기록하지 않았습니다)':r.output?'\n'+r.output:'')+(r.truncated?'\n… (출력이 길어 앞부분만 기록했습니다)':'')+(r.exit?'\n[종료 코드 '+r.exit+']':'');
+ async function terminalRecords(forget=false){
+  const items=[];
+  for(const target of session.terminal||[]){
+   const {ticket}=await api('terminal/ticket',{target,purpose:'records'});
+   const response=await fetch('/terminal/records',{credentials:'same-origin',headers:{'X-Xoc-Ticket':ticket,...(forget?{'X-Xoc-Forget':'1'}:{})}});
+   if(!response.ok)throw new Error('터미널 기록을 가져오지 못했습니다.');
+   for(const r of (await response.json()).records)items.push({...r,target});
+  }
+  return items.sort((a,b)=>a.at-b.at||a.id-b.id);
+ }
+ function terminalList(){
+  const rows=terminalItems.map((r,i)=>`<label class="nb-term-row"><input type="checkbox" data-nb-term="${i}"><span class="nb-term-main"><span class="nb-term-meta">${esc(terminalNames[r.target]||r.target)} · ${esc(new Date(r.at*1000).toLocaleTimeString('ko-KR'))}${r.exit?` · <span class="nb-term-fail">종료 코드 ${Number(r.exit)}</span>`:''}</span><code>$ ${esc(r.command)}</code>${r.output?`<pre>${esc(r.output.split('\n').slice(0,4).join('\n'))}${r.output.split('\n').length>4?'\n…':''}</pre>`:''}</span></label>`).join('');
+  $('nb-terminal-body').innerHTML=terminalItems.length?`<p class="nb-intro">웹 터미널에서 실행한 명령입니다. 노트에 넣을 것을 고르세요. 명령과 출력 전체가 "명령 · 출력" 블록으로 들어갑니다.</p><div class="nb-term-actions"><button data-nb-term-all>전체 선택</button><button data-nb-term-forget title="터미널이 기억한 기록을 지웁니다. 노트에 넣은 내용은 그대로입니다.">기록 비우기</button><button class="primary" data-nb-term-insert>선택한 기록 넣기</button></div><div class="nb-term-list">${rows}</div>`:'<p class="nb-intro">아직 기록이 없습니다. 화면 위쪽의 "웹 터미널"에서 명령을 실행하면 여기에 나타납니다. 기록은 12시간 동안 보관됩니다.</p>';
+ }
+ document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-nb-terminal],[data-nb-terminal-close],[data-nb-term-all],[data-nb-term-insert],[data-nb-term-forget]');if(!button||!current)return;
+  act(async()=>{
+   if(button.hasAttribute('data-nb-terminal')){terminalItems=await terminalRecords();terminalList();$('nb-terminal').showModal();}
+   else if(button.hasAttribute('data-nb-terminal-close'))$('nb-terminal').close();
+   else if(button.hasAttribute('data-nb-term-all'))document.querySelectorAll('[data-nb-term]').forEach(box=>{box.checked=true;});
+   else if(button.hasAttribute('data-nb-term-forget')){await terminalRecords(true);terminalItems=[];terminalList();notice('터미널 기록을 비웠습니다.');}
+   else{
+    const chosen=[...document.querySelectorAll('[data-nb-term]:checked')].map(box=>terminalItems[Number(box.dataset.nbTerm)]);
+    if(!chosen.length)throw new Error('넣을 기록을 선택해 주세요.');
+    const size=text=>new TextEncoder().encode(text).length,texts=chosen.map(terminalText);
+    if(current.blocks.length+texts.length>200||current.blocks.reduce((n,b)=>n+size(b.text),0)+texts.reduce((n,t)=>n+size(t),0)>262144)throw new Error('노트는 본문 256 KiB, 블록 200개까지 저장할 수 있습니다. 넣을 기록을 줄여 주세요.');
+    const empty=current.blocks.length===1&&current.blocks[0].type==='paragraph'&&!current.blocks[0].text;if(empty)current.blocks.length=0;
+    for(const text of texts)current.blocks.push(block('code',text));
+    changed(current);repaint();$('nb-terminal').close();notice('터미널 기록 '+texts.length+'개를 노트에 넣었습니다.');
+   }
+  });
+ });
  document.addEventListener('input',e=>{if(!e.target.matches('[data-nb-text]')||!current)return;const b=current.blocks.find(b=>b.id===e.target.dataset.nbText);if(b){b.text=e.target.value;resize(e.target);changed(current);}});
  document.addEventListener('click',e=>{
   const button=e.target.closest('[data-nb-add],[data-nb-save],[data-nb-move],[data-nb-remove],[data-nb-preview],[data-nb-close]');if(!button||!current)return;

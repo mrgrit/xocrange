@@ -350,5 +350,8 @@ def test_terminal_ticket_is_for_signed_in_users_and_installed_lab_endpoints(app,
     assert key not in json.dumps(app.get('/core/api/session').json())+json.dumps(app.get('/core/api/lab').json())+reply.content.decode()
     record=Audit.objects.filter(action='terminal_open').latest('id')
     assert (record.actor,record.target,record.outcome)==('viewer','attacker','allowed')
+    assert send(app,'terminal/ticket',{'target':'attacker','purpose':'records'}).status_code==200
+    assert Audit.objects.latest('id').action=='terminal_records'
+    assert send(app,'terminal/ticket',{'target':'attacker','purpose':'anything'}).status_code==400
     monkeypatch.setitem(settings.CONFIG,'terminal',{'key':'short','targets':['attacker']})
     assert app.get('/core/api/session').json()['terminal']==[] and send(app,'terminal/ticket',{'target':'attacker'}).status_code==404

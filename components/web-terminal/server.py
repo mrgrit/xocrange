@@ -109,18 +109,107 @@ def command(host, port, username):
     return ['ssh', '-tt', '-p', str(port), '-o', 'StrictHostKeyChecking=accept-new', '-o', f'UserKnownHostsFile={DATA}/known_hosts',
             '-o', 'GlobalKnownHostsFile=/dev/null', '-o', 'PreferredAuthentications=password', '-o', 'PubkeyAuthentication=no',
             '-o', 'NumberOfPasswordPrompts=1', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=4',
-            '-o', 'LogLevel=ERROR', '-F', 'none', f'{username}@{host}']
+            '-o', 'LogLevel=ERROR', '-F', 'none', f'{username}@{host}', REMOTE]
+
+
+# What runs on the endpoint: the account's login shell, told through two shell variables to mark where each command
+# starts and ends (the "semantic prompt" marks many terminals understand, OSC 133). The start mark carries the command
+# as the shell recorded it, the end mark its exit status. The marks are invisible on the screen; this server reads
+# them to keep a list of what was run (see Records). Nothing is installed on the endpoint.
+REMOTE = ("exec env PS0='$(printf \"\\033]133;C;%s\\007\" \"$(HISTTIMEFORMAT= history 1 | base64 -w0)\")' "
+          "PROMPT_COMMAND='printf \"\\033]133;D;%s\\007\" \"$?\"' bash -l")
 
 
 ENVIRONMENT = {'PATH': '/usr/local/bin:/usr/bin:/bin', 'HOME': '/tmp', 'TERM': 'xterm-256color', 'LANG': 'C.UTF-8',
                'SSH_ASKPASS': '/app/askpass.sh', 'SSH_ASKPASS_REQUIRE': 'force'}
 
 
+RECORDS = 300                   # commands kept per user and endpoint
+RECORD_OUTPUT = 64 * 1024       # bytes of output kept per command
+RECORD_HOURS = 12               # a list nobody added to is forgotten after this
+MARK = re.compile(rb'\x1b\]133;(C|D);([A-Za-z0-9+/=]{0,8192})\x07')
+_SEQUENCE = re.compile(r'\x1b\][^\x07\x1b]*(?:\x07|\x1b\\\\)|\x1b\[[0-9;?<=>!]*[ -/]*[@-~]|\x1b[()][0-9A-Za-z]|\x1b[=>78DEHMNOZc]')
+_MARK_START = b'\x1b]133;'
+_FULL_SCREEN = re.compile(rb'\x1b\[\?(?:1049|1047|47)h')
+
+
+def plain(raw):
+    """Terminal output as text: control sequences removed, carriage returns and backspaces applied line by line."""
+    text = _SEQUENCE.sub('', raw.decode('utf-8', 'replace')).replace('\r\n', '\n')
+    lines = []
+    for line in text.split('\n'):
+        line = line.rsplit('\r', 1)[-1]                  # a progress line rewritten in place: its last state
+        while '\b' in line:
+            at = line.index('\b')
+            line = line[:max(0, at - 1)] + line[at + 1:]
+        lines.append(''.join(c for c in line if c == '\t' or c >= ' '))
+    return '\n'.join(lines).strip('\n')
+
+
+class Records:
+    """What one user ran on one endpoint, as the shell marked it: command, exit status, output. Kept in memory only,
+    for the user to put into their own lesson notes; nothing here scores or judges it."""
+
+    def __init__(self):
+        self.items, self.open, self.carry, self.touched, self.number = [], None, b'', time.time(), 0
+
+    def feed(self, data):
+        """Read a piece of the shell's output. Marks may arrive split over two pieces."""
+        data, self.carry = self.carry + data, b''
+        position = 0
+        for found in MARK.finditer(data):
+            self._output(data[position:found.start()])
+            position = found.end()
+            if found[1] == b'C':
+                self._start(found[2])
+            else:
+                self._finish(found[2])
+        rest = data[position:]
+        cut = rest.rfind(b'\x1b')
+        tail = rest[cut:] if cut >= 0 else b''
+        if tail and len(tail) < 8300 and (tail.startswith(_MARK_START) if len(tail) >= len(_MARK_START) else _MARK_START.startswith(tail)):
+            rest, self.carry = rest[:cut], tail             # what may be the beginning of a mark waits for the rest of it
+        self._output(rest)
+
+    def _output(self, data):
+        if self.open is None or not data:
+            return
+        if _FULL_SCREEN.search(self.open['seam'] + data):       # the sequence itself may be cut between two reads
+            self.open['interactive'] = True
+        self.open['seam'] = (self.open['seam'] + data)[-12:]
+        room = RECORD_OUTPUT - len(self.open['raw'])
+        if room < len(data):
+            self.open['truncated'] = True
+        self.open['raw'] += data[:max(0, room)]
+
+    def _start(self, encoded):
+        if self.open is not None:
+            self._finish(b'')                               # no end mark came (the shell's prompt hook was replaced)
+        try:
+            command = base64.b64decode(encoded, validate=True).decode('utf-8', 'replace')
+        except ValueError:
+            command = ''
+        command = re.sub(r'^\s*[0-9]+\*?\s+', '', command, count=1).strip()        # `history 1` puts the entry's number first
+        self.open = {'command': command[:4096], 'at': time.time(), 'raw': bytearray(), 'seam': b'', 'interactive': False, 'truncated': False} if command else None
+
+    def _finish(self, status):
+        if self.open is None:
+            return                                          # the first prompt, or an empty line
+        item, self.open = self.open, None
+        self.number += 1
+        self.touched = time.time()
+        self.items.append({'id': self.number, 'at': int(item['at']), 'seconds': round(time.time() - item['at'], 1), 'command': item['command'],
+                           'exit': int(status) if status.isdigit() and len(status) <= 3 else None,
+                           'output': '' if item['interactive'] else plain(bytes(item['raw'])),
+                           'interactive': item['interactive'], 'truncated': item['truncated']})
+        del self.items[:-RECORDS]
+
+
 class Session:
     """One shell: a child process on a pseudo-terminal, the last output, and at most one attached browser."""
 
-    def __init__(self, key, argv, environment, loop, closed):
-        self.key, self.loop, self.closed = key, loop, closed
+    def __init__(self, key, argv, environment, loop, closed, records=None):
+        self.key, self.loop, self.closed, self.records = key, loop, closed, records
         self.buffer, self.client, self.detached_at, self.done = bytearray(), None, time.monotonic(), False
         # The child gets the pseudo-terminal as its controlling terminal (`setsid --ctty`), so the SSH client and the
         # remote shell see a real terminal: line editing, Ctrl+C, window size.
@@ -142,6 +231,8 @@ class Session:
             data = b''
         if not data:
             return self.close()
+        if self.records is not None:
+            self.records.feed(data)
         self.buffer += data
         if len(self.buffer) > SCROLLBACK:
             del self.buffer[:len(self.buffer) - SCROLLBACK]
@@ -213,7 +304,7 @@ class Session:
 class Terminals:
     def __init__(self, config, loop, command=command, environment=None):
         self.config, self.loop, self.command, self.environment = config, loop, command, environment or ENVIRONMENT
-        self.sessions, self.seen = {}, {}
+        self.sessions, self.seen, self.records = {}, {}, {}
 
     def open(self, user, target, fresh=False):
         """The user's shell on the endpoint: the one already running, or a new one. (session, resumed)"""
@@ -232,7 +323,8 @@ class Terminals:
             raise Refused('busy')
         host, port = self.config['targets'][target]
         session = Session(key, self.command(host, port, self.config['username']), self.environment, self.loop,
-                          lambda ended: self.sessions.pop(ended.key, None) if self.sessions.get(ended.key) is ended else None)
+                          lambda ended: self.sessions.pop(ended.key, None) if self.sessions.get(ended.key) is ended else None,
+                          self.records.setdefault(key, Records()))
         self.sessions[key] = session
         return session, False
 
@@ -247,6 +339,20 @@ class Terminals:
             alone = [s for s in alone if not s.done]
             if alone:
                 alone[0].close()
+        for key in [k for k, r in self.records.items() if k not in self.sessions and time.time() - r.touched > RECORD_HOURS * 3600]:
+            del self.records[key]
+
+    def recorded(self, user, target, forget=False):
+        """The commands the user ran on the endpoint, oldest first. With `forget`, the list is emptied."""
+        if target not in self.config['targets']:
+            raise Refused('target')
+        records = self.records.get((user, target))
+        if records is None:
+            return []
+        items = list(records.items)
+        if forget:
+            records.items.clear()
+        return items
 
 
 async def serve_terminal(websocket, terminals):
@@ -318,19 +424,34 @@ def page(path):
     return HTTPStatus.NOT_FOUND, 'text/plain; charset=utf-8', b'not found\n', common
 
 
-async def main(host='0.0.0.0', port=8080):
-    from websockets.asyncio.server import serve
+def respond(terminals, request):
+    """The answer to a plain request (the WebSocket library's request and response types), or None for the
+    WebSocket path. Besides the page: GET /terminal/records with a ticket in `X-Xoc-Ticket` returns what that user
+    ran on that endpoint (`X-Xoc-Forget: 1` empties the list). The library reads GET requests only."""
+    from http import HTTPStatus
     from websockets.datastructures import Headers
     from websockets.http11 import Response
+    if request.path.split('?')[0] == '/terminal/records':
+        common = {'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'}
+        try:
+            user, target = verify(request.headers.get('X-Xoc-Ticket'), terminals.config['key'], terminals.seen)
+            items = terminals.recorded(user, target, forget=request.headers.get('X-Xoc-Forget') == '1')
+            status, value = HTTPStatus.OK, {'schema': 'xoc.terminal-records/0.1.0', 'target': target, 'records': items}
+        except Refused as problem:
+            status, value = HTTPStatus.FORBIDDEN, {'error': 'ticket_' + str(problem) if str(problem) != 'ticket' else 'ticket'}
+        body = json.dumps(value, ensure_ascii=False).encode()
+        return Response(status.value, status.phrase, Headers({**common, 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': str(len(body))}), body)
+    found = page(request.path)
+    if found is None:
+        return None
+    status, kind, body, headers = found
+    return Response(status.value, status.phrase, Headers({**headers, 'Content-Type': kind, 'Content-Length': str(len(body))}), body)
+
+
+async def main(host='0.0.0.0', port=8080):
+    from websockets.asyncio.server import serve
     loop = asyncio.get_running_loop()
     terminals = Terminals(settings(), loop)
-
-    def plain(connection, request):
-        found = page(request.path)
-        if found is None:
-            return None
-        status, kind, body, headers = found
-        return Response(status.value, status.phrase, Headers({**headers, 'Content-Type': kind, 'Content-Length': str(len(body))}), body)
 
     async def sweeper():
         while True:
@@ -339,7 +460,7 @@ async def main(host='0.0.0.0', port=8080):
 
     stop = loop.create_future()
     loop.add_signal_handler(signal.SIGTERM, lambda: stop.done() or stop.set_result(None))
-    async with serve(lambda websocket: serve_terminal(websocket, terminals), host, port, process_request=plain,
+    async with serve(lambda websocket: serve_terminal(websocket, terminals), host, port, process_request=lambda connection, request: respond(terminals, request),
                      ping_interval=20, ping_timeout=40, max_size=65536, max_queue=64, compression=None):
         cleaner = asyncio.ensure_future(sweeper())
         await stop

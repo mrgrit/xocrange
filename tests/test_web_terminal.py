@@ -58,7 +58,7 @@ def test_settings_accept_only_addresses_ports_and_a_lab_account(tmp_path):
 
 def test_the_ssh_command_never_carries_the_password_and_uses_no_user_configuration():
     argv = server.command("10.20.30.202", 22, "student")
-    assert argv[0] == "ssh" and argv[-1] == "student@10.20.30.202" and "-F" in argv and argv[argv.index("-F") + 1] == "none"
+    assert argv[0] == "ssh" and argv[-2:] == ["student@10.20.30.202", server.REMOTE] and "-F" in argv and argv[argv.index("-F") + 1] == "none"
     assert "PubkeyAuthentication=no" in argv and "StrictHostKeyChecking=accept-new" in argv
     assert server.ENVIRONMENT["SSH_ASKPASS"] == "/app/askpass.sh" and server.ENVIRONMENT["SSH_ASKPASS_REQUIRE"] == "force"
     assert not any("sshpass" in a for a in argv) and set(server.ENVIRONMENT) == {"PATH", "HOME", "TERM", "LANG", "SSH_ASKPASS", "SSH_ASKPASS_REQUIRE"}
@@ -78,22 +78,14 @@ def test_static_page_is_served_from_a_fixed_list_with_a_content_policy():
     assert {"static/" + name for name in server.ASSETS} | {"static/index.html"} <= set(declared)        # every served file is a declared build input
 
 
-async def _serve(config, monkeypatch):
+async def _serve(config, monkeypatch, command=None, home=None):
     """The real server loop on a free local port, with `sh` standing in for the SSH client."""
     from websockets.asyncio.server import serve
-    from websockets.datastructures import Headers
-    from websockets.http11 import Response
     loop = asyncio.get_running_loop()
-    terminals = server.Terminals(config, loop, command=lambda host, port, user: ["sh", "-i"],
-                                 environment={"PATH": "/usr/bin:/bin", "PS1": "$ ", "HOME": "/tmp", "TERM": "dumb", "ENV": ""})
-
-    def plain(connection, request):
-        found = server.page(request.path)
-        if found is None:
-            return None
-        status, kind, body, headers = found
-        return Response(status.value, status.phrase, Headers({**headers, "Content-Type": kind, "Content-Length": str(len(body))}), body)
-    listener = await serve(lambda websocket: server.serve_terminal(websocket, terminals), "127.0.0.1", 0, process_request=plain, compression=None)
+    terminals = server.Terminals(config, loop, command=command or (lambda host, port, user: ["sh", "-i"]),
+                                 environment={"PATH": "/usr/bin:/bin", "PS1": "$ ", "HOME": str(home or "/tmp"), "TERM": "dumb", "ENV": "", "LANG": "C.UTF-8"})
+    listener = await serve(lambda websocket: server.serve_terminal(websocket, terminals), "127.0.0.1", 0,
+                           process_request=lambda connection, request: server.respond(terminals, request), compression=None)
     return listener, terminals, listener.sockets[0].getsockname()[1]
 
 
@@ -188,6 +180,88 @@ def test_a_shell_survives_a_dropped_connection_and_comes_back_with_its_output(mo
             listener.close()
             await listener.wait_closed()
             await asyncio.sleep(0.6)                                                # children are reaped
+    asyncio.run(scenario())
+
+
+def test_shell_marks_become_a_list_of_commands_with_status_and_output():
+    """The marks may be cut anywhere between two reads; what is kept is text, bounded, and never a full-screen program's screen."""
+    import base64
+    start = lambda text: b"\x1b]133;C;" + base64.b64encode(("  42  " + text).encode()) + b"\x07"
+    end = lambda code: b"\x1b]133;D;" + str(code).encode() + b"\x07"
+    stream = (end(0) + b"prompt$ " + start("nmap -sT 10.20.30.1") + b"\x1b[1mStarting\x1b[0m Nmap\r\n80/tcp open\r\n" + end(0)
+              + b"prompt$ " + start("ls /nope") + b"ls: cannot access\r\n" + end(2)
+              + b"prompt$ " + start("wget x") + b"10%\r50%\r100% done\r\nab\bc\r\n" + end(0)
+              + b"prompt$ " + start("vim notes.txt") + b"\x1b[?1049h\x1b[2Jsecret screen\x1b[?1049l" + end(0)
+              + b"prompt$ " + start("yes") + b"y\r\n" * 40000 + end(130) + b"prompt$ ")
+    for size in (1, 7, 4096, len(stream)):
+        records = server.Records()
+        for at in range(0, len(stream), size):
+            records.feed(stream[at:at + size])
+        got = [(r["command"], r["exit"], r["output"] if len(r["output"]) < 60 else len(r["output"]), r["interactive"], r["truncated"]) for r in records.items]
+        assert got == [("nmap -sT 10.20.30.1", 0, "Starting Nmap\n80/tcp open", False, False), ("ls /nope", 2, "ls: cannot access", False, False),
+                       ("wget x", 0, "100% done\nac", False, False), ("vim notes.txt", 0, "", True, False),
+                       ("yes", 130, got[4][2], False, True)], size
+        assert got[4][2] <= server.RECORD_OUTPUT and [r["id"] for r in records.items] == [1, 2, 3, 4, 5]
+    many = server.Records()
+    for n in range(server.RECORDS + 20):
+        many.feed(start(f"echo {n}") + b"x\r\n" + end(0))
+    assert len(many.items) == server.RECORDS and many.items[-1]["command"] == f"echo {server.RECORDS + 19}"
+    odd = server.Records()
+    odd.feed(start("first") + b"out\r\n" + start("second") + b"more\r\n" + end(1) + b"\x1b]133;C;!!notbase64!!\x07" + b"\x1b]133;D;abc\x07" + b"\x1b]133;C;" + b"A" * 9000)
+    assert [(r["command"], r["exit"]) for r in odd.items] == [("first", None), ("second", 1)]      # a missing end mark closes the command; rubbish is ignored
+    assert server.plain(b"\x1b]0;title\x07\x1b[31mred\x1b[0m \x1b[2Ktext\x00\x07") == "red text"
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_a_real_shell_is_recorded_and_only_its_user_reads_the_list(monkeypatch, tmp_path):
+    """The remote command as it runs on an endpoint, here with a local bash: the list holds what was typed, the exit
+    status and the output, and it is given only for a ticket of the same user and endpoint."""
+    config = {"targets": {"attacker": ("10.20.30.202", 22)}, "username": "student", "key": KEY}
+
+    def records(port, ticket, forget=False):
+        request = urllib.request.Request(f"http://127.0.0.1:{port}/terminal/records", headers={"X-Xoc-Ticket": ticket, **({"X-Xoc-Forget": "1"} if forget else {})})
+        try:
+            with urllib.request.urlopen(request) as reply:
+                return reply.status, json.loads(reply.read())
+        except urllib.error.HTTPError as problem:
+            return problem.code, json.loads(problem.read())
+
+    async def scenario():
+        listener, terminals, port = await _serve(config, monkeypatch, command=lambda *a: ["bash", "-c", server.REMOTE], home=tmp_path)
+        try:
+            alice = await _open(port, server.issue(KEY, "alice", "attacker"))
+            await alice.recv()
+            await asyncio.sleep(1.0)
+            for line in (b"echo web-$((6*7))\n", b"ls /no-such-directory\n", b"\n", b"printf 'one\\ntwo\\n' | sort -r\n"):
+                await alice.send(line)
+                await asyncio.sleep(0.6)
+            status, value = await asyncio.to_thread(records, port, server.issue(KEY, "alice", "attacker"))
+            assert status == 200 and value["schema"] == "xoc.terminal-records/0.1.0" and value["target"] == "attacker"
+            assert [(r["command"], r["exit"], r["output"]) for r in value["records"]] == [
+                ("echo web-$((6*7))", 0, "web-42"), ("ls /no-such-directory", 2, value["records"][1]["output"]), ("printf 'one\\ntwo\\n' | sort -r", 0, "two\none")]
+            assert "No such file" in value["records"][1]["output"] and all(isinstance(r["at"], int) for r in value["records"])
+            # Another user, a used ticket, a forged one, none at all: no list.
+            assert (await asyncio.to_thread(records, port, server.issue(KEY, "bob", "attacker")))[1]["records"] == []
+            used = server.issue(KEY, "alice", "attacker")
+            assert (await asyncio.to_thread(records, port, used))[0] == 200
+            for ticket in (used, "forged.00", ""):
+                assert (await asyncio.to_thread(records, port, ticket))[0] == 403
+            # The list outlives the shell, and the user can empty it.
+            await alice.send(b"exit\n")
+            await asyncio.sleep(0.8)
+            assert ("alice", "attacker") not in terminals.sessions
+            assert len((await asyncio.to_thread(records, port, server.issue(KEY, "alice", "attacker")))[1]["records"]) == 3
+            assert len((await asyncio.to_thread(records, port, server.issue(KEY, "alice", "attacker"), True))[1]["records"]) == 3
+            assert (await asyncio.to_thread(records, port, server.issue(KEY, "alice", "attacker")))[1]["records"] == []
+            terminals.records[("alice", "attacker")].touched -= server.RECORD_HOURS * 3600 + 1
+            terminals.sweep()
+            assert ("alice", "attacker") not in terminals.records                   # forgotten after the keeping time
+        finally:
+            for session in list(terminals.sessions.values()):
+                session.close()
+            listener.close()
+            await listener.wait_closed()
+            await asyncio.sleep(0.6)
     asyncio.run(scenario())
 
 
