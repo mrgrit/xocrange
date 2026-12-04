@@ -1,8 +1,11 @@
 """One authorization gate for every device API, including future K08 handlers."""
+from datetime import timedelta
 from functools import wraps
 from django.http import JsonResponse
+from django.utils import timezone
 from .models import Audit, DevicePolicy, Profile
 
+ANONYMOUS_DENIAL_EVERY = 60    # seconds between audit rows for requests refused for want of a sign-in
 ROLES = {'viewer': {'devices.read'}, 'operator': {'devices.read', 'devices.preview'},
          'admin': {'devices.read', 'devices.preview', 'devices.policy', 'users.manage', 'audit.read', 'facility.instruct'}}
 # facility.instruct: 강사 도구(시설 장애 넣기·되돌리기). 학생 계정은 운영자, 강사는 관리자 역할로 운영한다.
@@ -22,7 +25,12 @@ def protected(permission=None):
         @wraps(function)
         def wrapped(request, *args, **kwargs):
             if not request.user.is_authenticated:
-                audit(request, 'access', 'denied')
+                # One row a minute at most. A page left open after its session ended asks every few seconds, and
+                # anyone on the network can ask without signing in: a row each time buried the real records
+                # (a class machine wrote 970 of its 1,006 rows this way in 80 minutes, 2026-12-05).
+                since = timezone.now() - timedelta(seconds=ANONYMOUS_DENIAL_EVERY)
+                if not Audit.objects.filter(action='access', outcome='denied', actor='anonymous', at__gte=since).exists():
+                    audit(request, 'access', 'denied')
                 return JsonResponse({'error': 'authentication_required'}, status=401)
             profile = getattr(request.user, 'profile', None)
             if not profile or request.session.get('generation') != profile.generation:

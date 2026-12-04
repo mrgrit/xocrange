@@ -99,7 +99,8 @@ window.FacilityKit=(()=>{
   store.pending=store.pending.filter(p=>{const h=done.get(p.id);if(!h)return Date.now()-p.at<30000;
    if(h.status==='rejected')notice(codes[h.code]||'요청이 거절되었습니다.',true);else notice(p.label+' 적용했습니다.');return false;});}
  function accept(d){store.data=d;if(d?.state){record(d.state);settle(d.state);}for(const fn of store.listeners){try{fn(d);}catch(e){console.error(e);}}}
- async function refresh(){if(!store.active.size||document.hidden)return;try{accept(await api('facility'));}catch{}}
+ // 로그인이 끝난 화면(세션 만료 뒤 열어 둔 탭)은 묻지 않는다. 다시 로그인하면 이어진다.
+ async function refresh(){if(!store.active.size||document.hidden||!session.authenticated)return;try{accept(await api('facility'));}catch{}}
  function use(name,on){if(on)store.active.add(name);else store.active.delete(name);
   if(store.active.size&&!store.timer)store.timer=setInterval(refresh,5000);else if(!store.active.size&&store.timer){clearInterval(store.timer);store.timer=null;}}
  const subscribe=fn=>{store.listeners.add(fn);return ()=>store.listeners.delete(fn);};

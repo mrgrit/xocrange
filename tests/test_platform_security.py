@@ -53,6 +53,29 @@ def test_anonymous_changes_rejected(app,path,body):
     assert send(app,path,body).status_code==401
 
 
+def test_requests_without_a_sign_in_do_not_fill_the_audit_log(app):
+    """A page left open after its session ended asks every few seconds; so can anyone on the network. Each is
+    refused, but the audit log gets one row a minute at most (a class machine wrote 970 rows in 80 minutes)."""
+    from datetime import timedelta
+    from control import security
+    from control.models import Audit
+    Audit.objects.all().delete()
+    for _ in range(12):
+        assert app.get('/core/api/facility').status_code==401
+        assert app.get('/core/api/users').status_code==401
+    rows=Audit.objects.filter(action='access',outcome='denied',actor='anonymous')
+    assert rows.count()==1
+    # A minute later the next refusal is recorded again: the log still shows that it goes on.
+    Audit.objects.update(at=rows.first().at-timedelta(seconds=security.ANONYMOUS_DENIAL_EVERY+1))
+    assert app.get('/core/api/facility').status_code==401 and app.get('/core/api/facility').status_code==401
+    assert Audit.objects.filter(action='access',outcome='denied',actor='anonymous').count()==2
+    # A signed-in account's refusals for want of permission are still recorded each time.
+    login(app,'viewer')
+    before=Audit.objects.filter(action='authorization',outcome='denied').count()
+    assert app.get('/core/api/users').status_code==403 and app.get('/core/api/users').status_code==403
+    assert Audit.objects.filter(action='authorization',outcome='denied').count()==before+2
+
+
 @pytest.mark.parametrize('name',['viewer','operator'])
 def test_nonadmins_cannot_change_policy_or_users(app,name):
     login(app,name)
