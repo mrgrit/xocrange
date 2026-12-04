@@ -1,0 +1,178 @@
+/* xOC NetSim UI. Everything is scoped under .nsim so the editor can be mounted into other pages. */
+.nsim {
+  --bg: #eef1f4; --panel: #fff; --ink: #1c2530; --mute: #677382; --line: #d6dce3; --soft: #f5f7f9;
+  --accent: #0d7f86; --accent-ink: #fff; --sel: #f08a24;
+  --up: #23a455; --blk: #e3a008; --down: #d64545;
+  --term-bg: #10161c; --term-fg: #d5e1ea; --term-pr: #7fd3c8;
+  --grid: #d3d9e0; --wire: #56657a;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "D2Coding", "Noto Sans Mono", monospace;
+  --shadow: 0 6px 24px rgba(20, 30, 45, .18);
+  position: relative; display: flex; flex-direction: column; height: 100%; min-height: 360px; overflow: hidden;
+  background: var(--bg); color: var(--ink); outline: none;
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  .nsim {
+    --bg: #14191f; --panel: #1c232b; --ink: #e2e8ee; --mute: #93a0ad; --line: #2e3843; --soft: #222a33;
+    --accent: #2bb3ad; --accent-ink: #062224; --grid: #27303a; --wire: #8a9bb0;
+    --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  }
+}
+.nsim *, .nsim *::before, .nsim *::after { box-sizing: border-box; }
+.nsim [hidden] { display: none !important; }
+.nsim button, .nsim input, .nsim select, .nsim textarea { font: inherit; color: inherit; }
+.nsim button {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer;
+}
+.nsim button:hover:not(:disabled) { border-color: var(--accent); }
+.nsim button:disabled { opacity: .4; cursor: default; }
+.nsim button:focus-visible, .nsim input:focus-visible, .nsim select:focus-visible, .nsim textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nsim input, .nsim select, .nsim textarea { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 4px 7px; min-width: 0; }
+.nsim input[readonly] { background: var(--soft); color: var(--mute); }
+.nsim .ns-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* ---- top bar ---- */
+.ns-top { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.ns-brand { font-size: 15px; margin-right: 8px; white-space: nowrap; }
+.ns-brand b { color: var(--accent); }
+.ns-labname { width: 220px; max-width: 40vw; font-weight: 600; }
+.ns-spacer { flex: 1; }
+
+/* ---- main area ---- */
+.ns-main { flex: 1; display: flex; min-height: 0; }
+.ns-palette { width: 92px; flex: none; padding: 8px 6px; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.ns-pal-title { font-size: 11px; color: var(--mute); margin: 6px 2px 0; }
+.nsim .ns-pal-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 12px; border-color: transparent; background: transparent; }
+.nsim .ns-pal-item.on { border-color: var(--accent); background: var(--soft); }
+.ns-glyph { font-size: 20px; line-height: 30px; }
+.ns-legend { margin-top: auto; font-size: 11px; color: var(--mute); line-height: 1.9; }
+.ns-dot-k { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 3px; vertical-align: -1px; }
+.ns-dot-k.up, .ns-dot.up { background: var(--up); fill: var(--up); }
+.ns-dot-k.blk, .ns-dot.blk { background: var(--blk); fill: var(--blk); }
+.ns-dot-k.down, .ns-dot.down { background: var(--down); fill: var(--down); }
+
+.ns-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.ns-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; display: block;
+  background-image: radial-gradient(circle, var(--grid) 1.2px, transparent 1.3px);
+}
+.ns-canvas[data-tool="place"], .ns-canvas[data-tool="link"] { cursor: crosshair; }
+.ns-node { cursor: pointer; }
+.ns-halo { fill: transparent; stroke: transparent; stroke-width: 2; }
+.ns-node:hover .ns-halo { fill: var(--soft); }
+.ns-node.sel .ns-halo { stroke: var(--sel); fill: color-mix(in srgb, var(--sel) 12%, transparent); }
+.ns-node.pick .ns-halo { stroke: var(--accent); stroke-dasharray: 4 3; }
+.ns-label { text-anchor: middle; font-size: 12px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.ns-link { cursor: pointer; }
+.ns-hit { stroke: transparent; stroke-width: 14; }
+.ns-wire { stroke: var(--wire); stroke-width: 2; }
+.ns-link.serial .ns-wire { stroke: #c0392b; stroke-dasharray: 7 4; }
+.ns-link.sel .ns-wire { stroke: var(--sel); stroke-width: 3.5; }
+.ns-link.hot .ns-wire { stroke: var(--accent); stroke-width: 4; stroke-dasharray: 10 6; animation: ns-flow .6s linear infinite; }
+@keyframes ns-flow { to { stroke-dashoffset: -16; } }
+.ns-dot { stroke: var(--bg); stroke-width: 1.5; }
+.ns-port { font: 10px var(--mono); fill: var(--mute); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.ns-rubber { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
+
+.ns-empty { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); color: var(--mute); text-align: center; pointer-events: none; max-width: 80%; }
+.ns-zoom { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; }
+.nsim .ns-zoom button { width: 30px; height: 30px; padding: 0; }
+.ns-hint, .ns-toast { position: absolute; left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 16px; font-size: 12px; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.ns-hint { top: 10px; background: var(--accent); color: var(--accent-ink); }
+.ns-toast { bottom: 12px; background: var(--ink); color: var(--bg); box-shadow: var(--shadow); z-index: 5000; }
+
+/* ---- popups ---- */
+.ns-pop { position: absolute; z-index: 4000; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 6px; max-width: 300px; }
+.ns-pop-title { font-size: 11px; color: var(--mute); margin: 0 2px 4px; }
+.ns-ports { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; max-height: 230px; overflow-y: auto; }
+.nsim .ns-ports button { font: 11px var(--mono); padding: 3px 2px; }
+.ns-menu { display: flex; flex-direction: column; min-width: 120px; }
+.nsim .ns-menu button { border: 0; text-align: left; padding: 5px 10px; background: transparent; }
+.nsim .ns-menu button:hover { background: var(--soft); }
+.ns-rename { display: flex; flex-wrap: wrap; gap: 4px; }
+.ns-rename .ns-pop-title { width: 100%; }
+.ns-rename input { width: 150px; }
+
+/* ---- floating windows ---- */
+.ns-wins { position: absolute; inset: 0; pointer-events: none; }
+.ns-win {
+  position: absolute; pointer-events: auto; display: flex; flex-direction: column;
+  width: min(680px, calc(100% - 16px)); height: min(420px, calc(100% - 24px)); min-width: 260px; min-height: 180px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow); resize: both; overflow: hidden;
+}
+.ns-win-bar { display: flex; align-items: center; padding: 5px 6px 5px 12px; cursor: move; background: var(--soft); border-bottom: 1px solid var(--line); touch-action: none; user-select: none; }
+.ns-win-title { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsim .ns-x { border: 0; background: transparent; font-size: 18px; line-height: 1; padding: 2px 8px; }
+.ns-tabs { display: flex; gap: 2px; padding: 4px 8px 0; border-bottom: 1px solid var(--line); }
+.nsim .ns-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 4px 10px; }
+.nsim .ns-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 600; }
+.ns-win-body { flex: 1; min-height: 0; display: flex; }
+.ns-win-body > * { flex: 1; min-width: 0; }
+.ns-pane { overflow: auto; padding: 12px; }
+.ns-form h4 { margin: 12px 0 4px; font-size: 13px; }
+.ns-form h4:first-child { margin-top: 0; }
+.ns-field { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; margin: 6px 0; max-width: 380px; }
+.ns-field > span { color: var(--mute); }
+.ns-row { display: flex; align-items: center; gap: 12px; margin: 6px 0; flex-wrap: wrap; }
+.ns-msg-line { color: var(--mute); font-size: 12px; }
+.ns-msg-line.err { color: var(--down); }
+.ns-switch, .ns-check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.nsim .ns-mini { padding: 1px 7px; font-size: 12px; }
+.ns-scroll-x { overflow-x: auto; }
+.ns-table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+.ns-table th, .ns-table td { border-bottom: 1px solid var(--line); padding: 3px 5px; text-align: left; white-space: nowrap; }
+.ns-table th { color: var(--mute); font-weight: 500; }
+.ns-table input { width: 100%; min-width: 60px; }
+
+/* ---- terminal ---- */
+.ns-term { background: var(--term-bg); color: var(--term-fg); font: 12.5px/1.35 var(--mono); padding: 8px 10px; overflow: auto; cursor: text; }
+.ns-term-out { white-space: pre; }
+.ns-term-row { display: flex; white-space: pre; }
+.ns-term-pr { color: var(--term-pr); }
+.nsim .ns-term-in { flex: 1; background: transparent; border: 0; padding: 0; color: inherit; font: inherit; outline: none; caret-color: var(--term-pr); border-radius: 0; }
+.nsim .ns-term-in:focus-visible { outline: none; }
+
+/* ---- AI panel ---- */
+/* ---- task text ---- */
+.ns-notes { width: 320px; flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); min-height: 0; }
+.ns-notes.closed { display: none; }
+.ns-notes-head { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--line); }
+.ns-notes-text { flex: 1; overflow-y: auto; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.ns-notes-text.empty { color: var(--mute); }
+.nsim .ns-notes-edit { flex: 1; margin: 8px; resize: none; line-height: 1.6; }
+.ns-notes-tab.float { position: absolute; right: 10px; top: 10px; }
+.ns-notes-tab.float + .ns-ai-tab.float { top: 44px; }
+@media (max-width: 700px) { .ns-notes { position: absolute; inset: 0; width: auto; z-index: 5900; } }
+
+.ns-ai { width: 330px; flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); min-height: 0; }
+.ns-ai.closed { display: none; }
+.ns-ai-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--line); }
+.ns-ai-body { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 8px; gap: 6px; }
+.ns-ai-set summary { cursor: pointer; color: var(--mute); }
+.ns-ai-set .ns-field { grid-template-columns: 70px 1fr; margin: 4px 0; }
+.ns-ai-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 80px; }
+.ns-msg { padding: 6px 9px; border-radius: 8px; white-space: pre-wrap; word-break: break-word; max-width: 95%; }
+.ns-msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-ink); }
+.ns-msg.bot { align-self: flex-start; background: var(--soft); }
+.ns-msg.err { background: color-mix(in srgb, var(--down) 14%, transparent); color: var(--down); }
+.ns-msg.sys { align-self: center; color: var(--mute); font-size: 12px; }
+.ns-tool { font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; }
+.ns-tool summary { cursor: pointer; color: var(--mute); }
+.ns-tool pre { margin: 4px 0; max-height: 200px; overflow: auto; font: 11px var(--mono); white-space: pre-wrap; }
+.ns-tool pre.res { border-top: 1px dashed var(--line); padding-top: 4px; }
+.ns-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.nsim .ns-chips button { font-size: 12px; border-radius: 14px; padding: 2px 9px; }
+.ns-ai-input textarea { width: 100%; resize: vertical; }
+.ns-ai-input .ns-row { justify-content: flex-end; gap: 6px; margin: 4px 0 0; }
+.ns-ai.busy .ns-chips button { pointer-events: none; opacity: .5; }
+.ns-ai-tab.float { position: absolute; right: 10px; top: 10px; }
+
+/* ---- narrow screens ---- */
+@media (max-width: 700px) {
+  .ns-main { flex-direction: column; }
+  .ns-palette { width: auto; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; padding: 4px; }
+  .ns-pal-title, .ns-legend { display: none; }
+  .nsim .ns-pal-item { min-width: 64px; }
+  .ns-ai { position: absolute; inset: 0; width: auto; z-index: 6000; }
+  .ns-labname { width: 140px; }
+}

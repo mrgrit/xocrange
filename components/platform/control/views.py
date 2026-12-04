@@ -95,6 +95,8 @@ def session_data(request):
         result['cloud'] = not p.must_change_password and cloud_access() is not None
         from .workspace import terminal_targets
         result['terminal'] = [] if p.must_change_password else terminal_targets()
+        from . import netsim
+        result['netsim'] = not p.must_change_password and netsim.available()
         from . import notes
         result['note_assist'] = not p.must_change_password and notes.offered()
     return result

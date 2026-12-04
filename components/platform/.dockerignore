@@ -7,5 +7,7 @@
 !wsgi.py
 !control/
 !control/**
+!netsim/
+!netsim/**
 **/__pycache__
 **/*.pyc

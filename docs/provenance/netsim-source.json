@@ -1,0 +1,40 @@
+{
+ "what": "Network simulator (routers, switches, PCs with an IOS-style command line) shown in the Core page",
+ "source": "https://github.com/mrgrit/xocrange_network",
+ "commit": "243fb70dde0c9e006187afee0ef8165294adfda3",
+ "author": "mrgrit (the owner's own work, written from public standards; see the source README)",
+ "copied": [
+  "src/engine/acl.js",
+  "src/engine/forward.js",
+  "src/engine/l2.js",
+  "src/engine/l3.js",
+  "src/host/hostcli.js",
+  "src/index.js",
+  "src/ios/cli.js",
+  "src/ios/config.js",
+  "src/ios/grammar.js",
+  "src/ios/help.js",
+  "src/ios/runconfig.js",
+  "src/ios/secrets.js",
+  "src/ios/show.js",
+  "src/model.js",
+  "src/network.js",
+  "src/util/ip.js",
+  "web/netsim.css",
+  "web/ui/app.js",
+  "web/ui/canvas.js",
+  "web/ui/dom.js",
+  "web/ui/embed-api.js",
+  "web/ui/icons.js",
+  "web/ui/terminal.js",
+  "web/ui/windows.js"
+ ],
+ "changed_on_the_way": "labs/*.json: the `checks` list is removed",
+ "left_out": {
+  "src/grader/": "grading belongs to the Assessor module (M15)",
+  "src/agent/ and web/ui/assistant.js": "calls a model; belongs to an AI module",
+  "tools/, test/, web/index.html, web/embed.html": "not needed; the Core page is components/platform/netsim/index.html"
+ },
+ "how": "python3 scripts/vendor-netsim.py <checkout>",
+ "verify": "python3 scripts/vendor-netsim.py --check"
+}

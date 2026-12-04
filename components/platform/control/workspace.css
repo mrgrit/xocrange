@@ -34,3 +34,5 @@
 .terminal-docked .content{padding-bottom:min(48vh,480px)}
 .terminal-docked.terminal-wide .content{padding-bottom:min(74vh,840px)}
 button.workspace-link{background:none;border:0;cursor:pointer;padding:0}
+.netsim-panel{display:flex;flex-direction:column;overflow:hidden}
+.netsim-frame{display:block;width:100%;height:calc(100vh - 230px);min-height:520px;border:0;background:#f4f6fa}

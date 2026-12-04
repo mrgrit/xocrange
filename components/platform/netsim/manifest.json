@@ -1,0 +1,41 @@
+{
+ "schema_version": "xoc.netsim-manifest/0.1.0",
+ "source": "https://github.com/mrgrit/xocrange_network",
+ "commit": "243fb70dde0c9e006187afee0ef8165294adfda3",
+ "excluded": [
+  "src/grader/",
+  "src/agent/",
+  "web/ui/assistant.js"
+ ],
+ "files": {
+  "core/boot.js": "7a4161d9d68daf6dce54b83bb5434da1e30bfe9dd3e07d7f1b48bc142efa9ddf",
+  "core/page.css": "943cd248544ffbb60da3c720cb875956087955fc1012b5c7a7988633d1b47453",
+  "index.html": "29ea555abdfe05d4148dc39720b5265680f64fe7d7b02e4c874a2607a540976c",
+  "labs/index.json": "5e7c16e9dfac96482393706323e62522f8172ae1b7f902453ce113b39d7ae86e",
+  "labs/skills-2026.json": "57555adec1471b059d6a077d93ce769c55f9be2ddd659fcf4cd92a1bf7957c06",
+  "src/engine/acl.js": "9909052c06839ad4452a581539494a2fd24c82b149e883cc3f0a829aa404d0d8",
+  "src/engine/forward.js": "d35f6b5e4261189eff75c76043da6bddc2763aa7a3bd8d87a29eed035cc44eb1",
+  "src/engine/l2.js": "3412d431f3bd3a8dcaf988a75a1475ea7b5475fc02365d0848e2a10a6ebba4ee",
+  "src/engine/l3.js": "a2320f3f021c0e12346d9ebdeea407b403212534f37732f3120d52459af3525e",
+  "src/host/hostcli.js": "04b2204783dff08d4a99b6a6a92d1c4c1d763ee8bba91208f31d135c05937673",
+  "src/index.js": "10768a5afe48bef377d87c54bb4a3b1e93b134040108016cd957d2b3f78d9a9b",
+  "src/ios/cli.js": "ab92890b73ab5690865c9f5bb21f07d29d7d29e52841c9402960977e4f3295b0",
+  "src/ios/config.js": "3856501930288c982f1d28cc96178c2283a56441211b0d8c40e8c51f5f967e75",
+  "src/ios/grammar.js": "33b059e5545f8f12ced39e357f560a69ff361ebe165b0ef248df3c87eb30afbf",
+  "src/ios/help.js": "8985da1b6af7f404d60d202d8b75355b3e2f516cccf15cf1c3c23154266230c9",
+  "src/ios/runconfig.js": "7d68d440e74f9182c659f544a1fc2d647da12b99c93827a4b036d0649f3f4634",
+  "src/ios/secrets.js": "24cfa98132446e243c1aa70161b3553ae0263a7f524f8567a50529904abfc869",
+  "src/ios/show.js": "52696afcc7cb338b7f7b8a19f7b3c0581957520fdfc237665d3baa140731b840",
+  "src/model.js": "0097411bfe08a63efdd0dd08e37fb3ffa4306f701db382ad19662d27df467107",
+  "src/network.js": "e27f65c26f8485641625aa287232f9a262fd25f0691d7fd280b3c54df4347527",
+  "src/util/ip.js": "c50fd805368548088168a7f8365322acb0af4914f245f4c171d7bc8696a5d1bb",
+  "web/netsim.css": "dd52ab7681b17ba41e4994ca48e23504b8103237610bf352726b7c589a747d46",
+  "web/ui/app.js": "11bc90caf5e3569875955eaafa5321523364d0ff945cacfd305e947810e0c9e9",
+  "web/ui/canvas.js": "ad34fbeef4e01ab4cafedeb82aab02737055df1f65427e279474998adafaca43",
+  "web/ui/dom.js": "d4ba517cccb63342ce3cfc5eaa0c56c6b09c142b8af9d0b6a17b539348872358",
+  "web/ui/embed-api.js": "c342b741e145183aa813db97f50f3f6f87ff4a1201cebdb67b92a1f5b0cc4a5c",
+  "web/ui/icons.js": "47ccef239d51d13b41076723146ea1959b64ccdfc9fef119996106c479417f7f",
+  "web/ui/terminal.js": "40b713ea47319a4dc6e937fc2e48914c16c40fbed35bed3827aca89fd7d45916",
+  "web/ui/windows.js": "6edf481a6bf72d6cfe8effe9ed67825867dcd90aadb4bdfb170835ed4d126eb8"
+ }
+}

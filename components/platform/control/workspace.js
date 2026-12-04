@@ -11,7 +11,7 @@ function workspaceNavigation(){
  // Installed modules bring their own entry (C4 panel on its component-owned route).
  // The practice cloud runs on the school's server, not in this Core: its entry sits beside the installed modules (ADR 0015 §3).
  fill('module-nav',navigation.filter(p=>p.route.startsWith('/core/#module/')).map(p=>`<a href="${esc(p.route.slice(6))}" title="${esc(p.title)}">${icon('grid')}<span>${esc(p.title)}</span></a>`).concat(session.cloud?[`<button data-nav="cloud" title="클라우드 실습" aria-label="클라우드 실습">${icon('cloud')}<span>클라우드 실습</span></button>`]:[]),'module-caption');
- $('devices-nav').hidden=!(session.consoles||[]).length;
+ $('devices-nav').hidden=!(session.consoles||[]).length;$('netsim-nav').hidden=!session.netsim;
  const first=navigation.find(p=>p.id==='datacenter');
  document.querySelector('.brand').href=first?.route||'#lab';
 }

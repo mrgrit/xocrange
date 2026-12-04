@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, console, workspace, datacenter, academy, facility, notes
+from . import views, console, workspace, datacenter, academy, facility, notes, netsim
 
 urlpatterns = [path('core/api/datacenter', datacenter.endpoint),
                path('core/api/academy', academy.catalog),
@@ -25,6 +25,7 @@ urlpatterns = [path('core/api/datacenter', datacenter.endpoint),
                path('core/api/library', workspace.library), path('core/api/library/<slug:article>', workspace.library),
                path('core/api/console/<str:device>', console.endpoint),
                path('core/api/console/<str:device>/<str:action>', console.endpoint), path('core/', views.page), path('core/assets/<str:name>', views.asset),
+               path('core/netsim/', netsim.serve), path('core/netsim/<path:name>', netsim.serve),
                path('core/api/session', views.session), path('core/api/login', views.sign_in),
                path('core/api/logout', views.sign_out), path('core/api/password', views.change_password),
                path('core/api/users', views.users), path('core/api/audit', views.audits),

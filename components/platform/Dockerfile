@@ -5,6 +5,7 @@ COPY requirements.lock /app/requirements.lock
 RUN pip install --no-cache-dir --require-hashes -r /app/requirements.lock
 COPY health.py start.py settings.py wsgi.py /app/
 COPY control /app/control
+COPY netsim /app/netsim
 USER 65532:33
 EXPOSE 8080
 CMD ["python", "-B", "/app/start.py"]
