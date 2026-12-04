@@ -1,9 +1,15 @@
 """Pull this Core's practice-cloud records from the school's Range Control (ADR 0015 §4): audit records, and the
 VPC flow log records and Network Firewall alerts the learner turned on.
 
-The practice cloud (M20) runs on a class server, not in this Core. Range Control hands an enrolled Core the
-records of the accounts held by the learner assigned to it; the Core asks with its range certificate, over the same
-mutual-TLS gateway as license renewal, and keeps the cursor. Nothing is pushed into the Core.
+The practice cloud (M20) is never part of Core. Where it runs is one of two places (ADR 0015):
+
+- on a class server shared by the class: Range Control hands an enrolled Core the records of the accounts held by
+  the learner assigned to it; the Core asks with its range certificate, over the same mutual-TLS gateway as license
+  renewal, and keeps the cursor;
+- on this Core's own machine, for its one learner (`cloud_local.py`, Live Fire license or above): the Core reads
+  the cloud's administration API on the loopback instead. When there is one, it takes the place of the school's.
+
+Either way the Core pulls; nothing is pushed into it.
 
 Everything in the reply is untrusted input: the shape is checked here and every record again by the C1 normalizer
 (`cloud_events.py`). tenant_id/range_id of the resulting events come from this collector's identity.
@@ -81,6 +87,12 @@ _ACCOUNT = re.compile(r'[0-9]{12}\Z')
 _USER = re.compile(r'[A-Za-z0-9+=,.@_-]{1,64}\Z')
 
 
+def _local():
+    """This Core's own practice cloud, when it has one: it then takes the place of the school's shared cloud."""
+    from . import cloud_local
+    return cloud_local.settings()
+
+
 def access(credentials=None, fetch=None, now=None):
     """The document the platform shows on its practice-cloud page, or None when this Core is not enrolled or the
     school's Range Control has no such answer (then there is no menu entry).
@@ -91,15 +103,27 @@ def access(credentials=None, fetch=None, now=None):
     """
     from datetime import datetime, timezone
     credentials = credentials or LIVEFIRE_CREDENTIALS
-    if not enrolled(credentials):
+    local = _local() if fetch is None else None
+    if local is None and not enrolled(credentials):
         return None
     document = {'schema_version': ACCESS_DOCUMENT, 'observed_at': (now or datetime.now(timezone.utc)).isoformat()}
+    if local:
+        document['local'] = True                    # the cloud is on this Core's own machine (ADR 0015, 2026-12-04)
     try:
-        reply = (fetch or (lambda c: _get(c, '/v1/range/cloud', 'xoc-cloud-access/1', timeout=5, limit=65536)))(credentials)
+        if local:
+            from . import cloud_local
+            reply = cloud_local.fetch_access(local)
+        else:
+            reply = (fetch or (lambda c: _get(c, '/v1/range/cloud', 'xoc-cloud-access/1', timeout=5, limit=65536)))(credentials)
     except XocError as exc:
         if exc.code == 'cloud_feed_absent':
             return None
-        return {**document, 'state': 'unreachable' if exc.code == 'range_control_unreachable' else 'refused'}
+        state = 'unreachable' if exc.code in ('range_control_unreachable', 'cloud_unreachable') else 'refused'
+        if local:                                   # its addresses are this Core's own settings: shown also while it is down
+            from . import cloud_local
+            return {**document, **cloud_local.reach(local), 'state': state, 'connected': True, 'linked': False,
+                    'endpoint_url': local['endpoint_url'], 'console_url': local['console_url'], 'credentials_url': None, 'accounts': []}
+        return {**document, 'state': state}
     if not isinstance(reply, dict) or reply.get('schema') != ACCESS_SCHEMA or not isinstance(reply.get('accounts'), list):
         return {**document, 'state': 'refused'}
     url = lambda name: reply[name] if isinstance(reply.get(name), str) and _URL.match(reply[name]) else None
@@ -108,6 +132,9 @@ def access(credentials=None, fetch=None, now=None):
                 for a in reply['accounts'][:20]
                 if isinstance(a, dict) and isinstance(a.get('account_id'), str) and _ACCOUNT.match(a['account_id'])
                 and isinstance(a.get('user_name'), str) and _USER.match(a['user_name'])]
+    if local:
+        from . import cloud_local
+        document.update(cloud_local.reach(local))   # how the learner's PC reaches it: hosts line, route, CA certificate
     return {**document, 'state': 'ready', 'connected': reply.get('connected') is True, 'linked': bool(accounts),
             'endpoint_url': url('endpoint_url'), 'console_url': url('console_url'), 'credentials_url': url('credentials_url'),
             'accounts': accounts}
@@ -126,7 +153,8 @@ def refresh_access(target, publish, credentials=None, fetch=None, now=None):
         age = (now - datetime.fromisoformat(previous['observed_at'])).total_seconds()
         if previous.get('schema_version') != ACCESS_DOCUMENT:
             previous = None
-        elif enrolled(credentials) and 0 <= age < ACCESS_SECONDS - 5:
+        elif (enrolled(credentials) or (fetch is None and _local())) and 0 <= age < ACCESS_SECONDS - 5 \
+                and bool(previous.get('local')) == bool(fetch is None and _local()):
             return 'fresh'
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         previous = None
@@ -134,7 +162,7 @@ def refresh_access(target, publish, credentials=None, fetch=None, now=None):
     if value is None:
         target.unlink(missing_ok=True)
         return 'absent'
-    if value['state'] != 'ready' and previous:
+    if value['state'] != 'ready' and previous and bool(previous.get('local')) == bool(value.get('local')):
         value = {**{k: v for k, v in previous.items() if k not in ('observed_at', 'state')}, **value}
     publish(value)
     return value['state']
@@ -162,13 +190,21 @@ def _raw(item):
     return raw, 'item:' + hashlib.sha256(raw).hexdigest()
 
 
-def pull(store, credentials=None, fetch=fetch):
+def pull(store, credentials=None, fetch=None):
     """One pull. Returns the source's health: 'ready' (records can arrive), 'awaiting-file' (no cloud account is
-    linked to this Core yet, or the school has no practice cloud), or None when this Core is not enrolled."""
+    linked to this Core yet, or the school has no practice cloud), or None when this Core is not enrolled and has
+    no practice cloud of its own. A Core with its own cloud reads that one, not the school's."""
     credentials = credentials or LIVEFIRE_CREDENTIALS
-    if not enrolled(credentials):
+    local = _local() if fetch is None else None
+    if local:
+        from . import cloud_local
+        fetch = lambda _credentials, after: cloud_local.fetch_events(local, after, LIMIT, tuple(KINDS.split(',')))
+    elif not enrolled(credentials):
         return None
+    fetch = fetch or globals()['fetch']
     state = store.cursor(CURSOR) or {'after': ''}
+    if not local and state['after'].startswith('local:'):
+        state = {'after': ''}                       # a position in a cloud this Core no longer has means nothing to Range Control
     reply = {}
     for _ in range(PAGES):
         reply = _checked(fetch(credentials, state['after']))

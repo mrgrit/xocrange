@@ -560,8 +560,9 @@ class Collector:
                 self._cloud_state = cloud_pull.pull(self.store)
                 self._cloud_next = time.monotonic() + cloud_pull.INTERVAL
             except XocError as exc:
-                away = exc.code in ('range_control_unreachable', 'cloud_feed_absent')
-                self._cloud_state = 'offline' if exc.code == 'range_control_unreachable' else 'awaiting-file' if exc.code == 'cloud_feed_absent' else exc.code
+                gone = exc.code in ('range_control_unreachable', 'cloud_unreachable')       # the school's server, or this Core's own cloud
+                away = gone or exc.code == 'cloud_feed_absent'
+                self._cloud_state = 'offline' if gone else 'awaiting-file' if exc.code == 'cloud_feed_absent' else exc.code
                 self._cloud_next = time.monotonic() + (cloud_pull.RETRY if away else cloud_pull.INTERVAL)
             except (OSError, ValueError) as exc:
                 self._cloud_state, self._cloud_next = 'collection_failed', time.monotonic() + cloud_pull.INTERVAL

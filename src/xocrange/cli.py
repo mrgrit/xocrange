@@ -77,6 +77,9 @@ def parser():
     modules.add_argument('--from', dest='source_dir', type=Path, help='credentials: directory with range-control.url, client.crt, client.key, ca.crt')
     modules.add_argument('--registry', help='login: paid module registry host[:port]; the active license is the credential')
     modules.add_argument('--ca', type=Path, help='login: CA certificate of a registry that has no public certificate')
+    cloud = commands.add_parser('cloud', help="The practice cloud on this Core's own machine (Live Fire license or above)")
+    cloud.add_argument('action', choices=['install', 'status', 'credentials'])
+    cloud.add_argument('--package', type=Path, help='install: folder of the practice cloud package')
     evidence = commands.add_parser('evidence', help='Read-only evidence socket for entitled modules (ADR-0008)')
     evidence.add_argument('action', choices=['serve'])
     backup = commands.add_parser('backup', help='Consistent private backup, verification and transactional restore')
@@ -175,6 +178,23 @@ def run(args):
         from .operations import operation_lock
         with operation_lock():
             return manage(args.root, args.action, file=args.file, key_id=args.key_id, institution=args.institution, range_id=args.range_id)
+    if args.command == 'cloud':
+        from . import cloud_local
+        if args.action == 'status':
+            return cloud_local.status()
+        if args.action == 'credentials':
+            return cloud_local.credentials()
+        if not args.package:
+            raise XocError('usage', 'xoc cloud install --package <folder>')
+        from .entitlements import grant, learner_domain
+        from .operations import operation_lock
+        from .platform_setup import STATE
+        from .ui_setup import private_json
+        license = grant(args.root)
+        tier = license['tier'] if license and not license['expired'] else 'community'
+        with operation_lock():
+            return cloud_local.install(args.root, args.package, private_json(STATE/'credentials.json')['public_host'],
+                                       learner_domain(args.root), tier)
     if args.command == 'platform':
         from .platform_setup import STATE
         from .ui_setup import private_json
@@ -182,7 +202,12 @@ def run(args):
         if args.action == 'targets':
             from .operations import installed
             from .entitlements import learner_domain
-            return learner_targets(args.root, installed()['selected'], secret['public_host'], learner_domain(args.root))
+            value = learner_targets(args.root, installed()['selected'], secret['public_host'], learner_domain(args.root))
+            from . import cloud_local
+            cloud = cloud_local.status()
+            if cloud.get('hosts_line'):               # this Core's own practice cloud: its name, and the route to its instances
+                value['cloud'] = {k: cloud[k] for k in ('endpoint_url', 'console_url', 'hosts_line', 'route', 'ca_certificate')}
+            return value
         result = {'url':'https://'+secret['public_host']+'/core/', 'username':'admin', 'password':secret.get('admin_password',secret['bootstrap_password']), 'ca_certificate':'/etc/xocrange/ca.crt', 'note':'Initial credentials; if changed in the UI, use the password you chose.'}
         if secret.get('office_password'):
             from .operations import installed

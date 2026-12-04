@@ -228,6 +228,20 @@ def test_practice_cloud_page_shows_addresses_and_account_names_only(app,registry
     for broken in ('{',json.dumps(dict(document,schema_version='other')),json.dumps(dict(document,state='x')),json.dumps(dict(document,accounts='x'))):
         path.write_text(broken)
         assert app.get('/core/api/cloud').status_code==404 and app.get('/core/api/session').json()['cloud'] is False
+    # The cloud on this Core's own machine (ADR 0015, 2026-12-04): what the learner's PC needs is shown, nothing secret.
+    path.write_text(json.dumps(document))
+    assert app.get('/core/api/cloud').json()['local'] is False and 'hosts_line' not in app.get('/core/api/cloud').json()
+    authority='-----BEGIN CERTIFICATE-----\nMIIBexample\n-----END CERTIFICATE-----\n'
+    own=dict(document,local=True,credentials_url=None,hosts_line='192.0.2.11 cloud.core2.lab',route='198.18.0.0/16 via 192.0.2.11',
+             ca_certificate=authority,admin_token='never-shown-either')
+    path.write_text(json.dumps(own))
+    shown=app.get('/core/api/cloud').json()
+    assert shown['local'] is True and shown['credentials_url'] is None and shown['ca_certificate']==authority
+    assert (shown['hosts_line'],shown['route'])==('192.0.2.11 cloud.core2.lab','198.18.0.0/16 via 192.0.2.11')
+    assert 'never-shown' not in json.dumps(shown)
+    path.write_text(json.dumps(dict(own,ca_certificate='<script>alert(1)</script>',hosts_line=5)))
+    shown=app.get('/core/api/cloud').json()
+    assert shown['ca_certificate'] is None and shown['hosts_line'] is None                                          # only a certificate and text pass
 
 
 def test_license_page_is_for_administrators(app,registry_files,issuer,tmp_path,monkeypatch):

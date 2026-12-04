@@ -1,6 +1,7 @@
 """Authenticated C4/C5 readers; the web process has no Docker or host access."""
 from datetime import datetime, timezone
 import json
+import re
 from pathlib import Path
 from django.conf import settings
 from django.http import JsonResponse
@@ -163,9 +164,9 @@ CLOUD_FRESH_SECONDS = 300      # the host observer asks Range Control once a min
 
 
 def cloud_access():
-    """Where the school's practice cloud is (ADR 0015 §3), as the host observer last read it from Range Control.
-    None when this Core is not enrolled or the school runs no practice cloud: then there is no menu entry.
-    The document never holds access keys or passwords."""
+    """Where the practice cloud is (ADR 0015 §3), as the host observer last read it: from this Core's own machine when
+    it runs one (`local`), otherwise from the school's Range Control. None when there is neither: then there is no
+    menu entry. The document never holds access keys or passwords."""
     try:
         value = document('CLOUD_FILE', '/run/xoc-observation/cloud.json')
         if value.get('schema_version') != 'xoc.cloud-access/0.1.0' or value.get('state') not in ('ready', 'unreachable', 'refused'):
@@ -177,9 +178,17 @@ def cloud_access():
         return None                                 # the school's server has no practice cloud, or it is not known yet
     text = lambda name: value[name] if isinstance(value.get(name), str) and len(value[name]) <= 300 else None
     accounts = [{k: str(a.get(k, ''))[:80] for k in ('class', 'account_id', 'user_name')} for a in value['accounts'][:20] if isinstance(a, dict)]
-    return {'state': value['state'] if 0 <= age <= CLOUD_FRESH_SECONDS else 'stale', 'observed_at': value['observed_at'],
-            'endpoint_url': text('endpoint_url'), 'console_url': text('console_url'), 'credentials_url': text('credentials_url'),
-            'accounts': accounts}
+    result = {'state': value['state'] if 0 <= age <= CLOUD_FRESH_SECONDS else 'stale', 'observed_at': value['observed_at'],
+              'endpoint_url': text('endpoint_url'), 'console_url': text('console_url'), 'credentials_url': text('credentials_url'),
+              'accounts': accounts, 'local': value.get('local') is True}
+    if result['local']:
+        # The cloud runs on this Core's own machine (ADR 0015, 2026-12-04): what the learner's PC needs to reach it.
+        # Public values only; the access key and the console password are printed on the machine by `xoc cloud credentials`.
+        authority = value.get('ca_certificate')
+        pem = isinstance(authority, str) and len(authority) <= 4000 and re.fullmatch(
+            r'-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+-----END CERTIFICATE-----\n?', authority)
+        result.update(hosts_line=text('hosts_line'), route=text('route'), ca_certificate=authority if pem else None)
+    return result
 
 
 @require_GET
