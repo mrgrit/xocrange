@@ -76,6 +76,7 @@ sudo xoc siem credentials        # SIEM 대시보드: https://서버주소/siem/
 | 방화벽·IPS·WAF 정책 보기·바꾸기 | Core → 장비 콘솔(`#fw`, `#ips`, `#waf`). 적용하려면 관리자가 **접근 제어 → 쓰기 허용**을 켠다 |
 | 공격·차단 로그 분석 | SIEM 대시보드(`/siem/`) 또는 `sudo xoc siem query --source suricata --confirmed` |
 | 교재와 실습 노트 | Core → 아카데미(6층). 차시마다 실습 노트가 자동 저장된다 |
+| 공격 실습 단말·업무용 PC에서 명령 실행 | Core 화면 위쪽의 **웹 터미널**(화면 아래에 뜨고 다른 화면으로 옮겨도 남는다. 연결이 끊겨도 30분 안에는 하던 셸로 돌아온다). SSH 프로그램으로 붙으려면 Core → 실습 환경의 접속 명령. 기존 설치본에는 `sudo xoc module add web-terminal`로 추가한다 |
 
 장비 정책 변경은 미리보기 → 적용 순서이며, 모든 변경이 감사 기록에 남고 이전 상태로 되돌릴 수 있다.
 
