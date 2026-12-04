@@ -35,6 +35,7 @@ class Client:
         self.engine, self.project, self.user = engine, project, user
         self.credentials = private_json(state/'credentials.json')
         self.context = ssl.create_default_context(cafile=str(state/'ca.pem'))
+        self.state = state
         self.addresses = {}
 
     def address(self, service):
@@ -52,14 +53,21 @@ class Client:
         self.addresses[service]=(time.monotonic(),address)
         return address
 
-    def request(self, method, path, body=None, *, service='indexer', content_type='application/json'):
-        headers={'Authorization':'Basic '+base64.b64encode((self.user+':'+self.credentials[self.user]).encode()).decode(),
-                 'Content-Type':content_type,'osd-xsrf':'xoc-setup'}
+    def request(self, method, path, body=None, *, service='indexer', content_type='application/json', certificate=False):
+        """`certificate`: sign in to the Indexer with the installation's admin certificate instead of
+        a password. Only that identity may write a reserved account."""
+        headers={'Content-Type':content_type,'osd-xsrf':'xoc-setup'}
+        context=self.context
+        if certificate:
+            context=ssl.create_default_context(cafile=str(self.state/'ca.pem'))
+            context.load_cert_chain(str(self.state/'xoc-indexer-admin.pem'),str(self.state/'xoc-indexer-admin-key.pem'))
+        else:
+            headers['Authorization']='Basic '+base64.b64encode((self.user+':'+self.credentials[self.user]).encode()).decode()
         if body is not None and not isinstance(body,(str,bytes)):
             body=json.dumps(body)
         if isinstance(body,str):
             body=body.encode('utf-8')
-        connection=Connection(self.address(service),service,9200 if service=='indexer' else 5601,self.context)
+        connection=Connection(self.address(service),service,9200 if service=='indexer' else 5601,context)
         try:
             connection.request(method,path,body,headers)
             response=connection.getresponse()
@@ -173,6 +181,25 @@ def add_pattern_fields(client, pattern_id, fields):
     return [f['name'] for f in missing]
 
 
+def student_account(client):
+    """The shared student account of the SIEM screens: reads logs and shared dashboards, writes
+    nothing (ui_setup.reader_role). It is reserved, so nobody signed in with it can change its
+    password in the Dashboard; a reserved account is written with the admin certificate. The
+    password is the one `xoc siem credentials` shows, set again on every start."""
+    from .ui_setup import READER_ROLE, STUDENT, reader_role
+    password=client.credentials.get(STUDENT)
+    if not password:
+        return False                              # credentials from before the account: the next install adds it
+    security='/_plugins/_security/api/'
+    for path,body in ((security+'roles/'+READER_ROLE,reader_role()),
+                      (security+'internalusers/'+STUDENT,{'password':password,'backend_roles':[],'reserved':True}),
+                      (security+'rolesmapping/'+READER_ROLE,{'users':[STUDENT]})):
+        status,_=client.request('PUT',path,body,certificate=True)
+        if status not in (200,201):
+            raise XocError('siem_student_account','Cannot set up the SIEM student account ('+path.rsplit('/',2)[-2]+').')
+    return True
+
+
 def initialize(client, root, timeout=240):
     deadline=time.monotonic()+timeout
     while True:
@@ -190,6 +217,7 @@ def initialize(client, root, timeout=240):
     role=writer_role();role.pop('reserved')
     status,_=client.request('PUT','/_plugins/_security/api/roles/xoc_ingest',role)
     if status not in (200,201):raise XocError('indexer_writer_role','Cannot reconcile the ingestion role.')
+    student_account(client)
     # Preserve upstream native field mappings for the Wazuh plugin. Separate
     # namespaces prevent normalized C1 fields from replacing native alert fields.
     native=json.loads((root/'components/siem-ui/wazuh-template.json').read_text())

@@ -84,6 +84,29 @@ def writer_role():
             'allowed_actions':['indices:admin/create','indices:admin/mapping/put','indices:data/write/index*','indices:data/write/bulk*']}]}
 
 
+STUDENT = 'student'
+READER_ROLE = 'xoc_reader'
+
+
+def reader_role():
+    """What the shared student account may do in the SIEM screens: read the collected logs and
+    alerts, and read the saved objects everyone shares (dashboards, index patterns, saved
+    searches). It writes nothing: a search, the chosen columns and the time range stay in each
+    browser. Saved objects need both the index permission and the global tenant permission,
+    because the Indexer checks tenants even when the Dashboard has one tenant."""
+    return {'cluster_permissions':['cluster_composite_ops_ro'],
+            'index_permissions':[
+                {'index_patterns':['xoc-events-*','wazuh-alerts-4.x-*','wazuh-monitoring-*','wazuh-statistics-*'],
+                 'allowed_actions':['read','indices:admin/get','indices:admin/mappings/get','indices:admin/resolve/index']},
+                {'index_patterns':['.kibana','.kibana_*'],'allowed_actions':['read']}],
+            'tenant_permissions':[{'tenant_patterns':['global_tenant'],'allowed_actions':['kibana_all_read']}]}
+
+
+def class_password():
+    """A password a class can type from the board: 12 letters and digits without look-alikes (about 59 bits)."""
+    return ''.join(secrets.choice('abcdefghjkmnpqrstuvwxyz23456789') for _ in range(12))
+
+
 def dashboard_config(credentials):
     return {'server.host':'0.0.0.0','server.port':5601,'server.name':'xOC Range SIEM',
             'server.basePath':'/siem','server.rewriteBasePath':True,
@@ -235,6 +258,7 @@ def prepare(engine, project, host=None, state=STATE, root=None):
         raise XocError('unsafe_config','UI state must be private.')
     path=state/'credentials.json'
     credentials=private_json(path) if path.exists() else {name:secrets.token_urlsafe(32) for name in ('admin','kibanaserver','xoc-writer','cookie')}
+    credentials.setdefault(STUDENT, class_password())      # installations from before the student account get one here
     host=public_host(host or credentials.get('public_host') or json.loads(subprocess.check_output(['ip','-j','-4','route','get','1.1.1.1'],text=True))[0]['prefsrc'])
     credentials['public_host']=host
     write(path,json.dumps(credentials,indent=2)+'\n')

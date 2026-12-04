@@ -167,6 +167,37 @@ r.on('error',e=>process.exit(['ERR_TLS_CERT_ALTNAME_INVALID','UNABLE_TO_VERIFY_L
     finally:
         code,_,_=request(fields,'DELETE')
         checks['temporary_object_deleted']=code in (200,404)
+    # The shared student account (ui_setup.reader_role): signs in, reads logs, dashboards and the
+    # Wazuh screens, and can neither save, change a setting, delete records nor change its password.
+    if secret.get('student'):
+        # `request` uses the session in `opener`; the student's session replaces it for these checks only.
+        administrator=opener
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPSHandler(context=context),urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        try:
+            checks['student_login']=request('/siem/auth/login','POST',{'username':'student','password':secret['student']})[0]==200
+            code,_,body=request(search,'POST',{'params':{'index':'xoc-events-*','body':{'size':1,'query':{'match_all':{}}}}})
+            checks['student_reads_logs']=code==200 and json.loads(body).get('rawResponse',{}).get('hits',{}).get('total',0)>0
+            checks['student_reads_alerts']=request(search,'POST',{'params':{'index':'wazuh-alerts-*','body':{'size':1,'query':{'match_all':{}}}}})[0]==200
+            code,_,body=request('/siem/api/saved_objects/_find?type=dashboard&per_page=20')
+            checks['student_reads_dashboards']=code==200 and json.loads(body).get('total',0)>0
+            checks['student_reads_index_pattern']=request('/siem/api/saved_objects/index-pattern/xoc-events')[0]==200
+            code,_,body=request('/siem/api/saved_objects/search','POST',{'attributes':{'title':'xoc-acceptance-student'}})
+            checks['student_cannot_save']=code==403
+            if code==200:
+                opener=administrator;request('/siem/api/saved_objects/search/'+json.loads(body)['id'],'DELETE');raise RuntimeError('The student account saved an object.')
+            checks['student_cannot_change_settings']=request('/siem/api/opensearch-dashboards/settings','POST',{'changes':{'discover:sampleSize':500}})[0]==403
+            checks['student_cannot_change_password']=request('/siem/api/v1/configuration/account','POST',{'current_password':secret['student'],'password':secret['student']+'-Changed1'})[0]==403
+            checks['student_wazuh_session']=request('/siem/api/login','POST',{'idHost':'xoc','force':True})[0]==200
+            code,_,body=request('/siem/api/request','POST',{'id':'xoc','method':'GET','path':'/agents','body':{}})
+            checks['student_reads_wazuh_agents']=code==200 and b'affected_items' in body
+            # A change that would do nothing even if it were allowed: removing an access rule that does not exist.
+            code,_,body=request('/siem/api/request','POST',{'id':'xoc','method':'DELETE','path':'/security/rules?rule_ids=999999','body':{}})
+            checks['student_cannot_change_wazuh']=b'ermission' in body and b'affected_items' not in body
+            reader=Client(engine,plan['compose']['name'],user='admin');reader.user='student'
+            checks['student_cannot_delete_logs']=reader.request('POST','/xoc-events-*/_delete_by_query',{'query':{'match_none':{}}})[0]==403
+            checks['student_cannot_read_accounts']=reader.request('GET','/_plugins/_security/api/internalusers')[0]==403
+        finally:
+            opener=administrator
     client=Client(engine,plan['compose']['name'],user='admin')
     since=json.loads(Path('/var/lib/xocrange/siem-acceptance.json').read_text())['since']
     deadline=time.monotonic()+180

@@ -22,6 +22,17 @@ HTTPS 주소는 기본 `https://VM주소/siem/`다. 외부에는 80(HTTPS 리다
 
 VM 요구 조건은 웹 관제 포함 시 최소 8 GiB RAM, 기존 설치기와 동일한 amd64 Ubuntu Server 26.04다. Docker·TLS·`vm.max_map_count`·초기 사용자·매핑·기본 화면도 설치기가 준비한다. 실제 운영 부하별 자원 산정은 RC 전 별도 검증 대상이다.
 
+### 학생 계정 (2026-12-04)
+
+SIEM 화면 계정은 `admin`(전체 권한)과 `student`(읽기 전용, 여럿이 같이 쓰는 계정) 둘이다. 둘 다 `sudo xoc siem credentials`가 보여 준다.
+
+- 역할 `xoc_reader`(`ui_setup.reader_role`): `xoc-events-*`·`wazuh-alerts-4.x-*`·`wazuh-monitoring-*`·`wazuh-statistics-*` 읽기, 저장 객체 색인(`.kibana`) 읽기, 전역 테넌트 읽기(`kibana_all_read`). 쓰기 권한은 없다. Dashboard의 멀티테넌시는 꺼져 있지만 Indexer는 저장 객체 요청에 테넌트 권한을 따로 확인하므로, 색인 읽기 권한만으로는 대시보드·인덱스 패턴을 읽지 못한다(403).
+- 계정은 `reserved`로 만든다. 그래야 그 계정으로 로그인한 사람이 Dashboard에서 비밀번호를 바꾸지 못한다. `reserved` 계정은 비밀번호 로그인으로는 쓸 수 없고(REST API가 `reserved` 키를 400으로 거절), Indexer의 관리자 인증서(`xoc-indexer-admin`)로만 쓸 수 있다. `indexer.student_account`가 Core가 시작할 때마다 역할·계정·역할 연결을 그 인증서로 다시 맞춘다.
+- Wazuh 화면: Dashboard는 사용자마다 그 이름으로 Manager API에 들어간다(`run_as`). `manager_api.read_only_screens`가 Manager 접근 규칙 `xoc_student_readonly`(사용자 이름 `student`)를 Manager의 기본 `readonly` 역할에 붙인다. 규칙이 없으면 그 사용자는 Wazuh 화면에서 아무것도 읽지 못한다.
+- 비밀번호는 `credentials.json`의 `student` 값이다(글자·숫자 12자, 헷갈리는 글자 제외). 기존 설치는 다음 설치·업데이트 때 값이 생긴다.
+- 저장하지 않은 Discover 상태(검색어·시간 범위·컬럼·정렬)는 브라우저에만 있어서 같은 계정을 여럿이 써도 서로 영향을 주지 않는다. 사용자별 저장 공간(멀티테넌시)은 만들지 않았다.
+- 수용 검사(`verify-siem-ui.py`의 `student_*` 항목): 로그인, 로그·경보·대시보드·인덱스 패턴·Wazuh 에이전트 읽기, 그리고 저장·설정 변경·비밀번호 변경·Wazuh 변경·로그 삭제·계정 목록 읽기의 거부.
+
 ## 통신과 신뢰 경계
 
 ```mermaid

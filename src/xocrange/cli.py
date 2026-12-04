@@ -206,7 +206,11 @@ def run(args):
         if args.action == 'credentials':
             from .ui_setup import STATE, private_json
             secret=private_json(STATE/'credentials.json')
-            return {'url':'https://'+secret['public_host']+'/siem/','username':'admin','password':secret['admin'],'ca_certificate':'/etc/xocrange/ca.crt'}
+            result={'url':'https://'+secret['public_host']+'/siem/','username':'admin','password':secret['admin'],'ca_certificate':'/etc/xocrange/ca.crt'}
+            if secret.get('student'):
+                # The shared account for a class: reads logs and dashboards, saves and changes nothing.
+                result['student']={'username':'student','password':secret['student']}
+            return result
         if args.action == 'clear':
             from .operations import operation_lock
             from .siem_clear import clear

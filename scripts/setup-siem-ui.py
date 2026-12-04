@@ -16,7 +16,12 @@ engine=Docker(directory/'compose.yaml',plan['compose']['name'])
 if sys.argv[1]=='prepare':
     result=prepare(engine,plan['compose']['name'],sys.argv[4] if len(sys.argv)>4 and sys.argv[4] else None,root=root)
 elif sys.argv[1]=='initialize':
-    result=initialize(Client(engine,plan['compose']['name'],user='admin'),root)
+    client=Client(engine,plan['compose']['name'],user='admin')
+    result=initialize(client,root)
+    from xocrange.ui_setup import STUDENT
+    if client.credentials.get(STUDENT):
+        from xocrange.manager_api import ManagerClient, read_only_screens
+        read_only_screens(ManagerClient(engine,plan['compose']['name']),STUDENT)
 else:
     raise SystemExit('Expected prepare or initialize')
 print(json.dumps(result))

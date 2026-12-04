@@ -238,3 +238,58 @@ def test_acceptance_source_counts_are_not_cut_by_extra_producers():
     script=(ROOT/'scripts/verify-siem-ui.py').read_text()
     assert "'size':8" not in script
     assert script.count("{'terms':{'producer':list(SOURCES)}}")==1 and script.count("{'terms':{'data.producer':list(SOURCES)}}")==1
+
+
+def test_student_account_reads_and_never_writes():
+    from xocrange import ui_setup
+    role = ui_setup.reader_role()
+    actions = [a for part in role['index_permissions'] for a in part['allowed_actions']] + role['cluster_permissions']
+    assert not any('write' in a or 'delete' in a or a in ('crud', 'manage', 'indices_all', '*') for a in actions)
+    assert {p for part in role['index_permissions'] for p in part['index_patterns']} >= {'xoc-events-*', 'wazuh-alerts-4.x-*', '.kibana'}
+    assert role['tenant_permissions'] == [{'tenant_patterns': ['global_tenant'], 'allowed_actions': ['kibana_all_read']}]
+    passwords = {ui_setup.class_password() for _ in range(50)}
+    assert len(passwords) == 50 and all(len(p) == 12 and not set(p) & set('il1o0O') for p in passwords)
+
+
+def test_student_account_is_written_reserved_with_the_admin_certificate():
+    from xocrange import indexer
+
+    class Indexer:
+        credentials = {'student': 'k3m7q2xw9bnd'}
+        def __init__(self): self.calls = []
+        def request(self, method, path, body=None, **options):
+            self.calls.append((method, path, body, options)); return 200, {}
+
+    client = Indexer()
+    assert indexer.student_account(client) is True
+    assert [c[1].rsplit('/', 2)[-2:] for c in client.calls] == [['roles', 'xoc_reader'], ['internalusers', 'student'], ['rolesmapping', 'xoc_reader']]
+    assert all(c[0] == 'PUT' and c[3] == {'certificate': True} for c in client.calls)
+    assert client.calls[1][2] == {'password': 'k3m7q2xw9bnd', 'backend_roles': [], 'reserved': True}
+    assert client.calls[2][2] == {'users': ['student']}
+    old = Indexer(); old.credentials = {}                       # credentials written before the account existed
+    assert indexer.student_account(old) is False and old.calls == []
+    refused = Indexer(); refused.request = lambda *a, **k: (403, {})
+    with pytest.raises(XocError) as error: indexer.student_account(refused)
+    assert error.value.code == 'siem_student_account'
+
+
+def test_student_account_gets_the_managers_readonly_role_once():
+    from xocrange.manager_api import read_only_screens
+
+    class Manager:
+        def __init__(self): self.rules, self.posts = [], []
+        def authenticate(self): return 'token'
+        def request(self, method, path, body=None, *, token=None, basic=None):
+            assert token == 'token'
+            if method == 'GET' and path.startswith('/security/roles'):
+                return 200, {'data': {'affected_items': [{'id': 1, 'name': 'administrator'}, {'id': 2, 'name': 'readonly'}]}}
+            if method == 'GET': return 200, {'data': {'affected_items': self.rules}}
+            self.posts.append((path, body))
+            if path == '/security/rules':
+                self.rules.append({'id': 100, 'name': body['name'], 'rule': body['rule'], 'roles': []}); return 200, {'data': {'affected_items': [dict(self.rules[0])]}}
+            assert path == '/security/roles/2/rules?rule_ids=100'; self.rules[0]['roles'].append(2); return 200, {}
+
+    manager = Manager()
+    assert read_only_screens(manager, 'student') == 100
+    assert manager.posts == [('/security/rules', {'name': 'xoc_student_readonly', 'rule': {'FIND': {'user_name': 'student'}}}), ('/security/roles/2/rules?rule_ids=100', None)]
+    assert read_only_screens(manager, 'student') == 100 and len(manager.posts) == 2      # nothing more on the next start
