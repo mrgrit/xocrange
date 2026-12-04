@@ -58,13 +58,14 @@ sudo xoc license status
 ```bash
 sudo xoc module login --registry <레지스트리 주소> [--ca <레지스트리 CA 파일>]
 sudo xoc module add <모듈 ID> --package <패키지 폴더>
-sudo xoc module credentials <모듈 ID> --from /etc/xocrange/livefire/credentials
 ```
 
 - `module login`은 활성 라이선스를 자격 증명으로 공급사 레지스트리에 로그인한다. 레지스트리는
   라이선스가 허락한 모듈 이미지만, 만료 전까지만 내준다.
 - 모듈 패키지는 레지스트리 주소와 `@sha256:` 다이제스트로 이미지를 고정해야 설치된다.
-- `module credentials`는 학교 서버에 붙을 자격 증명을 모듈에 넘긴다(학교 서버와 통신하는 모듈만).
+- 수업 코드로 등록한 Core에서는 `module add`가 학교 서버에 붙을 자격 증명(등록 때 받은 것)을 모듈에 같이 넣는다(학교 서버와
+  통신하는 모듈만, 2026-12-04부터). 모듈에 이미 자격 증명이 있으면 바꾸지 않는다. 다른 자격 증명을 넣거나 다시 넣으려면
+  `sudo xoc module credentials <모듈 ID> --from <폴더>`를 쓴다. 등록하지 않고 라이선스 파일로 활성화한 Core는 이 명령을 직접 실행한다.
 - 모듈을 새 버전으로 바꿀 때는 `sudo xoc module upgrade --package <패키지 폴더>`.
 
 ## 5. 확인

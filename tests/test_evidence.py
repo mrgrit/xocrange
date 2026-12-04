@@ -274,3 +274,30 @@ def test_unchanged_health_is_not_rewritten_every_loop(tmp_path, monkeypatch):
     assert len([w for w in writes if w.startswith('INSERT')]) == 2
     assert store.db.execute("SELECT status FROM health WHERE source='fw-nftables'").fetchone()[0] == 'lagging'
     assert first
+
+
+def test_a_module_added_on_an_enrolled_core_gets_the_enrollment_credentials(tmp_path, monkeypatch):
+    """`xoc module add` on an enrolled Core hands the module the Core's Range Control credentials, so the operator does
+    not have to remember `xoc module credentials`. It never replaces credentials a module already has."""
+    from xocrange import evidence
+    enrolled, volume = tmp_path / 'enrolled', tmp_path / 'volume'
+    enrolled.mkdir(); volume.mkdir()
+    installed = []
+    result = {'compose': {'name': 'xoc-core'}}
+    monkeypatch.setattr(evidence, '_installed', lambda: (None, None, result))
+    monkeypatch.setattr(evidence, 'credential_modules', lambda found: {'m4-facility': (['m4-facility'], 10001)})
+    monkeypatch.setattr(evidence, '_volume', lambda engine, project, short: volume)
+    monkeypatch.setattr(evidence, 'install_credentials',
+                        lambda identifier, source: installed.append((identifier, Path(source))) or {'status': 'installed'})
+
+    assert evidence.enrolled_credentials('m4-facility', enrolled) is None and installed == []        # the Core is not enrolled
+    for name in evidence.CREDENTIAL_FILES[:-1]:
+        (enrolled / name).write_text('x')
+    assert evidence.enrolled_credentials('m4-facility', enrolled) is None and installed == []        # an incomplete enrollment folder
+    (enrolled / evidence.CREDENTIAL_FILES[-1]).write_text('x')
+    assert evidence.enrolled_credentials('target-dvwa', enrolled) is None and installed == []        # a module without a credentials volume
+    assert evidence.enrolled_credentials('m4-facility', enrolled) == {'status': 'installed'}
+    assert installed == [('m4-facility', enrolled)]
+    for name in evidence.CREDENTIAL_FILES:
+        (volume / name).write_text('by hand')
+    assert evidence.enrolled_credentials('m4-facility', enrolled) is None and len(installed) == 1    # what it has is kept

@@ -631,7 +631,7 @@ printf 'Optional workspaces follow the selected plan. The complete Community rel
 printf 'Core login details: sudo xoc platform credentials\n'
 if [[ -n $livefire_enrolled ]]; then
     printf 'Live Fire: enrolled as %s (targets as dvwa.%s). Classmates are reached by their own domains.\n' "$livefire_enrolled" "$livefire_enrolled"
-    printf 'Assessor module credentials: sudo xoc module credentials m15-assessor --from %s/credentials\n' "$livefire_dir"
+    printf 'Licensed modules: sudo xoc module add <id> --package <folder> (each gets the Range Control credentials of this enrollment)\n'
 fi
 if ((${#ui_selection[@]})); then
     printf 'SIEM login details: sudo xoc siem credentials\nLocal CA certificate: /etc/xocrange/ca.crt\n'

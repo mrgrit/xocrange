@@ -562,6 +562,28 @@ def install_credentials(identifier, source: Path):
     return {'status': 'installed', 'module': identifier, 'files': list(CREDENTIAL_FILES)}
 
 
+ENROLLED_CREDENTIALS = Path('/etc/xocrange/livefire/credentials')      # written by the installer when the Core enrolls
+
+
+def enrolled_credentials(identifier, source=ENROLLED_CREDENTIALS):
+    """A module added on an enrolled Core gets the Core's Range Control credentials, unless it already has some.
+
+    Without this the operator has to run `xoc module credentials <id> --from ...` after every `xoc module add`, and a
+    module added without it runs but stays disconnected from the school's Range Control. Returns what
+    `install_credentials` returns, or None when it does not apply: the Core is not enrolled, the module has no
+    credentials volume, or the volume already holds credentials (those may have been installed by hand)."""
+    source = Path(source)
+    if not all((source / name).is_file() for name in CREDENTIAL_FILES):
+        return None
+    _, engine, result = _installed()
+    if identifier not in credential_modules(result):
+        return None
+    target = _volume(engine, result['compose']['name'], f'module-{identifier}-credentials')
+    if all((target / name).exists() for name in CREDENTIAL_FILES):
+        return None
+    return install_credentials(identifier, source)
+
+
 def reload_service():
     import subprocess
     if Path('/etc/systemd/system/xocrange-evidence.service').exists():

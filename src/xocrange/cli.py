@@ -151,7 +151,11 @@ def run(args):
         value = lifecycle.change(args.root, args.action, args.identifier, args.package,
                                  args.source.absolute() if args.source else None, preview=args.preview)
         if not args.preview:
-            from .evidence import reload_service
+            from .evidence import enrolled_credentials, reload_service
+            if args.action in ('add', 'upgrade') and isinstance(value, dict):
+                given = enrolled_credentials(args.identifier)
+                if given:
+                    value['credentials'] = {'status': 'installed', 'from': 'this Core\'s Live Fire enrollment'}
             reload_service()
         return value
     if args.command == 'evidence':
