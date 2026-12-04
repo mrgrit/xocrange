@@ -13,6 +13,7 @@ requires:
 provides:
 - platform.health
 - facility-state
+- note-assist
 conflicts: []
 networks:
 - int
@@ -44,6 +45,7 @@ build_inputs:
 - control/datacenter-workspaces.js
 - control/facility-catalog.json
 - control/facility.py
+- control/notes.py
 - control/facility.js
 - control/facility-kit.js
 - control/facility-map.js

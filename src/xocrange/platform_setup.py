@@ -114,6 +114,14 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
         # Docker copies an image directory's owner onto a volume that is empty at first mount.
         # A module image that carries this path must not be able to take the directory that way.
         write(requests/'.core', b'', 0, 0o444)
+    writers = [v for v in services.values() if 'note-drafts:/run/xoc-note-drafts' in v.get('volumes', [])]
+    if writers:
+        # ADR 0017: the same two-directory channel for lab note drafts. The module owns the drafts,
+        # the platform owns the requests. Only these two containers mount the volumes.
+        uid, gid = (int(x) for x in str(writers[0]['user']).split(':'))
+        volume('note-drafts', uid, gid, 0o755)
+        requests = volume('note-requests', 65532, 65532, 0o755)
+        write(requests/'.core', b'', 0, 0o444)
     if 'office-pc' in selected:
         from .office_setup import account
         account(volume('office-config', 0), config)

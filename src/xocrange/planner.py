@@ -100,6 +100,13 @@ FACILITY_STATE = ("facility-state", "/run/xoc-facility")
 FACILITY_REQUESTS = ("facility-requests", "/run/xoc-facility-requests")
 
 
+NOTE_ASSIST = "note-assist"
+# ADR 0017: the platform writes a learner's notebook text as a request for a draft, the module that
+# holds this capability writes the draft. Files only, one direction each, as with the facility module.
+NOTE_REQUESTS = ("note-requests", "/run/xoc-note-requests")
+NOTE_DRAFTS = ("note-drafts", "/run/xoc-note-drafts")
+
+
 def evidence_volumes(identifier):
     """(volume, mount target) pairs a module receives under ADR-0008."""
     return ((f"evidence-{identifier}", "/run/xoc-evidence"), (f"module-{identifier}-credentials", "/run/xoc-module"))
@@ -302,6 +309,27 @@ def plan(root: Path, *, preset="bootstrap", include=(), without=(), allow_fixtur
                     compose['services'][name].setdefault('volumes', []).append(f'{volume}:{target}{module_mode}')
         # The school's Range Control hands this module class-wide faults (ADR 0010 §4): it needs the
         # range's client credentials, the same read-only volume evidence modules get (ADR 0008).
+        volume, target = evidence_volumes(holders[0])[1]
+        compose['volumes'][volume] = {}
+        for name, owner in owners.items():
+            mount = f'{volume}:{target}:ro'
+            if owner == holders[0] and mount not in compose['services'][name]['volumes']:
+                compose['services'][name]['volumes'].append(mount)
+    holders = [i for i in selected if NOTE_ASSIST in entries[i]["manifest"]["requires"]["capabilities"]]
+    if holders:
+        manifest = entries[holders[0]]["manifest"]
+        if len(holders) > 1 or manifest["kind"] != "module" or not manifest["commercial"]:
+            raise XocError("capability_not_permitted", "One commercial module may write lab note drafts.")
+        if 'academy-reader' not in selected:
+            raise XocError("missing_capability", "The lab note module needs the Academy.")
+        for (volume, target), module_mode, platform_mode in ((NOTE_DRAFTS, '', ':ro'), (NOTE_REQUESTS, ':ro', '')):
+            compose.setdefault('volumes', {})[volume] = {}
+            compose['services']['platform']['volumes'].append(f'{volume}:{target}{platform_mode}')
+            for name, owner in owners.items():
+                if owner == holders[0]:
+                    compose['services'][name].setdefault('volumes', []).append(f'{volume}:{target}{module_mode}')
+        # The model is at the school's Range Control: the module reaches it with the range's client
+        # credentials, the same read-only volume evidence modules get (ADR 0008).
         volume, target = evidence_volumes(holders[0])[1]
         compose['volumes'][volume] = {}
         for name, owner in owners.items():

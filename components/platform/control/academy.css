@@ -53,3 +53,12 @@
 .nb-term-fail{color:#b4233a;font-weight:600}
 .nb-term-main code{display:block;font:13px ui-monospace,Consolas,monospace;color:#2c2140;overflow-wrap:anywhere}
 .nb-term-main pre{margin:6px 0 0;font:12px ui-monospace,Consolas,monospace;color:#6a6077;white-space:pre-wrap;overflow-wrap:anywhere;max-height:5.6em;overflow:hidden}
+/* 실습 노트: AI 정리 초안 (ADR 0017) */
+#nb-assist{width:min(880px,92vw)}
+.nb-assist-notes{margin:0 0 14px 18px;padding:0;font-size:13px;line-height:1.7;color:#4a4058}
+.nb-assist-wait{font-size:14px;font-weight:600;color:#795091;margin:6px 0}
+.nb-assist-error{font-size:13px;color:#b4233a;background:#fdf1f3;border:1px solid #f3cdd4;border-radius:6px;padding:9px 12px;margin:0 0 12px}
+.nb-assist-model{font-size:11px;color:#8b7a99;margin-right:auto}
+.nb-assist-model+button{margin-left:0}
+.nb-assist-draft{max-height:60vh;overflow:auto;border:1px solid #e7dcee;border-radius:6px;padding:4px 16px}
+

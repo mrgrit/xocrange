@@ -39,7 +39,7 @@ const AcademyNotebook=(()=>{
   }).join('')}</div>`;
  }
  function render(){const d=current;if(!d)return '';
-  return `<section class="ac-notebook" id="ac-notebook"><header class="nb-head"><div><strong>나의 실습 노트</strong><small id="nb-status" role="status"></small></div><div><button class="secondary" data-nb-save="draft">지금 저장</button><button class="primary" data-nb-save="complete">작성 완료</button></div></header><p class="nb-intro">실습하며 사용한 명령, 검색식, 전체 결과, 시행착오와 해석을 기록하세요. 글과 캡처를 원하는 순서로 이어 붙일 수 있습니다.</p><div class="nb-tools" aria-label="기록 추가"><button data-nb-add="paragraph">＋ 글</button><button data-nb-add="heading">제목</button><button data-nb-add="code">명령 · 출력</button><label class="nb-file">캡처 추가<input id="nb-file" type="file" multiple accept="image/png,image/jpeg,image/webp"></label>${(session.terminal||[]).length?'<button data-nb-terminal title="웹 터미널에서 실행한 명령과 출력을 노트에 넣습니다">터미널 기록 넣기</button>':''}<button data-nb-preview>미리보기</button></div><div id="nb-blocks">${d.blocks.map((b,i)=>editBlock(d,b,i)).join('')}</div><button class="nb-append" data-nb-add="paragraph">＋ 이어서 글쓰기</button><p class="nb-hint">Ctrl+V로 캡처 붙여넣기 · 여러 이미지 선택/끌어놓기 · 순서 변경 가능</p><dialog id="nb-preview"><header><strong>실습 노트 미리보기</strong><button data-nb-close>닫기</button></header><div id="nb-preview-body"></div></dialog><dialog id="nb-terminal"><header><strong>터미널 기록 넣기</strong><button data-nb-terminal-close>닫기</button></header><div id="nb-terminal-body"></div></dialog></section>`;
+  return `<section class="ac-notebook" id="ac-notebook"><header class="nb-head"><div><strong>나의 실습 노트</strong><small id="nb-status" role="status"></small></div><div><button class="secondary" data-nb-save="draft">지금 저장</button><button class="primary" data-nb-save="complete">작성 완료</button></div></header><p class="nb-intro">실습하며 사용한 명령, 검색식, 전체 결과, 시행착오와 해석을 기록하세요. 글과 캡처를 원하는 순서로 이어 붙일 수 있습니다.</p><div class="nb-tools" aria-label="기록 추가"><button data-nb-add="paragraph">＋ 글</button><button data-nb-add="heading">제목</button><button data-nb-add="code">명령 · 출력</button><label class="nb-file">캡처 추가<input id="nb-file" type="file" multiple accept="image/png,image/jpeg,image/webp"></label>${(session.terminal||[]).length?'<button data-nb-terminal title="웹 터미널에서 실행한 명령과 출력을 노트에 넣습니다">터미널 기록 넣기</button>':''}${session.note_assist?'<button data-nb-assist title="노트의 글과 명령·출력을 AI가 읽기 좋게 정리한 초안을 받습니다">AI 정리 초안</button>':''}<button data-nb-preview>미리보기</button></div><div id="nb-blocks">${d.blocks.map((b,i)=>editBlock(d,b,i)).join('')}</div><button class="nb-append" data-nb-add="paragraph">＋ 이어서 글쓰기</button><p class="nb-hint">Ctrl+V로 캡처 붙여넣기 · 여러 이미지 선택/끌어놓기 · 순서 변경 가능</p><dialog id="nb-preview"><header><strong>실습 노트 미리보기</strong><button data-nb-close>닫기</button></header><div id="nb-preview-body"></div></dialog><dialog id="nb-assist"><header><strong>AI 정리 초안</strong><button data-nb-assist-close>닫기</button></header><div id="nb-assist-body"></div></dialog><dialog id="nb-terminal"><header><strong>터미널 기록 넣기</strong><button data-nb-terminal-close>닫기</button></header><div id="nb-terminal-body"></div></dialog></section>`;
  }
  function editBlock(d,b,i){const image=b.type==='image'?d.record?.images.find(x=>x.id===b.image_id):null;
   return `<section class="nb-block nb-${b.type}" data-nb-block="${b.id}"><div class="nb-block-tools"><small>${i+1} · ${{paragraph:'글',heading:'제목',code:'명령 · 출력',image:'캡처'}[b.type]}</small><span><button data-nb-move="-1" ${i===0?'disabled':''} aria-label="위로 이동">↑</button><button data-nb-move="1" ${i===d.blocks.length-1?'disabled':''} aria-label="아래로 이동">↓</button><button data-nb-remove aria-label="블록 삭제">×</button></span></div>${image?`<a href="${image.url}" target="_blank" rel="noopener"><img loading="lazy" width="${image.width}" height="${image.height}" src="${image.url}" alt="실습 캡처"></a>`:''}<textarea data-nb-text="${b.id}" rows="${b.type==='code'?5:2}" aria-label="${b.type==='image'?'캡처 설명':'실습 '+(b.type==='heading'?'제목':'내용')}" spellcheck="false" placeholder="${b.type==='image'?'이 화면에서 확인한 내용을 설명하세요.':b.type==='code'?'명령과 전체 출력, 로그를 붙여넣으세요.':b.type==='heading'?'구간 제목':'실습 과정과 확인한 내용을 자유롭게 기록하세요.'}">${esc(b.text)}</textarea></section>`;
@@ -108,6 +108,45 @@ const AcademyNotebook=(()=>{
     const empty=current.blocks.length===1&&current.blocks[0].type==='paragraph'&&!current.blocks[0].text;if(empty)current.blocks.length=0;
     for(const text of texts)current.blocks.push(block('code',text));
     changed(current);repaint();$('nb-terminal').close();notice('터미널 기록 '+texts.length+'개를 노트에 넣었습니다.');
+   }
+  });
+ });
+ // AI 정리 초안(ADR 0017): 노트의 글·제목·명령·출력을 권한 있는 모듈에 넘기고, 돌아온 초안을 보여 준다. 노트에 넣을지는 학습자가 정한다.
+ const assistErrors={note_empty:'정리할 내용이 없습니다. 글이나 명령·출력을 먼저 기록하세요.',
+  no_credentials:'이 Core가 학교 서버(Range Control)에 등록되어 있지 않아 AI 정리를 쓸 수 없습니다.',unreachable:'학교 서버(Range Control)에 연결하지 못했습니다.',refused:'학교 서버가 이 Core의 요청을 받지 않았습니다. 등록 상태를 확인해야 합니다.',not_supported:'학교 서버(Range Control)가 이 기능을 지원하지 않는 버전입니다. 학교 서버를 업데이트해야 합니다.',not_configured:'학교 서버에 AI 모델이 연결되어 있지 않습니다.',quota:'시간당 AI 사용 한도를 넘었습니다. 잠시 뒤 다시 시도하세요.',too_long:'노트가 너무 길어 정리하지 못했습니다.',empty:'정리할 내용이 없습니다.',model_unavailable:'AI 모델이 응답하지 않았습니다.',model_answer:'AI 모델의 답을 쓸 수 없었습니다. 다시 시도해 보세요.',model_error:'AI 모델이 오류를 냈습니다.',invalid_request:'요청을 처리하지 못했습니다.',invalid_draft:'받은 초안을 표시할 수 없어 버렸습니다.',timeout:'6분 안에 초안이 오지 않았습니다.',failed:'초안을 받지 못했습니다.'};
+ let assistRun=0,assistDraft=null;
+ function assistIntro(){assistDraft=null;$('nb-assist-body').innerHTML='<p class="nb-intro">이 노트의 <strong>글·제목·명령·출력</strong>을 학교 서버(Range Control)에 연결된 AI 모델에 보내, 읽기 좋게 정리한 초안을 받습니다.</p><ul class="nb-assist-notes"><li>캡처(이미지)는 보내지 않습니다.</li><li>비밀번호·토큰처럼 남에게 보이면 안 되는 값이 노트에 있으면 먼저 지우세요.</li><li>초안은 노트를 바꾸지 않습니다. 받아 본 뒤 노트 아래에 넣을지 정합니다.</li><li>AI가 쓴 설명은 틀릴 수 있습니다. 넣은 뒤 직접 확인하고 고쳐 쓰세요.</li></ul><div class="nb-term-actions"><button class="primary" data-nb-assist-send>보내고 초안 받기</button></div>';}
+ function assistFail(code){$('nb-assist-body').innerHTML=`<p class="nb-assist-error" role="alert">${esc(assistErrors[code]||assistErrors.failed)}</p><div class="nb-term-actions"><button data-nb-assist-again>처음으로</button></div>`;}
+ async function assistSend(){
+  const d=current,run=++assistRun;
+  $('nb-assist-body').innerHTML='<p class="nb-assist-wait" role="status">노트를 저장하고 보내는 중…</p>';
+  clearTimeout(d.timer);await d.chain.catch(()=>{});if(d.dirty||!d.record)await save(d,'auto');
+  if(!d.record)return assistFail('note_empty');
+  let asked;
+  try{asked=await api('academy/notes/assist',{record:d.record.id});}catch(e){if(run===assistRun&&$('nb-assist-body'))$('nb-assist-body').innerHTML=`<p class="nb-assist-error" role="alert">${esc(e.message)}</p><div class="nb-term-actions"><button data-nb-assist-again>처음으로</button></div>`;return;}
+  const started=Date.now();
+  while(run===assistRun&&$('nb-assist')?.open){
+   $('nb-assist-body').innerHTML=`<p class="nb-assist-wait" role="status">AI가 정리하는 중… ${Math.round((Date.now()-started)/1000)}초${asked.images_not_sent?` · 캡처 ${Number(asked.images_not_sent)}장은 보내지 않았습니다`:''}</p><p class="nb-intro">보통 1분 안팎 걸립니다. 이 창을 닫으면 초안을 받지 않습니다.</p>`;
+   await new Promise(resolve=>setTimeout(resolve,2000));
+   let r;try{r=await api('academy/notes/assist/'+asked.request_id);}catch(e){continue;}
+   if(run!==assistRun)return;
+   if(r.status==='failed')return assistFail(r.error);
+   if(r.status==='ready'){assistDraft=r;
+    const warn=(r.flags.includes('code_not_in_record')?'<p class="nb-assist-error" role="alert">초안의 명령·출력에 노트에 없는 줄이 있습니다. 실제로 실행한 것인지 반드시 확인하세요.</p>':'')+(r.shortened?'<p class="nb-intro">노트가 길어 일부만 보고 정리했습니다.</p>':'');
+    $('nb-assist-body').innerHTML=`<div class="nb-term-actions"><span class="nb-assist-model">${r.model?'모델 '+esc(r.model):''}</span><button data-nb-assist-again>버리기</button><button class="primary" data-nb-assist-insert>노트 아래에 넣기</button></div>${warn}<div class="nb-assist-draft">${read({notebook:r.blocks,images:[]})}</div>`;return;}
+  }
+ }
+ document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-nb-assist],[data-nb-assist-close],[data-nb-assist-send],[data-nb-assist-again],[data-nb-assist-insert]');if(!button||!current)return;
+  act(async()=>{
+   if(button.hasAttribute('data-nb-assist')){assistRun++;assistIntro();$('nb-assist').showModal();}
+   else if(button.hasAttribute('data-nb-assist-close')){assistRun++;$('nb-assist').close();}
+   else if(button.hasAttribute('data-nb-assist-again')){assistRun++;assistIntro();}
+   else if(button.hasAttribute('data-nb-assist-send'))await assistSend();
+   else if(assistDraft){
+    const size=text=>new TextEncoder().encode(text).length,added=[block('paragraph','※ 아래는 AI가 정리한 초안입니다'+(assistDraft.model?'(모델 '+assistDraft.model+')':'')+'. 내용을 확인하고 고쳐 쓰세요.'),...assistDraft.blocks.map(b=>block(b.type,b.text))];
+    if(current.blocks.length+added.length>200||current.blocks.reduce((n,b)=>n+size(b.text),0)+added.reduce((n,b)=>n+size(b.text),0)>262144)throw new Error('노트는 본문 256 KiB, 블록 200개까지 저장할 수 있습니다. 노트를 줄인 뒤 다시 넣어 주세요.');
+    current.blocks.push(...added);assistDraft=null;changed(current);repaint();$('nb-assist').close();notice('AI 정리 초안을 노트 아래에 넣었습니다. 확인하고 고쳐 쓰세요.');
    }
   });
  });

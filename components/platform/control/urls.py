@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, console, workspace, datacenter, academy, facility
+from . import views, console, workspace, datacenter, academy, facility, notes
 
 urlpatterns = [path('core/api/datacenter', datacenter.endpoint),
                path('core/api/academy', academy.catalog),
@@ -14,6 +14,7 @@ urlpatterns = [path('core/api/datacenter', datacenter.endpoint),
                path('core/api/academy/records/<uuid:rid>/revisions/<int:number>', academy.revision),
                path('core/api/academy/records/<uuid:rid>/images', academy.attach),
                path('core/api/academy/images/<uuid:iid>', academy.image),
+               path('core/api/academy/notes/assist', notes.request_draft), path('core/api/academy/notes/assist/<str:rid>', notes.draft),
                path('core/api/modules/<str:identifier>', workspace.module_status),
                path('core/api/datacenter/design/<str:floor>', datacenter.design),
                path('core/api/datacenter/floors/<str:floor>', datacenter.endpoint),

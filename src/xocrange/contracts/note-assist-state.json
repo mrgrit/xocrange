@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Lab note module state v0.1 (ADR 0017): the module says it is running",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "updated_at",
+    "version",
+    "credentials"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "xoc.note-assist-state/0.1.0"
+    },
+    "updated_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "credentials": {
+      "type": "boolean"
+    }
+  }
+}
