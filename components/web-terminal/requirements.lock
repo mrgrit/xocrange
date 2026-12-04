@@ -1,0 +1,4 @@
+# PyPI artifact SHA-256 (2026-12-04). Install with pip --require-hashes; update versions and hashes together.
+websockets==15.0.1 \
+    --hash=sha256:64dee438fed052b52e4f98f76c5790513235efaa1ef7f3f2192c392cd7c91b65 \
+    --hash=sha256:f7a866fbc1e97b5c617ee4116daaa09b722101d4a3c170c787450ba409f9736f

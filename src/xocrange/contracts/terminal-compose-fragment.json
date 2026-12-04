@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Reviewed browser terminal privileges (ADR 0016)",
+  "const": {
+    "services": {
+      "terminal": {
+        "build": {
+          "context": ".",
+          "dockerfile": "Dockerfile"
+        },
+        "hostname": "terminal",
+        "init": true,
+        "user": "65532:65532",
+        "read_only": true,
+        "cap_drop": [
+          "ALL"
+        ],
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "networks": {
+          "ext": {
+            "ipv4_address": "10.20.30.21"
+          }
+        },
+        "restart": "unless-stopped",
+        "depends_on": [
+          "fw"
+        ],
+        "tmpfs": [
+          "/tmp:size=16m,mode=1777"
+        ],
+        "volumes": [
+          "terminal-config:/run/xoc-terminal:ro",
+          "terminal-data:/var/lib/xoc-terminal"
+        ]
+      }
+    },
+    "networks": {
+      "ext": {
+        "internal": true,
+        "driver": "bridge",
+        "driver_opts": {
+          "com.docker.network.bridge.enable_ip_masquerade": "false"
+        },
+        "ipam": {
+          "config": [
+            {
+              "subnet": "10.20.30.0/24",
+              "gateway": "10.20.30.254"
+            }
+          ]
+        }
+      }
+    },
+    "volumes": {
+      "terminal-config": {},
+      "terminal-data": {}
+    }
+  }
+}

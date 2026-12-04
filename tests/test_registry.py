@@ -319,3 +319,36 @@ def test_corrupt_registry_fails_closed_with_service_error(app,registry_files):
 def test_c4_reserves_paid_component_routes_without_granting_entitlement():
     item={'id':'M1','contracts':{'C4':'0.1.0'},'ui':[{'id':'m1','title':'Target pack','route':'/core/#module/M1','floor':'2F','permission':'registry.read','order':80}]}
     assert registrations([item])[0]['route']=='/core/#module/M1'
+
+
+def test_terminal_ticket_is_for_signed_in_users_and_installed_lab_endpoints(app,registry_files,monkeypatch):
+    """ADR 0016: the platform signs a short-lived, single-use ticket; the terminal service accepts it and nothing else."""
+    import importlib.util
+    from django.conf import settings
+    from control.models import Audit
+    spec=importlib.util.spec_from_file_location('xoc_web_terminal_for_platform',ROOT/'components/web-terminal/server.py')
+    terminal=importlib.util.module_from_spec(spec);spec.loader.exec_module(terminal)
+    assert send(app,'terminal/ticket',{'target':'attacker'}).status_code in (401,403)                # not signed in
+    login(app,'viewer')
+    assert app.get('/core/api/session').json()['terminal']==[] and app.get('/core/api/lab').json()['terminal']==[]
+    assert send(app,'terminal/ticket',{'target':'attacker'}).status_code==404                       # the terminal is not installed
+    key='ab'*32
+    monkeypatch.setitem(settings.CONFIG,'terminal',{'key':key,'targets':['attacker','something-else']})
+    assert app.get('/core/api/session').json()['terminal']==['attacker']                              # only the endpoints the terminal may open
+    assert app.get('/core/api/terminal/ticket').status_code==405
+    for body in ({'target':'office-pc'},{'target':'something-else'},{'target':'../host'},{'target':['attacker']}):
+        assert send(app,'terminal/ticket',body).status_code==404
+    assert send(app,'terminal/ticket',{'target':'attacker','user':'admin'}).status_code==400          # the user comes from the session only
+    reply=send(app,'terminal/ticket',{'target':'attacker'})
+    assert reply.status_code==200 and reply.json()['expires_in']==30
+    seen={}
+    assert terminal.verify(reply.json()['ticket'],key.encode(),seen)==('viewer','attacker')
+    with pytest.raises(terminal.Refused):
+        terminal.verify(reply.json()['ticket'],key.encode(),seen)                                     # once
+    with pytest.raises(terminal.Refused):
+        terminal.verify(reply.json()['ticket'],b'cd'*32,{})                                           # another installation's key
+    assert key not in json.dumps(app.get('/core/api/session').json())+json.dumps(app.get('/core/api/lab').json())+reply.content.decode()
+    record=Audit.objects.filter(action='terminal_open').latest('id')
+    assert (record.actor,record.target,record.outcome)==('viewer','attacker','allowed')
+    monkeypatch.setitem(settings.CONFIG,'terminal',{'key':'short','targets':['attacker']})
+    assert app.get('/core/api/session').json()['terminal']==[] and send(app,'terminal/ticket',{'target':'attacker'}).status_code==404

@@ -368,7 +368,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"csrf_token": "dev", "authenticated": True, "siem_available": True, "consoles": [],
                               "username": request.user.username, "role": role, "must_change_password": False,
                               "navigation": PANELS(REGISTRY, role), "edition": EDITION(), "lab_domain": "lab.local",
-                              "public_host": "127.0.0.1", "cloud": DEV["cloud"] != "none"})
+                              "public_host": "127.0.0.1", "cloud": DEV["cloud"] != "none",
+                              "terminal": ["attacker", "office-pc"]})       # 웹 터미널 단추·고정 패널 확인용(ADR 0016). 터미널 자체는 이 서버에 없다
         if name == "cloud":
             if DEV["cloud"] == "none":
                 return self.json({"error": "cloud_not_available"}, 404)

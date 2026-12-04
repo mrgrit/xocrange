@@ -30,10 +30,11 @@
  <span class="nav-caption" id="module-caption" hidden>모듈</span><div id="module-nav" class="nav-slot" hidden></div>
  <span class="nav-caption admin-nav">관리</span><button data-nav="access" class="admin-nav"><svg aria-hidden="true"><use href="#i-users"/></svg><span>계정·접근 제어</span></button><button data-nav="audit" class="admin-nav"><svg aria-hidden="true"><use href="#i-list"/></svg><span>감사 기록</span></button><button data-nav="license" class="admin-nav"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>라이선스</span></button>
  </nav></aside>
- <main class="workspace-main"><header class="topbar"><div class="breadcrumb">xOC Range <span>/</span> Core <span>/</span> <strong id="crumb">방화벽</strong></div><div class="top-actions"><span class="identity-dot"></span><span id="identity"></span><button id="password-open" class="quiet">비밀번호</button><button id="logout" class="quiet">로그아웃</button></div></header>
+ <main class="workspace-main"><header class="topbar"><div class="breadcrumb">xOC Range <span>/</span> Core <span>/</span> <strong id="crumb">방화벽</strong></div><div class="top-actions"><button id="terminal-open" class="quiet" type="button" hidden>웹 터미널</button><span class="identity-dot"></span><span id="identity"></span><button id="password-open" class="quiet">비밀번호</button><button id="logout" class="quiet">로그아웃</button></div></header>
  <div class="content"><div class="page-head"><div><div class="eyebrow" id="eyebrow">NETWORK SECURITY</div><h1 id="page-title">방화벽 정책</h1><p id="page-description" class="muted"></p></div><button id="refresh" class="secondary"><svg><use href="#i-refresh"/></svg>새로고침</button></div>
  <section id="device-view"><div class="tabs device-switch" id="device-switch" role="tablist" aria-label="보안 장비"></div><div id="device-summary" class="summary-strip"></div><div class="tabs" id="tabs" role="tablist" aria-label="장비 보기"></div><div id="device-content"></div></section>
  <section id="system-view" hidden></section>
+ <aside id="terminal-dock" class="terminal-dock" hidden aria-label="웹 터미널"><div class="terminal-dock-bar"><strong>웹 터미널</strong><span class="terminal-dock-actions"><button type="button" data-dock="size" class="quiet">크게</button><button type="button" data-dock="window" class="quiet">새 창</button><button type="button" data-dock="close" class="quiet">닫기</button></span></div><iframe id="terminal-frame" title="웹 터미널"></iframe></aside>
  <footer class="content-footer"><span id="sync-status">장비 상태를 불러오는 중</span><span>정책 변경은 검증 후 적용됩니다.</span></footer></div>
  </main>
 </div>

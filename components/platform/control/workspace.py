@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from django.conf import settings
 from django.http import JsonResponse
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 from .security import protected, ROLES
 from . import entitlements
 
@@ -124,6 +124,46 @@ LAB_SEGMENTS = [('ext', '외부망', '10.20.30.0/24', '외부 요청이 처음 �
                 ('office', '업무망', '10.20.70.0/24', '내부 근무자의 PC가 있는 구간. IPS 뒤.')]
 
 
+TERMINAL_TARGETS = ('attacker', 'office-pc')
+TICKET_SECONDS = 30
+
+
+def terminal_targets():
+    """Lab endpoints the browser terminal may open (ADR 0016); empty when the terminal is not installed."""
+    config = settings.CONFIG.get('terminal') or {}
+    key = config.get('key')
+    if not isinstance(key, str) or len(key) < 32 or not isinstance(config.get('targets'), list):
+        return []
+    return [name for name in TERMINAL_TARGETS if name in config['targets']]
+
+
+@require_POST
+@protected('registry.read')
+def terminal_ticket(request):
+    """A ticket for the browser terminal: this user, one lab endpoint, valid for seconds, usable once.
+    The terminal service checks the signature; it reads no cookie and asks the platform nothing.
+    Whoever sees the lab page already sees the lab account, so the same permission opens the terminal."""
+    import base64
+    import hashlib
+    import hmac
+    import secrets
+    import time
+    from django.core.exceptions import ValidationError
+    from .security import audit
+    from .views import data
+    try:
+        target = data(request, ('target',))['target']
+    except ValidationError:
+        return JsonResponse({'error': 'invalid_body'}, status=400)
+    if not isinstance(target, str) or target not in terminal_targets():
+        return JsonResponse({'error': 'terminal_not_available'}, status=404)
+    body = base64.urlsafe_b64encode(json.dumps({'u': request.user.username, 't': target, 'e': int(time.time()) + TICKET_SECONDS,
+                                                'n': secrets.token_hex(12)}, separators=(',', ':')).encode()).decode().rstrip('=')
+    ticket = body + '.' + hmac.new(settings.CONFIG['terminal']['key'].encode(), body.encode(), hashlib.sha256).hexdigest()
+    audit(request, 'terminal_open', 'allowed', target)
+    return JsonResponse({'ticket': ticket, 'expires_in': TICKET_SECONDS})
+
+
 @require_GET
 @protected('registry.read')
 def lab(request):
@@ -153,6 +193,7 @@ def lab(request):
         return JsonResponse({'host': host, 'domain': domain, 'targets': targets,
                              'hosts_line': (host + ' ' + ' '.join(names)) if names else None, 'endpoints': endpoints,
                              'siem': '/siem/' if settings.CONFIG.get('siem_available') else None,
+                             'terminal': terminal_targets(),
                              'segments': [dict(id=i, title=t, subnet=n, role=r) for i, t, n, r in LAB_SEGMENTS
                                           if i != 'office' or 'office-pc' in installed or any('office' in a.get('zones', []) for a in data['assets'])],
                              'path': ['HTTPS 진입점', '방화벽', 'IPS', '웹 방화벽', '실습 대상']})

@@ -21,3 +21,16 @@
 .facility-assets-filter{display:flex;gap:6px;flex-wrap:wrap}
 .facility-assets-filter button{font-size:11px;padding:4px 9px;border:1px solid #d6dfed;background:#fff;color:#4d6079}
 .facility-assets-filter button[aria-pressed=true]{background:#245dd6;color:#fff;border-color:#245dd6}
+/* 웹 터미널 고정 패널 (ADR 0016) */
+.terminal-dock{position:fixed;right:0;bottom:0;z-index:40;width:min(720px,100vw);height:min(46vh,460px);display:flex;flex-direction:column;background:#0f1020;border:1px solid #2a2c4a;border-radius:8px 0 0 0;box-shadow:0 -8px 30px #0b0d2440}
+.terminal-dock[hidden]{display:none}
+.terminal-wide .terminal-dock{width:100vw;height:min(72vh,820px);border-radius:0}
+.terminal-dock-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;background:#17182e;color:#e6e7f2;font-size:12px;border-radius:8px 0 0 0}
+.terminal-wide .terminal-dock-bar{border-radius:0}
+.terminal-dock-actions{display:flex;gap:4px}
+.terminal-dock-actions button{color:#c9cbe0;font-size:11px;padding:3px 8px;border-radius:4px}
+.terminal-dock-actions button:hover{background:#2a2c4a;color:#fff}
+.terminal-dock iframe{flex:1;min-height:0;width:100%;border:0;background:#0f1020}
+.terminal-docked .content{padding-bottom:min(48vh,480px)}
+.terminal-docked.terminal-wide .content{padding-bottom:min(74vh,840px)}
+button.workspace-link{background:none;border:0;cursor:pointer;padding:0}

@@ -56,6 +56,13 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
         write(path, json.dumps(config))
         lab.update(username=config['office_username'], password=config['office_password'])
     platform_config['lab'] = lab
+    # The browser terminal (ADR 0016): the platform signs tickets with a key it shares with the terminal service,
+    # for the lab endpoints that are installed. The terminal reaches them as SSH from outside does.
+    endpoints = {name: address for name, address in (('attacker', ('10.20.30.202', 22)), ('office-pc', ('10.20.30.1', 2222))) if name in selected}
+    if 'web-terminal' in selected and endpoints:
+        config.setdefault('terminal_key', secrets.token_hex(32))
+        write(path, json.dumps(config))
+        platform_config['terminal'] = {'key': config['terminal_key'], 'targets': sorted(endpoints)}
     from .settings import platform_limits
     platform_config['limits'] = platform_limits()
     write(config_volume/'config.json', json.dumps(platform_config), 65532)
@@ -117,8 +124,15 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
         account(terminal, config)       # the same lab account as the office PC
         write(terminal/'hosts', lab_hosts(planned, domain))
         write(path, json.dumps(config))
+    if 'web-terminal' in selected:
+        terminal = volume('terminal-config', 65532)
+        write(terminal/'config.json', json.dumps({'username': config.get('office_username', 'student'),
+                                                  'targets': {name: {'host': address[0], 'port': address[1]} for name, address in endpoints.items()}}), 65532)
+        write(terminal/'ticket.key', config.get('terminal_key', secrets.token_hex(32)) + '\n', 65532)
+        write(terminal/'password', config.get('office_password', '') + '\n', 65532)
+        volume('terminal-data', 65532)
     ingress = volume('ingress-config', 65532)
-    write(ingress/'haproxy.cfg', ingress_config(host), 65532)
+    write(ingress/'haproxy.cfg', ingress_config(host, terminal='web-terminal' in selected), 65532)
     write(ingress/'ingress.pem', (tls/'web.pem').read_bytes()+(tls/'web-key.pem').read_bytes(), 65532)
     web = volume('web-tls', 33)
     for name, value in {'ca.pem':(tls/'ca.pem').read_bytes(), 'host-rule.conf':host_rule(host),

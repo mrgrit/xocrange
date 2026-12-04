@@ -93,6 +93,8 @@ def session_data(request):
         result.update(edition=edition(), lab_domain=(settings.CONFIG.get('lab') or {}).get('domain'), public_host=settings.CONFIG['public_host'])
         from .workspace import cloud_access
         result['cloud'] = not p.must_change_password and cloud_access() is not None
+        from .workspace import terminal_targets
+        result['terminal'] = [] if p.must_change_password else terminal_targets()
     return result
 
 

@@ -125,8 +125,18 @@ def dashboard_config(credentials):
             'uiSettings.overrides':{'defaultRoute':'/app/dashboards#/view/xoc-overview','defaultIndex':'xoc-events'}}
 
 
-def ingress_config(host):
+def ingress_config(host, terminal=False):
+    """The entrance's HAProxy configuration. With `terminal`, requests under /terminal/ go to the browser terminal
+    (ADR 0016): the same kind of forward as the two SSH ports below, for a WebSocket instead of TCP. The terminal
+    accepts only a ticket the platform issued to a signed-in user."""
     host = public_host(host)
+    route = "    use_backend terminal if { path_beg /terminal/ }\n" if terminal else ''
+    backend = """backend terminal
+    mode http
+    timeout tunnel 1h
+    timeout server 60s
+    server terminal 10.20.30.21:8080
+""" if terminal else ''
     return f'''global
     log stdout format raw local0
     maxconn 512
@@ -148,11 +158,11 @@ frontend https
     http-request set-header X-Forwarded-Proto https
     http-request del-header X-Forwarded-For
     http-request del-header X-Forwarded-Host
-    default_backend security_path
+{route}    default_backend security_path
 backend security_path
     mode http
     server fw 10.20.30.1:8443
-# SSH to the office PC (ADR 0012). The firewall forwards it through the IPS.
+{backend}# SSH to the office PC (ADR 0012). The firewall forwards it through the IPS.
 frontend office_ssh
     bind :2222
     mode tcp

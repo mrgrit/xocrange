@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!requirements.lock
+!server.py
+!askpass.sh
+!static
+!static/**
