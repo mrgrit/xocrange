@@ -140,6 +140,34 @@ sudo xoc recover                    # 정전·중단 뒤 남은 작업 정리
 
 2026-11-15 이전 개발 버전을 `git clone`으로 설치했다면 아카데미 콘텐츠를 내려받던 `contents/` 폴더가 저장소에 새로 포함된 같은 경로와 겹쳐 `git pull`이 멈춘다. `mv contents ../contents.old` 후 `git pull`, `python3 scripts/verify-contents.py`로 확인하고 업데이트한다. 저장소 파일을 직접 고친 적이 있으면 먼저 `git stash`로 보관한다.
 
+### 릴리스 파일로 업데이트 (Git 저장소 접근이 없을 때)
+
+교재 독자처럼 소스 저장소에 접근할 수 없으면 릴리스 파일로 업데이트한다. 릴리스 파일은 [xocrange-release 저장소의 Releases](https://github.com/mrgrit/xocrange-release/releases)에 올라간다. 한 릴리스에 두 파일이 있다.
+
+| 파일 | 내용 |
+|---|---|
+| `xocrange-core-<날짜>-<커밋>.tar.gz` | Core 소스(설치기가 쓰는 파일만, `contents/` 포함). 압축을 풀면 같은 이름의 폴더 하나가 생긴다 |
+| `xocrange-core-<날짜>-<커밋>.tar.gz.sha256` | 위 파일의 SHA-256. `sha256sum -c`로 확인한다 |
+
+Core 서버에서 실행한다. 아래 이름은 예시이며 Releases 화면의 실제 이름으로 바꾼다.
+
+```bash
+mkdir -p ~/xoc-release && cd ~/xoc-release
+V=xocrange-core-20261205-27b13c4
+curl -fLO https://github.com/mrgrit/xocrange-release/releases/download/core-20261205-27b13c4/$V.tar.gz
+curl -fLO https://github.com/mrgrit/xocrange-release/releases/download/core-20261205-27b13c4/$V.tar.gz.sha256
+sha256sum -c $V.tar.gz.sha256          # "<파일 이름>: OK"가 나와야 한다
+tar xzf $V.tar.gz
+sudo xoc update --source "$PWD/$V"     # 실패하면 이전 상태로 자동 복원
+```
+
+- `sha256sum -c`가 `FAILED`를 출력하면 받은 파일이 손상된 것이다. 지우고 다시 받는다. 확인에 실패한 파일로 업데이트하지 않는다.
+- `--source`에는 압축을 푼 폴더의 절대 경로를 준다(`$PWD/$V`).
+- 업데이트가 끝나면 `readlink /opt/xocrange/current`의 마지막 부분이 폴더 안 `RELEASE.json`의 `source_digest`와 같은지 본다(`python3 -c 'import json;print(json.load(open("'$V'/RELEASE.json"))["source_digest"])'`). 같으면 그 릴리스가 설치된 것이다.
+- 내려받은 폴더(`~/xoc-release`)는 업데이트 뒤 지워도 된다. 설치본은 `/opt/xocrange/releases/`에 따로 복사된다.
+
+릴리스 파일을 만드는 방법(관리자용)은 [docs/development/RELEASE-FILES.md](development/RELEASE-FILES.md)에 있다.
+
 ## 7. 문제 해결
 
 | 증상 | 확인 |
