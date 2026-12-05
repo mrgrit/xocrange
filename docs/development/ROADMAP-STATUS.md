@@ -18,6 +18,11 @@ K06의 현재 선택 구성 수집·SIEM 회귀와 K07 공통 보안을 구현�
 | K11 운영 | portable 백업·업데이트·자동 복구, 빈 VM 설치+복원, 로그 회전, 버전/이미지/패키지 목록, 최소 구성 자원 검증 | 장기 운영·다중 사용자 부하와 RC 권리 확정 |
 | K12 RC | 단계별 실행 증거와 미완료 범위 관리, [G1 체크리스트](K12-RC-CHECKLIST.md) | G1 전체 통합·배포 검증. 체크리스트의 "RC를 막는 항목" |
 
+2026-12-05 릴리스 파일 배포([RELEASE-FILES](RELEASE-FILES.md), 소유자 결정 "릴리스 파일 배포", 공개 위치 "새 공개 저장소 Releases", 무결성 "SHA-256만"):
+- 소스 저장소가 비공개라 교재 독자는 `git pull` 대신 릴리스 파일(`xocrange-core-<날짜>-<커밋>.tar.gz` + `.sha256`)을 받아 `sudo xoc update --source <폴더>`로 업데이트한다. 절차는 사용자 안내 6절.
+- `scripts/build-release.py`가 커밋에서 재현 가능한 파일을 만든다(설치기 스냅숏과 같은 파일 목록, `contents/` 포함).
+- 실행 검증과 확인하지 않은 것은 RELEASE-FILES의 "검증 기록"에 적는다.
+
 2026-12-05 Windows 실습 PC를 Community로, 업무 PC는 4층에([ADR 0021](../adr/0021-windows-practice-pc.md), 소유자 결정 "Community로 전환하자", "4층으로"):
 - `sudo xoc windows install|status|remove`(`scripts/office-win.sh`): Windows 11 평가판 컨테이너를 업무망 10.20.70.10에 두고 Wazuh 에이전트·Sysmon까지 한 번에. Windows는 배포하지 않는다(설치마다 Microsoft에서 받는다).
 - 웹 터미널이 Windows 화면(noVNC)을 표 → 쿠키로 넘긴다. 방화벽·IPS는 터미널(10.20.30.21)에서 8006번만 연다. 데이터센터 4층에 업무 PC 두 자리, 실습 환경 화면에 Windows 카드.
