@@ -39,12 +39,19 @@ QEMU로 Windows 11 Enterprise 평가판을 띄운다. 이를 위해 Core VM에 �
    - 화면 페이지(noVNC `vnc.html`)의 인라인 모듈 스크립트는 그 내용의 SHA-256 해시로만 허용한다(CSP에 `unsafe-inline` 없음).
    - 경로는 글자·숫자·`._~-`와 `/`만, `.`·`..`·빈 마디는 404다. 위로 보내는 요청은 HTTP/1.0 GET 하나뿐이다.
    - 화면의 WebSocket 셋(`websockify`·`audio`·`status`)은 쿠키와 Origin을 확인한 뒤 그대로 중계한다.
-   - `GET /terminal/consoles`는 표 없이 `{"windows": true|false}`(8006번이 응답하는지)만 답한다. Core 화면이 버튼을 켤지 정한다.
+   - `GET /terminal/consoles`는 표 없이 `{"consoles": {"windows": true|false}}`(8006번이 응답하는지)만 답한다. Core 화면이 버튼을 켤지 정한다.
    - Core 세션에는 `desktops: ["windows"]`가 들어간다(업무망이 설치되었을 때). 기존 `consoles`(방화벽·IPS·WAF)와 다른 이름이다.
    - 버튼은 둘이다: 데이터센터 4층 "업무 PC 자리"의 Windows 카드, 실습 환경 화면의 "Windows 실습 PC" 카드.
 5. **길은 터미널 컨테이너 하나에만 연다.** 방화벽은 `10.20.30.21`(터미널)에서 `10.20.30.1:8006`으로 오는 연결만 `10.20.70.10:8006`으로
    넘기고, IPS는 이 흐름을 검사 대기열에 넣지 않고 통과시킨다(관리 화면이지 실습 트래픽이 아니다). 공격 실습 단말 등 외부망의
    다른 주소는 이 길을 쓸 수 없다. Windows가 설치되지 않았으면 이 길 끝에 아무것도 없다.
+
+6. **Windows 시계는 UTC를 읽고 한국 표준시로 보인다(2026-12-05 추가).** 컨테이너는 QEMU에 `-rtc base=localtime`을 주고
+   컨테이너의 시간대는 UTC다. 그래서 가상 하드웨어 시계는 UTC인데, Windows는 이를 지역 시각으로 읽고 무인 설치 기본 시간대
+   (태평양 표준시)를 적용했다. 그 결과 이벤트 시각(`systemTime`)이 실제 UTC보다 8시간 앞섰다(실측: 실제 12:59Z → 20:59Z).
+   설치 스크립트(setup.ps1 3b)가 `RealTimeIsUniversal=1`(QWORD)과 `Korea Standard Time`을 설정한다. 8단계의 재시작 뒤부터
+   적용된다. 실측(다시 설치): Windows `Get-Date` 23:33:21+09:00 = UTC 14:33:21, Manager가 받은 `systemTime`과 수신 시각의 차이 2~3초.
+   이 설정이 없던 설치본은 다시 설치하거나 Windows에서 같은 두 값을 설정하고 재시작한다.
 
 ## 감수하는 것 · 알려진 한계
 
@@ -57,6 +64,8 @@ QEMU로 Windows 11 Enterprise 평가판을 띄운다. 이를 위해 Core VM에 �
   `io.xocrange.optional=windows` 표시를 붙이고 설치 프로그램이 이 표시만 따로 허용한다(표시 없는 컨테이너는 여전히 거부).
   이 표시가 없던 설치본(이 ADR 이전 Core에서 2권 스크립트로 설치한 것)은 `xoc update`가 거부한다:
   `sudo xoc windows remove`(디스크는 남음) → Core 업데이트 → `sudo xoc windows install`(디스크에서 다시 켬, 키·설치 단계는 건너뜀).
+- 에이전트가 채널을 읽기 시작하기 전의 이벤트는 오지 않는다(Wazuh 기본 `only-future-events`). 실측: 다시 설치한 뒤
+  첫 부팅의 자동 로그온 4624(13:38:32Z)는 Manager에 없고, 처음 받은 이벤트는 13:38:40Z였다.
 - Windows 컨테이너가 업무망에 붙어 있는 동안 업무망을 지우는 일(`xoc lab down`)은 실패할 수 있다. 먼저 `sudo xoc windows remove`.
 
 ## 실행 검증

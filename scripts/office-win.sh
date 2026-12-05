@@ -145,6 +145,12 @@ New-Item -Path $k -Force | Out-Null
 Set-ItemProperty -Path $k -Name EnableScriptBlockLogging -Value 1 -Type DWord
 Log 'script block logging on'
 
+# 3b. Clock. QEMU hands Windows the Core's UTC time (-rtc base=localtime in a UTC container).
+#     Windows reads that clock as UTC and shows Korea Standard Time (applies from the restart in step 8/9).
+Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\TimeZoneInformation' -Name RealTimeIsUniversal -Value 1 -Type QWord
+Set-TimeZone -Id 'Korea Standard Time'
+Log "clock: RTC as UTC, time zone $((Get-TimeZone).Id)"
+
 # 4. Channels the agent reads, added inside the single <ossec_config> so the file stays one XML document.
 $conf = Join-Path $dir 'ossec.conf'
 $text = [IO.File]::ReadAllText($conf)
