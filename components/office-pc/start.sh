@@ -38,11 +38,29 @@ cron
 
 # The agent runs with the key the installer placed (after the Manager is up). The key can
 # change later (a restore or a clear resets the Manager's registrations), so keep following it.
+# After a restart of this container the key is unchanged, so the agent is also started whenever a
+# key is in place and the agent is not running. A lock left by a stop that never finished would make
+# every start refuse ("Another instance is locking this process"); nothing else runs the control
+# script here before this loop, so an existing lock at this point is stale.
+rm -rf /var/ossec/var/start-script-lock
+# A live PID in the agent's PID file, with shell builtins only (no process per check; see siem/start.sh).
+agent_running() {
+    local file pid
+    for file in /var/ossec/var/run/wazuh-agentd-*.pid; do
+        [[ -f $file ]] || continue
+        pid=
+        read -r pid < "$file" || [[ -n $pid ]] || continue
+        [[ $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null && return 0
+    done
+    return 1
+}
 (
     while true; do
         if [[ -f $config/client.keys ]] && ! cmp -s "$config/client.keys" /var/ossec/etc/client.keys; then
             install -o root -g wazuh -m 0640 "$config/client.keys" /var/ossec/etc/client.keys
             /var/ossec/bin/wazuh-control restart || true
+        elif [[ -s /var/ossec/etc/client.keys ]] && ! agent_running; then
+            /var/ossec/bin/wazuh-control start || true
         fi
         sleep 15
     done

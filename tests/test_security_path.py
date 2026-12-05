@@ -286,11 +286,20 @@ def test_office_rules_reach_only_the_web_gateway_and_the_agent_port():
         "ip saddr 10.20.30.202 ip daddr 10.20.70.21 tcp sport { 4444, 8000 } counter name inspected queue num 0",
         "ip saddr 10.20.70.0/24 ip daddr 10.20.32.100 tcp dport 1514 accept",
         "ip saddr 10.20.32.100 ip daddr 10.20.70.0/24 tcp sport 1514 ct state established accept",
+        "ip saddr 10.20.30.21 ip daddr 10.20.70.10 tcp dport 8006 accept",
+        "ip saddr 10.20.70.10 ip daddr 10.20.30.21 tcp sport 8006 ct state established accept",
         "ip saddr 10.20.70.0/24 ip daddr 10.20.32.100 tcp dport 1514 masquerade",
     ]
     assert "policy drop" in ips
     fw = (ROOT / "components/security-path/fw/rules.nft").read_text()
     assert "ip saddr 10.20.30.0/24 ip daddr 10.20.30.1 tcp dport 2222 dnat to 10.20.70.21:22" in fw
+    # ADR 0021: only the web terminal (10.20.30.21) reaches the Windows practice PC's screen.
+    windows = [line.strip() for line in fw.splitlines() if "10.20.70.10" in line and not line.strip().startswith("#")]
+    assert windows == [
+        "ip saddr 10.20.30.21 ip daddr 10.20.70.10 tcp dport 8006 counter name forwarded_office accept",
+        "ip saddr 10.20.70.10 ip daddr 10.20.30.21 tcp sport 8006 ct state established,related accept",
+        "ip saddr 10.20.30.21 ip daddr 10.20.30.1 tcp dport 8006 dnat to 10.20.70.10:8006",
+    ]
     # Nothing forwards from the office network to the backend network.
     assert "10.20.40." not in ips and "10.20.40." not in fw
 

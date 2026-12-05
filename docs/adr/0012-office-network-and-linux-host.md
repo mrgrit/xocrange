@@ -32,6 +32,7 @@ Community 번들의 교재 16~30번 사례와 호스트 공방전 7개는 SSH로
    1514만 허용하고 업무망 → 그 밖의 실습망은 차단한다. 외부 → 실습 호스트 SSH는 FW와 IPS를 모두
    거친다(FW 기록, Suricata 검사).
 4. **M6(Windows)은 그대로 유료 모듈이다.** 설치하면 같은 업무망에 들어온다.
+   → **[ADR 0021](0021-windows-practice-pc.md)(2026-12-05)이 바꿨다**: Windows 실습 PC는 Community의 선택 설치(`sudo xoc windows install`)이고, 10.20.70.10은 그 자리다.
 
 kt66과 다른 점: kt66의 bastion은 `ext`에 있었다. Core는 소유자 결정에 따라 실습 호스트를 업무망에 둔다.
 

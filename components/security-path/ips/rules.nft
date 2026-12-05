@@ -24,6 +24,10 @@ table inet xoc_ips {
         # translated below.
         ip saddr 10.20.70.0/24 ip daddr 10.20.32.100 tcp dport 1514 accept
         ip saddr 10.20.32.100 ip daddr 10.20.70.0/24 tcp sport 1514 ct state established accept
+        # The Windows practice PC's screen for the web terminal only (ADR 0021): a management
+        # screen, passed without inspection.
+        ip saddr 10.20.30.21 ip daddr 10.20.70.10 tcp dport 8006 accept
+        ip saddr 10.20.70.10 ip daddr 10.20.30.21 tcp sport 8006 ct state established accept
     }
 }
 add table ip xoc_ips_nat

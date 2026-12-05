@@ -137,6 +137,18 @@ def test_foreign_containers_block_execution(fake_host):
     state["containers"] = [{"Labels": "com.docker.compose.project=kt66"}]
     result = lab.host_check(engine, "xoc-core-security-path")
     assert result["status"] == "blocked" and not result["checks"]["dedicated_daemon"]
+    for labels in ("org.opencontainers.image.title=Windows", "io.xocrange.optional=linux",
+                   "com.docker.compose.project=kt66,io.xocrange.optional=windows"):
+        state["containers"] = [{"Labels": labels}]
+        assert not lab.host_check(engine, "xoc-core-security-path")["checks"]["dedicated_daemon"]
+
+
+def test_the_optional_windows_pc_is_this_installations_container(fake_host):
+    """ADR 0021: the Windows practice PC runs outside Compose with its own label; updates must not refuse it."""
+    _, state, engine = fake_host
+    state["containers"] = [{"Labels": "com.docker.compose.project=xoc-core-security-path"},
+                           {"Labels": "io.xocrange.optional=windows,org.opencontainers.image.title=Windows"}]
+    assert lab.host_check(engine, "xoc-core-security-path")["checks"]["dedicated_daemon"]
 
 
 @pytest.mark.parametrize("endpoint", ["ssh://other-host", "tcp://localhost:2375"])

@@ -228,10 +228,11 @@ pause_apt_maintenance
 
 stage dedicated-host-check
 check_containers() {
-    owners=$(docker --context default ps -a --format '{{.Label "com.docker.compose.project"}}:{{.ID}}')
+    # The Windows practice PC (ADR 0021, `xoc windows install`) is this installation's optional container outside Compose.
+    owners=$(docker --context default ps -a --format '{{.Label "com.docker.compose.project"}}:{{.Label "io.xocrange.optional"}}:{{.ID}}')
     if [[ -n $owners ]]; then
         while IFS= read -r owner; do
-            [[ $owner == xoc-core-security-path:* ]] || fail 'Unrelated containers exist on this host'
+            [[ $owner == xoc-core-security-path:* || $owner == :windows:* ]] || fail 'Unrelated containers exist on this host'
         done <<< "$owners"
     fi
 }

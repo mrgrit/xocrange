@@ -96,6 +96,8 @@ def parser():
     agents.add_argument('--plan', required=True)
     agents.add_argument('--name')
     agents.add_argument('--output', type=Path)
+    windows = commands.add_parser('windows', help='Windows practice PC on the office network (ADR 0021)')
+    windows.add_argument('action', choices=['install', 'status', 'remove'])
     lab = commands.add_parser("lab", help="run packet-path checks on a dedicated Ubuntu 26.04 VM")
     lab.add_argument("action", choices=("check", "up", "start", "resume", "verify", "down"))
     lab.add_argument("--plan", required=True, help="plan directory name beneath .local/plans")
@@ -218,6 +220,19 @@ def run(args):
             if 'attacker' in chosen:
                 result['attack_terminal'] = dict(account, ssh='ssh -p 2202 '+secret['office_username']+'@'+secret['public_host'])
         return result
+    if args.command == 'windows':
+        # The script prints its own progress (installing takes 20-40 minutes); the JSON below is the outcome.
+        import os
+        import subprocess
+        if os.geteuid() != 0:
+            raise XocError('root_required', 'Run with sudo: the Windows practice PC needs Docker and /dev/kvm.')
+        script = args.root/'scripts'/'office-win.sh'
+        if not script.is_file():
+            raise XocError('windows_unavailable', 'This release has no Windows practice PC installer.')
+        code = subprocess.run(['bash', str(script), args.action], check=False).returncode
+        if code:
+            raise XocError('windows_failed', f'The Windows practice PC {args.action} step stopped (exit {code}); see the lines above.')
+        return {'windows': args.action, 'status': 'ok'}
     if args.command == 'agents':
         from .lab import Docker, checked_plan
         from .manager_api import ManagerClient

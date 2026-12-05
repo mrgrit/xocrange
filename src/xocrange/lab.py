@@ -73,7 +73,10 @@ def host_check(engine, project):
         engine.run(["compose", "version"])
         checks["compose_plugin"] = True
         rows = [json.loads(line) for line in engine.run(["ps", "--all", "--format", "{{json .}}"] ).splitlines() if line]
-        checks["dedicated_daemon"] = all(f"com.docker.compose.project={project}" in row.get("Labels", "").split(",") for row in rows)
+        # This installation's containers, and its optional Windows practice PC outside Compose (ADR 0021).
+        checks["dedicated_daemon"] = all(f"com.docker.compose.project={project}" in labels
+                                         or ("io.xocrange.optional=windows" in labels and not any(l.startswith("com.docker.compose.") for l in labels))
+                                         for labels in (row.get("Labels", "").split(",") for row in rows))
         network_ids = engine.run(["network", "ls", "--quiet"]).split()
         networks = json.loads(engine.run(["network", "inspect", *network_ids])) if network_ids else []
         desired = [ipaddress.IPv4Network(pair[0]) for pair in (*LAB_NETWORKS.values(), BACKEND_NETWORK)]

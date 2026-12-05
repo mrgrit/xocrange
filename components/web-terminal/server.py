@@ -14,6 +14,11 @@ scored, analysed or sent anywhere else.
 The installer may also list the installation host itself (ADR 0020). That one is different: this server holds no
 account for it. The person types the host's own account and password at the SSH client's prompts, and what is run
 there is not recorded.
+
+A graphical console may be listed too (ADR 0021: the Windows practice PC, `consoles` in the configuration). Its ticket
+is exchanged once at /terminal/<name>/open for a cookie of this server only (Path=/terminal/<name>/); with that cookie
+the pages and WebSockets under /terminal/<name>/ are passed to the console's own web viewer (noVNC) through the
+firewall. The Core sign-in cookie is still not read here.
 """
 import asyncio
 import base64
@@ -23,6 +28,7 @@ import hmac
 import json
 import os
 import re
+import secrets
 import signal
 import sqlite3
 import struct
@@ -30,7 +36,7 @@ import subprocess
 import termios
 import time
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 CONFIG = Path(os.environ.get('XOC_TERMINAL_CONFIG', '/run/xoc-terminal'))
 DATA = Path(os.environ.get('XOC_TERMINAL_DATA', '/var/lib/xoc-terminal'))
@@ -52,6 +58,7 @@ USER = re.compile(r'[A-Za-z0-9_.@-]{1,150}\Z')
 TARGET = re.compile(r'[a-z][a-z0-9-]{0,31}\Z')
 NAME = re.compile(r'[a-z][a-z0-9-]{1,30}\Z')
 HOST = re.compile(r'[0-9]{1,3}(?:\.[0-9]{1,3}){3}\Z')
+RESERVED = frozenset({'ws', 'health', 'records', 'assets', 'consoles'})     # paths of this server; no console takes them
 
 
 class Refused(Exception):
@@ -73,10 +80,16 @@ def settings(directory=None):
             asks.add(name)
     if not NAME.match(value['username']):
         raise ValueError('username')
+    consoles = {}
+    for name, target in (value.get('consoles') or {}).items():
+        if (not TARGET.match(name) or name in RESERVED or name in targets or not HOST.match(target['host'])
+                or type(target['port']) is not int or not 0 < target['port'] < 65536):
+            raise ValueError('console')
+        consoles[name] = (target['host'], target['port'])
     key = (directory / 'ticket.key').read_bytes().strip()
     if len(key) < 32:
         raise ValueError('key')
-    return {'targets': targets, 'username': value['username'], 'key': key, 'asks': frozenset(asks)}
+    return {'targets': targets, 'username': value['username'], 'key': key, 'asks': frozenset(asks), 'consoles': consoles}
 
 
 def issue(key, user, target, now=None, nonce=None):
@@ -388,7 +401,7 @@ class Session:
 class Terminals:
     def __init__(self, config, loop, command=command, environment=None, journal=None):
         self.config, self.loop, self.command, self.environment = config, loop, command, environment or ENVIRONMENT
-        self.sessions, self.seen, self.records, self.journal = {}, {}, {}, journal
+        self.sessions, self.seen, self.records, self.journal, self.passes = {}, {}, {}, journal, {}
         if journal is not None:
             journal.prune()
             for key, items in journal.recent().items():
@@ -453,6 +466,227 @@ class Terminals:
         if forget:
             records.items.clear()
         return items
+
+# ---------------------------------------------------------------------------------------------------------------
+# Graphical consoles (ADR 0021). The viewer is the console's own web page (noVNC in the Windows container); this
+# server only checks who may see it and passes requests through. Nothing on the screen is recorded or analysed.
+
+CONSOLE_COOKIE = 'xoc_console'
+CONSOLE_HOURS = 8
+CONSOLE_PASSES = 64             # cookies at most, over all users; the oldest goes first
+CONSOLE_BODY = 16 * 1024 * 1024
+CONSOLE_SOCKETS = ('websockify', 'audio', 'status')
+# noVNC 1.7 takes `path` relative to the page's own folder: "websockify" is /terminal/<name>/websockify.
+CONSOLE_START = 'vnc.html?autoconnect=1&resize=scale&reconnect=1&path=websockify'
+CONSOLE_FILE = re.compile(r'(?:[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,127}/){0,8}[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,127}\Z')
+CONSOLE_TYPE = re.compile(r'[a-z]+/[a-z0-9.+-]+(?:; ?charset=[A-Za-z0-9_-]+)?\Z')
+_INLINE_SCRIPT = re.compile(rb'<script\b([^>]*)>(.*?)</script\s*>', re.S | re.I)
+
+
+def console_path(config, path):
+    """(console name, the rest of the path) for a path under /terminal/<console>/, else (None, None)."""
+    path = path.split('?')[0]
+    for name in config.get('consoles', {}):
+        prefix = f'/terminal/{name}/'
+        if path == prefix[:-1] or path.startswith(prefix):
+            return name, path[len(prefix):]
+    return None, None
+
+
+def console_pass(terminals, ticket, name, now=None):
+    """Exchange a console ticket for a cookie value. The ticket must name this console."""
+    now = time.time() if now is None else now
+    user, target = verify(ticket, terminals.config['key'], terminals.seen, now)
+    if target != name or name not in terminals.config.get('consoles', {}):
+        raise Refused('target')
+    passes = terminals.passes
+    for old in [token for token, (_, _, until) in passes.items() if until < now]:
+        del passes[old]
+    while len(passes) >= CONSOLE_PASSES:
+        del passes[min(passes, key=lambda token: passes[token][2])]
+    token = secrets.token_urlsafe(32)
+    passes[token] = (user, name, now + CONSOLE_HOURS * 3600)
+    print(json.dumps({'event': 'console_open', 'user': user, 'console': name}), flush=True)
+    return token
+
+
+def console_user(terminals, headers, name, now=None):
+    """The user a request's cookie was given to, when it is for this console and still valid; else None."""
+    now = time.time() if now is None else now
+    for header in headers.get_all('Cookie'):
+        for part in header.split(';'):
+            key, _, value = part.strip().partition('=')
+            found = terminals.passes.get(value) if key == CONSOLE_COOKIE else None
+            if found is not None and found[1] == name and found[2] >= now:
+                return found[0]
+    return None
+
+
+def console_policy(body, html):
+    """The viewer's page carries an inline module script; it may run by its hash, nothing else inline may."""
+    hashes = ''
+    if html:
+        for attributes, code in _INLINE_SCRIPT.findall(body):
+            if b'src=' not in attributes.lower() and code.strip():
+                hashes += " 'sha256-" + base64.b64encode(hashlib.sha256(code).digest()).decode() + "'"
+    return ("default-src 'none'; script-src 'self'" + hashes + "; style-src 'self' 'unsafe-inline'; connect-src 'self'; "
+            "img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; "
+            "frame-ancestors 'self'; base-uri 'self'; form-action 'none'; object-src 'none'")
+
+
+def unchunk(data):
+    """The body of a chunked HTTP/1.1 answer."""
+    out, at = bytearray(), 0
+    while True:
+        end = data.find(b'\r\n', at)
+        try:
+            size = int(data[at:end].split(b';')[0].strip() or b'0', 16) if end >= 0 else 0
+        except ValueError:
+            size = 0
+        if size <= 0:
+            return bytes(out)
+        out += data[end + 2:end + 2 + size]
+        at = end + 2 + size + 2
+
+
+async def fetch(host, port, path, seconds=20):
+    """(status, content type, body) of one GET to the console's web server; the connection closes after it."""
+    reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), 5)
+    try:
+        writer.write(f'GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nUser-Agent: xoc-terminal\r\nConnection: close\r\n\r\n'.encode())
+        await writer.drain()
+        raw, end = bytearray(), time.monotonic() + seconds
+        while len(raw) <= CONSOLE_BODY + 65536:
+            chunk = await asyncio.wait_for(reader.read(65536), max(0.1, end - time.monotonic()))
+            if not chunk:
+                break
+            raw += chunk
+    finally:
+        writer.close()
+    head, _, body = bytes(raw).partition(b'\r\n\r\n')
+    lines = head.decode('latin-1').split('\r\n')
+    status = int(lines[0].split(' ')[1]) if lines[0].startswith('HTTP/1.') and len(lines[0].split(' ')) > 1 and lines[0].split(' ')[1].isdigit() else 502
+    fields = {k.strip().lower(): v.strip() for k, _, v in (line.partition(':') for line in lines[1:])}
+    if fields.get('transfer-encoding', '').lower() == 'chunked':
+        body = unchunk(body)
+    elif fields.get('content-length', '').isdigit():
+        body = body[:int(fields['content-length'])]
+    kind = fields.get('content-type', '')
+    return status, kind if CONSOLE_TYPE.match(kind) else 'application/octet-stream', body[:CONSOLE_BODY]
+
+
+def _notice(status, title, text):
+    from http import HTTPStatus
+    body = (f'<!doctype html><meta charset="utf-8"><title>{title}</title>'
+            f'<body style="font-family:sans-serif;padding:2em"><h1 style="font-size:1.2em">{title}</h1><p>{text}</p>').encode()
+    phrase = HTTPStatus(status).phrase
+    return status, phrase, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'"}, body
+
+
+async def console_request(terminals, request, name, rest):
+    """(status, phrase, headers, body) for a plain request under /terminal/<name>/, or None to go on with a WebSocket."""
+    common = {'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store'}
+    prefix = f'/terminal/{name}/'
+    if rest == 'open':
+        try:
+            ticket = (parse_qs(urlsplit(request.path).query).get('ticket') or [None])[0]
+            token = console_pass(terminals, ticket, name)
+        except Refused:
+            return _notice(403, '화면을 열 수 없습니다', 'Core 화면에서 다시 여세요. 표는 30초 안에 한 번만 쓸 수 있습니다.')
+        cookie = f'{CONSOLE_COOKIE}={token}; Path={prefix}; HttpOnly; Secure; SameSite=Strict; Max-Age={CONSOLE_HOURS * 3600}'
+        return 303, 'See Other', {**common, 'Set-Cookie': cookie, 'Location': prefix + CONSOLE_START.format(name=name)}, b''
+    if rest == '':                                  # the cookie is not sent without the final slash: go to the viewer's page
+        return 303, 'See Other', {**common, 'Location': prefix + CONSOLE_START.format(name=name)}, b''
+    if console_user(terminals, request.headers, name) is None:
+        return _notice(403, '화면을 열 수 없습니다', 'Core에 로그인한 뒤 데이터센터 4층의 PC에서 "Windows 화면 열기"를 누르세요.')
+    if rest in CONSOLE_SOCKETS:
+        return None
+    if not CONSOLE_FILE.match(rest) or any(part in ('.', '..') for part in rest.split('/')):
+        return 404, 'Not Found', {**common, 'Content-Type': 'text/plain; charset=utf-8'}, b'not found\n'
+    host, port = terminals.config['consoles'][name]
+    try:
+        status, kind, body = await fetch(host, port, '/' + rest)
+    except (OSError, asyncio.TimeoutError, ValueError):
+        return _notice(502, '화면에 연결할 수 없습니다', '실습 PC가 설치되어 있지 않거나 켜져 있지 않습니다. '
+                       'Core에서 <code>sudo xoc windows status</code>로 확인하세요.')
+    from http import HTTPStatus
+    phrase = HTTPStatus(status).phrase if status in HTTPStatus._value2member_map_ else 'Upstream'
+    return status, phrase, {**common, 'Content-Type': kind,
+                                                           'Content-Security-Policy': console_policy(body, kind.startswith('text/html'))}, body
+
+
+async def consoles_state(terminals):
+    """Which consoles answer at all (a TCP connection to their web server). No ticket: says nothing but yes or no."""
+    found = {}
+    for name, (host, port) in terminals.config.get('consoles', {}).items():
+        try:
+            _, writer = await asyncio.wait_for(asyncio.open_connection(host, port), 1.5)
+            writer.close()
+            found[name] = True
+        except (OSError, asyncio.TimeoutError):
+            found[name] = False
+    return found
+
+
+async def serve_console(websocket, terminals, name, socket):
+    """A WebSocket of the console's viewer (the screen, its sound, its status), relayed as it is."""
+    from websockets.asyncio.client import connect
+    from websockets.exceptions import ConnectionClosed, WebSocketException
+    origin, host = websocket.request.headers.get('Origin'), websocket.request.headers.get('Host')
+    if not origin or not host or urlsplit(origin).scheme != 'https' or urlsplit(origin).netloc != host:
+        return await websocket.close(4403, 'origin')
+    if console_user(terminals, websocket.request.headers, name) is None:
+        return await websocket.close(4401, 'pass')
+    websocket.protocol.max_size = 4 * 1024 * 1024           # a pasted clipboard is larger than a key press
+    address, port = terminals.config['consoles'][name]
+    try:
+        upstream = await asyncio.wait_for(connect(f'ws://{address}:{port}/{socket}', max_size=None, compression=None,
+                                                  ping_interval=None, open_timeout=10), 12)
+    except (OSError, asyncio.TimeoutError, WebSocketException):
+        return await websocket.close(4502, 'console')
+
+    async def pump(source, sink):
+        try:
+            async for message in source:
+                await sink.send(message)
+        except ConnectionClosed:
+            pass
+
+    pumps = [asyncio.ensure_future(pump(websocket, upstream)), asyncio.ensure_future(pump(upstream, websocket))]
+    try:
+        await asyncio.wait(pumps, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for task in pumps:
+            task.cancel()
+        await upstream.close()
+        await websocket.close()
+
+
+async def handle(websocket, terminals):
+    """Every WebSocket of this server: a console's, or the terminal's."""
+    name, rest = console_path(terminals.config, websocket.request.path)
+    if name is not None and rest in CONSOLE_SOCKETS:
+        return await serve_console(websocket, terminals, name, rest)
+    return await serve_terminal(websocket, terminals)
+
+
+async def answer(terminals, request):
+    """process_request of the server: consoles and their state here, everything else in `respond`."""
+    from websockets.datastructures import Headers
+    from websockets.http11 import Response
+    found = None
+    if request.path.split('?')[0] == '/terminal/consoles':
+        body = json.dumps({'consoles': await consoles_state(terminals)}).encode()
+        found = 200, 'OK', {'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}, body
+    else:
+        name, rest = console_path(terminals.config, request.path)
+        if name is None:
+            return respond(terminals, request)
+        found = await console_request(terminals, request, name, rest)
+        if found is None:
+            return None
+    status, phrase, headers, body = found
+    return Response(status, phrase, Headers({**headers, 'Content-Length': str(len(body))}), body)
 
 
 async def serve_terminal(websocket, terminals):
@@ -560,7 +794,7 @@ async def main(host='0.0.0.0', port=8080):
 
     stop = loop.create_future()
     loop.add_signal_handler(signal.SIGTERM, lambda: stop.done() or stop.set_result(None))
-    async with serve(lambda websocket: serve_terminal(websocket, terminals), host, port, process_request=lambda connection, request: respond(terminals, request),
+    async with serve(lambda websocket: handle(websocket, terminals), host, port, process_request=lambda connection, request: answer(terminals, request),
                      ping_interval=20, ping_timeout=40, max_size=65536, max_queue=64, compression=None):
         cleaner = asyncio.ensure_future(sweeper())
         await stop

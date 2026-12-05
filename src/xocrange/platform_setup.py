@@ -64,7 +64,10 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
         write(path, json.dumps(config))
         # ADR 0020: the same terminal may open this machine itself. No account is stored for it: the person types the
         # machine's own account and password. The address is this machine's side of the lab's external network.
-        platform_config['terminal'] = {'key': config['terminal_key'], 'targets': sorted(endpoints), 'host': True}
+        # ADR 0021: with the office network, the terminal also passes on the Windows practice PC's screen (optional install,
+        # `xoc windows install`); the firewall forwards only the terminal's own address to it.
+        platform_config['terminal'] = {'key': config['terminal_key'], 'targets': sorted(endpoints), 'host': True,
+                                       'consoles': ['windows'] if 'office-pc' in endpoints else []}
     from .settings import platform_limits
     platform_config['limits'] = platform_limits()
     write(config_volume/'config.json', json.dumps(platform_config), 65532)
@@ -138,7 +141,8 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
         terminal = volume('terminal-config', 65532)
         write(terminal/'config.json', json.dumps({'username': config.get('office_username', 'student'),
                                                   'targets': {**{name: {'host': address[0], 'port': address[1]} for name, address in endpoints.items()},
-                                                              **({'host': {'host': '10.20.30.254', 'port': 22, 'login': 'ask'}} if endpoints else {})}}), 65532)
+                                                              **({'host': {'host': '10.20.30.254', 'port': 22, 'login': 'ask'}} if endpoints else {})},
+                                                  'consoles': {'windows': {'host': '10.20.30.1', 'port': 8006}} if 'office-pc' in endpoints else {}}), 65532)
         write(terminal/'ticket.key', config.get('terminal_key', secrets.token_hex(32)) + '\n', 65532)
         write(terminal/'password', config.get('office_password', '') + '\n', 65532)
         volume('terminal-data', 65532)

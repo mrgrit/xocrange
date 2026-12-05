@@ -4,6 +4,10 @@ export PYTHONDONTWRITEBYTECODE=1
 /var/ossec/framework/python/bin/python3 /usr/local/lib/xoc-manager-bootstrap.py
 mkdir -p /var/ossec/logs/{alerts,archives,firewall,api}
 chown -R 999:999 /var/ossec/logs
+# A stop that never finished (the VM was powered off) leaves this lock in the data volume, and every
+# later start then refuses with "Another instance is locking this process". Nothing else runs the
+# control script in this container before this line, so a lock here is stale.
+rm -rf /var/ossec/var/start-script-lock
 /var/ossec/bin/wazuh-control start
 stop() { /var/ossec/bin/wazuh-control stop; exit 0; }
 trap stop TERM INT

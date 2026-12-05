@@ -137,6 +137,12 @@ def terminal_targets():
     return [name for name in TERMINAL_TARGETS if name in config['targets']]
 
 
+def terminal_consoles():
+    """Graphical consoles the browser terminal passes on (ADR 0021: the Windows practice PC on the office network).
+    Listed when the office network is installed; whether Windows itself is installed, the terminal answers."""
+    return [name for name in ('windows',) if terminal_targets() and name in ((settings.CONFIG.get('terminal') or {}).get('consoles') or [])]
+
+
 def terminal_host():
     """Whether the browser terminal may also open the installation host (ADR 0020). The host asks for its own
     account there; the platform holds none. Only together with the terminal itself."""
@@ -162,16 +168,21 @@ def terminal_ticket(request):
     except ValidationError:
         return JsonResponse({'error': 'invalid_body'}, status=400)
     target, purpose = body['target'], body.get('purpose', 'shell')
-    if purpose not in ('shell', 'records'):
+    if purpose not in ('shell', 'records', 'console'):
         return JsonResponse({'error': 'invalid_body'}, status=400)
     # The installation host (ADR 0020) is a shell only: nothing run there is recorded, so there is no list to read.
-    if not isinstance(target, str) or not (target in terminal_targets() or (target == 'host' and purpose == 'shell' and terminal_host())):
+    # A console (ADR 0021) is a screen only: its ticket opens no shell and reads no list, and no shell ticket opens it.
+    if purpose == 'console':
+        allowed = isinstance(target, str) and target in terminal_consoles()
+    else:
+        allowed = isinstance(target, str) and (target in terminal_targets() or (target == 'host' and purpose == 'shell' and terminal_host()))
+    if not allowed:
         return JsonResponse({'error': 'terminal_not_available'}, status=404)
     body = base64.urlsafe_b64encode(json.dumps({'u': request.user.username, 't': target, 'e': int(time.time()) + TICKET_SECONDS,
                                                 'n': secrets.token_hex(12)}, separators=(',', ':')).encode()).decode().rstrip('=')
     ticket = body + '.' + hmac.new(settings.CONFIG['terminal']['key'].encode(), body.encode(), hashlib.sha256).hexdigest()
     # The same ticket opens the shell or reads the user's own command list; the audit record says which was asked for.
-    audit(request, 'terminal_open' if purpose == 'shell' else 'terminal_records', 'allowed', target)
+    audit(request, {'shell': 'terminal_open', 'records': 'terminal_records', 'console': 'console_open'}[purpose], 'allowed', target)
     return JsonResponse({'ticket': ticket, 'expires_in': TICKET_SECONDS})
 
 
@@ -205,6 +216,7 @@ def lab(request):
                              'hosts_line': (host + ' ' + ' '.join(names)) if names else None, 'endpoints': endpoints,
                              'siem': '/siem/' if settings.CONFIG.get('siem_available') else None,
                              'terminal': terminal_targets(),
+                             'desktops': terminal_consoles(),
                              'segments': [dict(id=i, title=t, subnet=n, role=r) for i, t, n, r in LAB_SEGMENTS
                                           if i != 'office' or 'office-pc' in installed or any('office' in a.get('zones', []) for a in data['assets'])],
                              'path': ['HTTPS 진입점', '방화벽', 'IPS', '웹 방화벽', '실습 대상']})

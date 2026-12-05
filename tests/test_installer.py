@@ -150,3 +150,22 @@ def test_standalone_download_is_removed_once_the_release_holds_the_source():
     assert removal - snapshot < 400
     on_exit = text[text.index("on_exit() {"):text.index("trap on_exit EXIT")]
     assert 'rm -rf -- "$downloaded"' in on_exit
+
+
+@pytest.mark.parametrize("listing,ok", [
+    ("", True),
+    ("xoc-core-security-path::a1\n:windows:b2", True),       # the optional Windows practice PC (ADR 0021)
+    ("xoc-core-security-path::a1\n::c3", False),            # a container nobody labelled
+    ("kt66::c3", False), (":linux:d4", False), ("other:windows:e5", False),
+])
+def test_only_this_installation_and_its_windows_pc_may_hold_containers(tmp_path, listing, ok):
+    text = (ROOT / "install.sh").read_text()
+    function = text[text.index("check_containers() {"):text.index("if command -v docker >/dev/null; then", text.index("check_containers() {"))]
+    tools = tmp_path / "bin"; tools.mkdir()
+    (tmp_path / "listing").write_text(listing)
+    (tools / "docker").write_text(f"#!/bin/sh\ncat {tmp_path / 'listing'}\n")
+    (tools / "docker").chmod(0o755)
+    script = "set -Eeuo pipefail\nfail() { echo \"$1\" >&2; exit 9; }\n" + function + "\ncheck_containers\n"
+    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env={"PATH": f"{tools}:/usr/bin:/bin"})
+    assert (result.returncode == 0) is ok, result.stderr
+    assert (ROOT / "scripts/office-win.sh").read_text().count("--label io.xocrange.optional=windows") == 1

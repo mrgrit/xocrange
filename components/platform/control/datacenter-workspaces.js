@@ -15,9 +15,18 @@ window.DataCenterWorkspaces=(()=>{
   const filter=()=>{let count=0;for(const card of library.querySelectorAll('.al-card')){const shown=card.dataset.alTitle.includes(query.value.trim().toLowerCase())&&(!category.value||card.dataset.alCategoryValue===category.value)&&(available.getAttribute('aria-pressed')!=='true'||card.dataset.alEnabled==='true');card.hidden=!shown;if(shown)count++;}library.querySelector('[data-al-count]').textContent=count;library.querySelector('.al-empty').hidden=count!==0;};
   query.oninput=filter;category.onchange=filter;available.onclick=()=>{available.setAttribute('aria-pressed',String(available.getAttribute('aria-pressed')!=='true'));filter();};
  }
- function render(floor){return `<div class="commercial-workspace ${floor==='6F'?'cw-academy-display':''}" data-workspace-floor="${floor}">${floor==='6F'?'':`<div class="cw-heading"><div><span class="cw-eyebrow">LIVE FIRE / CYBER COMBAT RANGE</span><h2>공방전 시나리오</h2><p>Red 공격 · Blue 대응 · Purple 분석과 보고</p></div></div>`}<div id="cw-connected-catalog" class="${floor==='6F'?'cw-library-host':'cw-catalog'}">콘텐츠를 불러오는 중…</div></div>`;}
+ // 4F 운영 사무실(ADR 0021): Community에서는 업무 PC 두 자리만 열린다. 나머지 자리는 Live Fire 이상.
+ function office(){return `<div class="commercial-workspace" data-workspace-floor="4F"><div class="cw-heading"><div><span class="cw-eyebrow">4F / OPERATIONS OFFICE · OFFICE DESKS</span><h2>업무 PC 자리</h2><p>내부 근무자의 PC입니다. 여기서 한 일은 업무망(10.20.70.0/24)에서 IPS를 거쳐 SIEM에 기록됩니다.</p></div></div><div id="cw-connected-catalog" class="cw-catalog">자리를 불러오는 중…</div><p class="cw-muted">직원·운영 리드 자리는 Live Fire 이상에서 열립니다.</p></div>`;}
+ async function desks(host,sequence){
+  const [floor,state]=await Promise.all([api('datacenter/floors/4F'),desktopState()]);if(sequence!==generation||!host.isConnected)return;
+  host.innerHTML=(floor.desks||[]).map(d=>{const up=d.desktop?state[d.desktop]===true:d.state==='running';
+   const action=d.desktop?(up?`<button type="button" data-desktop="${esc(d.desktop)}">Windows 화면 열기 ↗</button>`:'<span>설치되지 않음 · Core에서 <code>sudo xoc windows install</code></span>'):(d.terminal?`<button type="button" data-terminal="${esc(d.id)}">웹 터미널 열기 ↗</button>`:'<span>웹 터미널 미설치</span>');
+   return `<article class="cw-content-card cw-real-card" data-desk="${esc(d.id)}"><div class="cw-card-copy"><span>${esc(d.os)} · ${esc(d.address)}</span><h3>${esc(d.title)}</h3><p>${esc(d.note)}</p><footer><span>${esc(d.host)} · ${up?'켜짐':'꺼짐 또는 미설치'}</span>${action}</footer></div></article>`;}).join('')||'업무망(업무용 PC)을 선택 설치하면 자리가 열립니다.';
+ }
+ function render(floor){if(floor==='4F')return office();return `<div class="commercial-workspace ${floor==='6F'?'cw-academy-display':''}" data-workspace-floor="${floor}">${floor==='6F'?'':`<div class="cw-heading"><div><span class="cw-eyebrow">LIVE FIRE / CYBER COMBAT RANGE</span><h2>공방전 시나리오</h2><p>Red 공격 · Blue 대응 · Purple 분석과 보고</p></div></div>`}<div id="cw-connected-catalog" class="${floor==='6F'?'cw-library-host':'cw-catalog'}">콘텐츠를 불러오는 중…</div></div>`;}
  async function hydrate(floor){
   const sequence=++generation,host=document.getElementById('cw-connected-catalog');if(!host)return;
+  if(floor==='4F')return desks(host,sequence);
   if(!session.navigation?.some(n=>n.id==='academy')){host.textContent='아카데미 모듈을 선택 설치하면 콘텐츠를 볼 수 있습니다.';return;}
   const d=await api('academy');if(sequence!==generation||!host.isConnected)return;
   if(floor==='6F'){host.innerHTML=catalog(d);bindCatalog(host);}

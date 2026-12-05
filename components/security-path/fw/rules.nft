@@ -30,6 +30,10 @@ table inet xoc_fw {
         ip saddr 10.20.70.21 ip daddr 10.20.30.202 tcp dport { 4444, 8000 } ct state new limit rate 10/second burst 20 packets log prefix "[xoc-fw] ACCEPT " group 10 snaplen 128 queue-threshold 1
         ip saddr 10.20.70.21 ip daddr 10.20.30.202 tcp dport { 4444, 8000 } counter name forwarded_office accept
         ip saddr 10.20.30.202 ip daddr 10.20.70.21 tcp sport { 4444, 8000 } ct state established,related accept
+        # The Windows practice PC's screen (ADR 0021) is reached by the web terminal only, never by the
+        # attack terminal or another external address. A management screen, not lab traffic: not logged.
+        ip saddr 10.20.30.21 ip daddr 10.20.70.10 tcp dport 8006 counter name forwarded_office accept
+        ip saddr 10.20.70.10 ip daddr 10.20.30.21 tcp sport 8006 ct state established,related accept
         limit rate 10/second burst 20 packets log prefix "[xoc-fw] DROP " group 10 snaplen 128 queue-threshold 1
     }
 }
@@ -43,5 +47,7 @@ table ip xoc_dnat {
         ip saddr 10.20.30.0/24 ip daddr 10.20.30.1 tcp dport 2222 dnat to 10.20.70.21:22
         # The attack terminal reaches the web gateway on the usual HTTP port (ADR 0013).
         ip saddr 10.20.30.202 ip daddr 10.20.30.1 tcp dport 80 dnat to 10.20.32.80:8080
+        # The web terminal reaches the Windows practice PC's screen (ADR 0021).
+        ip saddr 10.20.30.21 ip daddr 10.20.30.1 tcp dport 8006 dnat to 10.20.70.10:8006
     }
 }

@@ -4,7 +4,7 @@ from django.http import JsonResponse
 import re
 from django.views.decorators.http import require_GET
 from .security import protected
-from .workspace import registry, snapshot, panels, document
+from .workspace import registry, snapshot, panels, document, terminal_targets, terminal_consoles
 from datetime import datetime, timezone
 from pathlib import Path
 import json
@@ -129,6 +129,29 @@ def network_assets(network):
     return out
 
 
+# ADR 0021: on 4F (operations office) Community opens the two office desks only; the other seats stay Live Fire.
+# The desks are a view of what is installed: the registry (C5) is unchanged and keeps every asset on 2F.
+DESKS = [
+    dict(id='office-pc', title='업무용 리눅스 PC', host='office-pc01', address='10.20.70.21', os='Ubuntu',
+         note='내부 근무자의 리눅스 PC입니다. 로그인·sudo·계정 변경 기록이 SIEM에 agent.name: office-pc01로 남습니다.'),
+    dict(id='windows', title='Windows 실습 PC', host='office-win01', address='10.20.70.10', os='Windows 11 Enterprise 평가판',
+         note='내부 근무자의 Windows PC입니다. 보안·Sysmon·PowerShell·Defender 이벤트가 SIEM에 agent.name: office-win01로 남습니다. '
+              '선택 설치이며, Core에서 sudo xoc windows install로 설치합니다.'),
+]
+
+
+def office_desks(data):
+    """The 4F desks: the Linux office PC when installed, the Windows practice PC when the office network is."""
+    installed = {c['id'] for c in data['components']}
+    if 'office-pc' not in installed:
+        return []
+    state = next((a.get('health', {}).get('state') for a in snapshot(data)['assets'] if a['service'] == 'office-pc'), 'unknown')
+    out = [dict(DESKS[0], terminal='office-pc' in terminal_targets(), state=state)]
+    if 'windows' in terminal_consoles():
+        out.append(dict(DESKS[1], desktop='windows'))
+    return out
+
+
 @require_GET
 @protected('registry.read')
 def endpoint(request, floor=None):
@@ -141,9 +164,13 @@ def endpoint(request, floor=None):
         # No client tier/floor flags, query parameters or unverified license
         # strings can unlock a floor. Commercial providers follow C7 in K10.
         academy=any(c['id']=='academy-reader' for c in data['components'])
-        allowed=['2F','B1','SITE']+(['6F'] if academy else [])
+        desks=office_desks(data)
+        allowed=['2F','B1','SITE']+(['4F'] if desks else [])+(['6F'] if academy else [])
         if floor is not None and floor not in allowed:
             return JsonResponse({'error':'floor_unavailable'},status=403)
+        if floor=='4F':
+            return JsonResponse({'floor':'4F','office_desks':True,'desks':desks,'assets':[],'commercial_execution':False,
+                                 'locked_seats':'live-fire'})
         if floor=='6F':
             return JsonResponse({'floor':'6F','catalog_only':True,'entry_route':'/core/#academy','assets':[],
                                  'commercial_execution':False})
@@ -167,7 +194,8 @@ def endpoint(request, floor=None):
                      panels=available_panels, racks=[dict(r, asset_ids=[a['asset_id'] for a in value['assets'] if a['rack_id']==r['id']]) for r in RACKS],
                      host_access={'host':settings.CONFIG['public_host'], 'username_hint':ssh_username, 'port':22},
                      floors=[dict(id=i,title=t,subtitle=s,minimum_tier=m,enabled=i in allowed,
-                                  access_requirement={'6F':'community_bundle_and_purchased_catalog',
+                                  access_requirement={'4F':'community_office_desks_only',
+                                                      '6F':'community_bundle_and_purchased_catalog',
                                                       '7F':'institution_scenario_purchase',
                                                       '8F':'joint_force_virtual_company'}.get(i,'edition'),
                                   unavailable_reason=None if i in allowed else 'not_licensed') for i,t,s,m in FLOORS],

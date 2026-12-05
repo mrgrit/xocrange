@@ -44,7 +44,7 @@ def test_settings_accept_only_addresses_ports_and_a_lab_account(tmp_path):
     good = {"username": "student", "targets": {"attacker": {"host": "10.20.30.202", "port": 22}}}
     (tmp_path / "ticket.key").write_text("a" * 64 + "\n")
     (tmp_path / "config.json").write_text(json.dumps(good))
-    assert server.settings(tmp_path) == {"targets": {"attacker": ("10.20.30.202", 22)}, "username": "student", "key": b"a" * 64, "asks": frozenset()}
+    assert server.settings(tmp_path) == {"targets": {"attacker": ("10.20.30.202", 22)}, "username": "student", "key": b"a" * 64, "asks": frozenset(), "consoles": {}}
     with_host = {**good, "targets": {**good["targets"], "host": {"host": "10.20.30.254", "port": 22, "login": "ask"}}}
     (tmp_path / "config.json").write_text(json.dumps(with_host))
     assert server.settings(tmp_path)["asks"] == {"host"} and server.settings(tmp_path)["targets"]["host"] == ("10.20.30.254", 22)
@@ -429,3 +429,141 @@ def test_the_installation_host_asks_for_its_own_account_and_is_not_recorded(monk
                 session.close()
             await asyncio.sleep(0.6)
     asyncio.run(scenario())
+
+
+# ---- Windows practice PC screen (ADR 0021) ---------------------------------------------------------------------
+
+VIEWER = b'<!doctype html><script type="module">import "./app/ui.js";</script><script src="app/x.js"></script>'
+
+
+async def _viewer():
+    """A stand-in for the console's own web server (noVNC behind nginx): a page with an inline module script, and
+    a WebSocket that echoes."""
+    from http import HTTPStatus
+    from websockets.asyncio.server import serve
+    from websockets.datastructures import Headers
+    from websockets.http11 import Response
+    seen = []
+
+    def answer(connection, request):
+        seen.append(request.path)
+        if request.path in ("/websockify", "/audio", "/status"):
+            return None
+        if request.path == "/vnc.html":
+            return Response(200, "OK", Headers({"Content-Type": "text/html", "Content-Length": str(len(VIEWER))}), VIEWER)
+        return Response(404, "Not Found", Headers({"Content-Type": "text/plain", "Content-Length": "2"}), b"no")
+
+    async def echo(websocket):
+        async for message in websocket:
+            await websocket.send(message)
+
+    listener = await serve(echo, "127.0.0.1", 0, process_request=answer, compression=None)
+    return listener, listener.sockets[0].getsockname()[1], seen
+
+
+async def _get(port, path, cookie=None):
+    """(status, headers, body) of one plain GET to the terminal server."""
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    writer.write((f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n" + (f"Cookie: {cookie}\r\n" if cookie else "") + "\r\n").encode())
+    raw = await reader.read()
+    writer.close()
+    head, _, body = raw.partition(b"\r\n\r\n")
+    lines = head.decode().split("\r\n")
+    headers = {}
+    for line in lines[1:]:
+        name, _, value = line.partition(":")
+        headers.setdefault(name.strip().lower(), value.strip())
+    return int(lines[0].split()[1]), headers, body
+
+
+def test_settings_take_a_console_only_with_an_address_and_a_name_of_its_own(tmp_path):
+    good = {"username": "student", "targets": {"office-pc": {"host": "10.20.30.1", "port": 2222}}}
+    (tmp_path / "ticket.key").write_text("a" * 64 + "\n")
+    (tmp_path / "config.json").write_text(json.dumps({**good, "consoles": {"windows": {"host": "10.20.30.1", "port": 8006}}}))
+    assert server.settings(tmp_path)["consoles"] == {"windows": ("10.20.30.1", 8006)}
+    for consoles in ({"ws": {"host": "10.20.30.1", "port": 8006}}, {"office-pc": {"host": "10.20.30.1", "port": 8006}},
+                     {"windows": {"host": "x -oProxyCommand=id", "port": 8006}}, {"windows": {"host": "10.20.30.1", "port": "8006"}},
+                     {"Win dows": {"host": "10.20.30.1", "port": 8006}}):
+        (tmp_path / "config.json").write_text(json.dumps({**good, "consoles": consoles}))
+        with pytest.raises(ValueError):
+            server.settings(tmp_path)
+
+
+def test_the_windows_screen_opens_with_a_ticket_and_then_only_with_its_cookie(monkeypatch):
+    """Ticket once → cookie for /terminal/windows/ only → the viewer's pages and WebSocket pass through; nothing
+    else does, and a console ticket opens no shell."""
+    async def scenario():
+        from websockets.asyncio.client import connect
+        from websockets.asyncio.server import serve
+        from websockets.exceptions import ConnectionClosed
+        upstream, upstream_port, seen = await _viewer()
+        loop = asyncio.get_running_loop()
+        config = {"targets": {"office-pc": ("10.20.30.1", 2222)}, "username": "student", "key": KEY,
+                  "consoles": {"windows": ("127.0.0.1", upstream_port)}}
+        terminals = server.Terminals(config, loop, command=lambda *a: ["sh", "-i"], environment={"PATH": "/usr/bin:/bin"})
+        listener = await serve(lambda websocket: server.handle(websocket, terminals), "127.0.0.1", 0,
+                               process_request=lambda connection, request: server.answer(terminals, request), compression=None)
+        port = listener.sockets[0].getsockname()[1]
+        try:
+            assert (await _get(port, "/terminal/windows/vnc.html"))[0] == 403 and seen == []          # no cookie, nothing passed on
+            assert (await _get(port, "/terminal/windows/open?ticket=" + server.issue(KEY, "alice", "office-pc")))[0] == 403
+            ticket = server.issue(KEY, "alice", "windows")
+            status, headers, _ = await _get(port, "/terminal/windows/open?ticket=" + ticket)
+            assert status == 303 and headers["location"].startswith("/terminal/windows/vnc.html?") and headers["location"].endswith("&path=websockify")
+            cookie = headers["set-cookie"]
+            for part in ("Path=/terminal/windows/", "HttpOnly", "Secure", "SameSite=Strict", "Max-Age=28800"):
+                assert part in cookie
+            assert (await _get(port, "/terminal/windows/open?ticket=" + ticket))[0] == 403                # a ticket is used once
+            value = cookie.split(";")[0]
+            status, headers, body = await _get(port, "/terminal/windows/vnc.html", value)
+            assert status == 200 and body == VIEWER and seen == ["/vnc.html"]
+            import base64, hashlib
+            digest = base64.b64encode(hashlib.sha256(b'import "./app/ui.js";').digest()).decode()
+            policy = headers["content-security-policy"]
+            assert f"'sha256-{digest}'" in policy and "unsafe-inline" not in policy.split("script-src")[1].split(";")[0]
+            assert "frame-ancestors 'self'" in policy and headers["x-content-type-options"] == "nosniff"
+            assert (await _get(port, "/terminal/windows/missing.js", value))[0] == 404
+            for bad in ("/terminal/windows/app/../../core/", "/terminal/windows/.hidden", "/terminal/windows/a//b", "/terminal/windows/%2e%2e/x"):
+                assert (await _get(port, bad, value))[0] == 404
+            assert seen == ["/vnc.html", "/missing.js"]
+            assert (await _get(port, "/terminal/windows/vnc.html", "xoc_console=forged"))[0] == 403
+            assert json.loads((await _get(port, "/terminal/consoles"))[2]) == {"consoles": {"windows": True}}
+
+            origin = f"https://127.0.0.1:{port}"
+            socket = await connect(f"ws://127.0.0.1:{port}/terminal/windows/websockify", origin=origin, additional_headers={"Cookie": value}, compression=None)
+            await socket.send(b"\x00frame" * 20000)                                                   # larger than a terminal message may be
+            assert await asyncio.wait_for(socket.recv(), 5) == b"\x00frame" * 20000
+            await socket.close()
+            from websockets.exceptions import InvalidStatus
+            with pytest.raises(InvalidStatus) as refused:                                             # no cookie: no handshake at all
+                await connect(f"ws://127.0.0.1:{port}/terminal/windows/websockify", origin=origin, compression=None)
+            assert refused.value.response.status_code == 403
+            socket = await connect(f"ws://127.0.0.1:{port}/terminal/windows/websockify", origin="https://elsewhere.example",
+                                   additional_headers={"Cookie": value}, compression=None)
+            with pytest.raises(ConnectionClosed):
+                await asyncio.wait_for(socket.recv(), 5)
+            assert socket.close_code == 4403
+            socket = await _open(port, server.issue(KEY, "alice", "windows"), origin=origin)       # a console ticket opens no shell
+            with pytest.raises(ConnectionClosed):
+                await asyncio.wait_for(socket.recv(), 5)
+            assert socket.close_code == 4401
+            upstream.close()
+            await upstream.wait_closed()
+            status, _, body = await _get(port, "/terminal/windows/vnc.html", value)
+            assert status == 502 and "sudo xoc windows status".encode() in body
+            assert json.loads((await _get(port, "/terminal/consoles"))[2]) == {"consoles": {"windows": False}}
+        finally:
+            listener.close()
+            await listener.wait_closed()
+    asyncio.run(scenario())
+
+
+def test_a_chunked_answer_is_put_back_together():
+    assert server.unchunk(b"4\r\nWiki\r\n5;x=y\r\npedia\r\n0\r\n\r\n") == b"Wikipedia"
+    assert server.unchunk(b"") == b"" and server.unchunk(b"zz\r\n") == b""
+
+
+def test_the_installer_lists_the_windows_screen_only_with_the_office_network():
+    source = (ROOT / "src/xocrange/platform_setup.py").read_text()
+    assert "'consoles': {'windows': {'host': '10.20.30.1', 'port': 8006}} if 'office-pc' in endpoints else {}" in source
+    assert "'consoles': ['windows'] if 'office-pc' in endpoints else []" in source
