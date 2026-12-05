@@ -142,7 +142,7 @@ sudo xoc recover                    # 정전·중단 뒤 남은 작업 정리
 
 ### 릴리스 파일로 업데이트 (Git 저장소 접근이 없을 때)
 
-교재 독자처럼 소스 저장소에 접근할 수 없으면 릴리스 파일로 업데이트한다. 릴리스 파일은 [xocrange-release 저장소의 Releases](https://github.com/mrgrit/xocrange-release/releases)에 올라간다. 한 릴리스에 두 파일이 있다.
+교재 독자처럼 소스 저장소에 접근할 수 없으면 릴리스 파일로 업데이트한다. 릴리스 파일은 [독자 공유 저장소 hack_ir_book1의 Releases](https://github.com/mrgrit/hack_ir_book1/releases)에 올라간다. 한 릴리스에 두 파일이 있다.
 
 | 파일 | 내용 |
 |---|---|
@@ -153,9 +153,9 @@ Core 서버에서 실행한다. 아래 이름은 예시이며 Releases 화면의
 
 ```bash
 mkdir -p ~/xoc-release && cd ~/xoc-release
-V=xocrange-core-20261205-27b13c4
-curl -fLO https://github.com/mrgrit/xocrange-release/releases/download/core-20261205-27b13c4/$V.tar.gz
-curl -fLO https://github.com/mrgrit/xocrange-release/releases/download/core-20261205-27b13c4/$V.tar.gz.sha256
+V=xocrange-core-20261205-6625b74
+curl -fLO https://github.com/mrgrit/hack_ir_book1/releases/download/core-20261205-6625b74/$V.tar.gz
+curl -fLO https://github.com/mrgrit/hack_ir_book1/releases/download/core-20261205-6625b74/$V.tar.gz.sha256
 sha256sum -c $V.tar.gz.sha256          # "<파일 이름>: OK"가 나와야 한다
 tar xzf $V.tar.gz
 sudo xoc update --source "$PWD/$V"     # 실패하면 이전 상태로 자동 복원

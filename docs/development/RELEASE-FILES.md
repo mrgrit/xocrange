@@ -6,7 +6,7 @@
 
 | 항목 | 결정 | 근거 |
 |---|---|---|
-| 공개 위치 | 코드 없는 공개 저장소 `mrgrit/xocrange-release`의 GitHub Releases. 태그 `core-<날짜>-<커밋7>` | 소유자 선택 "새 공개 저장소 Releases". 주소가 고정되어 책에 `curl` 명령을 인쇄할 수 있다 |
+| 공개 위치 | 코드 없는 공개 저장소 `mrgrit/hack_ir_book1`(교재 독자 공유 파일)의 GitHub Releases. 태그 `core-<날짜>-<커밋7>` | 소유자 선택 "새 공개 저장소 Releases". 소유자가 저장소를 만들고 이름을 `hack_ir_book1`로 정했다(2026-12-06). 주소가 고정되어 책에 `curl` 명령을 인쇄할 수 있다 |
 | 무결성 | SHA-256 파일만(`sha256sum -c`). 서명 없음 | 소유자 선택 "SHA-256만". C7은 Core에 기본 신뢰 키를 두지 않으므로([C7](../contracts/C7-ENTITLEMENTS.md)) 기존 공개키로 서명할 수 없다. SHA-256은 전송 중 손상만 잡고, 같은 곳에 놓인 파일의 위조는 막지 못한다 |
 | 내용 | 설치기가 스냅숏하는 파일만(`scripts/install-support.py`의 `FILES`·`DIRECTORIES`, `contents/` 포함) + `RELEASE.json` | 업데이트(`lifecycle.copy_source`)도 같은 목록만 복사한다. 문서·테스트 대부분·작업 폴더 파일은 들어가지 않는다 |
 | 라이선스 | 그대로(PolyForm Noncommercial + `LICENSE-EDUCATION.md`). 파일에 `LICENSE`·`NOTICE` 포함 | 릴리스 파일을 공개하면 Core 소스가 공개된다. 소유자가 이를 알고 공개 위치를 골랐다 |
@@ -27,7 +27,7 @@ python3 scripts/build-release.py --commit <커밋|태그> --out dist/
 
 GitHub 로그인과 업로드는 소유자가 한다.
 
-1. `mrgrit/xocrange-release` 공개 저장소를 만든다(README 한 장. 코드는 넣지 않는다).
+1. 공개 저장소 `mrgrit/hack_ir_book1`(README 한 장. 코드는 넣지 않는다).
 2. Releases → 새 릴리스, 태그 `core-<날짜>-<커밋7>`, 두 파일(`.tar.gz`, `.tar.gz.sha256`)을 첨부한다.
 3. 본문에 SHA-256 값과 포함 커밋·변경 요약을 적는다.
 4. 내려받아 `sha256sum -c`로 확인한다.
@@ -39,12 +39,12 @@ GitHub 로그인과 업로드는 소유자가 한다.
 - 2026-12-05, Windows 작업 PC: 커밋 `27b13c4`로 세 번 빌드(스크립트 수정 전 두 번, 수정 뒤 한 번), 세 결과의 SHA-256이 모두 `5801b6c559a4d655a7d4a6bcc1c2edefbea7c19f26efab1bb786b8a08ddf9300`. 697개 파일, 17,789,129바이트. `contents/` 파일 447개 포함. `__pycache__`·`.venv`·`.browser-`·`.env`·`.git/`·`.pyc` 항목 0개.
 - 같은 빌드의 `source_digest` `b2cc3daa…0b94081`이 같은 커밋으로 설치된 테스트 Core(192.168.0.37)의 `/opt/xocrange/current`와 같다.
 - 테스트 Core(Ubuntu 26.04, OpenSSL 3.5.5)에 파일을 복사해 `sha256sum -c` → `OK`, `tar xzf` → 폴더 하나.
+- 2026-12-06, 커밋 `6625b74`: 릴리스 `core-20261205-6625b74`를 `mrgrit/hack_ir_book1`에 올렸다(파일 17,791,354바이트, SHA-256 `f7fe7ea6…66773`). 테스트 Core에서 사용자 안내 6절의 `curl` 주소로 두 파일을 받아 `sha256sum -c` → `OK`, 올린 파일과 바이트가 같다(`cmp`). 같은 릴리스로 `sudo xoc update --source` → 종료 코드 0, `"status": "installed"`, `/opt/xocrange/current`가 `RELEASE.json`의 `source_digest`(`b52490c4…`)를 가리킨다. Windows 컨테이너는 업데이트 중 계속 실행되었다.
 - 같은 Core에서 `sudo xoc update --source "$HOME/xoc-release-test/xocrange-core-20261205-27b13c4"`(압축을 푼 폴더, `.git` 없음) → 종료 코드 0, `"status": "installed"`, 단계 `source-snapshot`~`image-build`~`acceptance`~`siem-ui-acceptance`~`release-inventory` 통과. `/opt/xocrange/current`가 `RELEASE.json`의 `source_digest`(`b2cc3daa…`)를 가리킨다. 선택 구성 16개(`target-dvwa`·`office-pc` 포함)가 전후 같다. `xocrange-core`·`xocrange-collector` active.
 - Windows 컨테이너 `xoc-windows01`(라벨 `io.xocrange.optional=windows`)은 업데이트 중 계속 실행되었다. 시작 시각이 전후 모두 `2026-12-05T12:13:19Z`로 같다(재시작 없음).
 
 ### 코드 존재(실행하지 않음)
 
-- 공개 저장소 `mrgrit/xocrange-release`와 그 Releases 주소. 아직 만들지 않았다. 사용자 안내의 `curl` 주소는 이 이름을 전제한다.
 - 리눅스에서 빌드했을 때 바이트가 같은지(다른 zlib 버전)는 확인하지 않았다.
 - 1권 시점의 이전 Core(다른 커밋)에서 이 릴리스로 올리는 업데이트. 테스트 Core는 이미 같은 커밋이라 같은 릴리스로 다시 설치하는 경로만 실행했다.
 - 릴리스 파일로 새로 설치(`tar xzf` 뒤 `sudo bash install.sh`). `install.sh`는 폴더에 `src/xocrange/planner.py`가 있으면 내려받지 않고 그 폴더를 쓰지만, 이 경로는 실행하지 않았다.
