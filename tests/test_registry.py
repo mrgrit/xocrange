@@ -353,5 +353,16 @@ def test_terminal_ticket_is_for_signed_in_users_and_installed_lab_endpoints(app,
     assert send(app,'terminal/ticket',{'target':'attacker','purpose':'records'}).status_code==200
     assert Audit.objects.latest('id').action=='terminal_records'
     assert send(app,'terminal/ticket',{'target':'attacker','purpose':'anything'}).status_code==400
+    # ADR 0020: the installation host is offered only when the installer said so, and as a shell only
+    assert app.get('/core/api/session').json()['terminal_host'] is False and send(app,'terminal/ticket',{'target':'host'}).status_code==404
+    monkeypatch.setitem(settings.CONFIG,'terminal',{'key':key,'targets':['attacker'],'host':True})
+    assert app.get('/core/api/session').json()['terminal_host'] is True and app.get('/core/api/session').json()['terminal']==['attacker']
+    reply=send(app,'terminal/ticket',{'target':'host'})
+    assert reply.status_code==200 and terminal.verify(reply.json()['ticket'],key.encode(),{})==('viewer','host')
+    record=Audit.objects.filter(action='terminal_open').latest('id')
+    assert (record.actor,record.target,record.outcome)==('viewer','host','allowed')
+    assert send(app,'terminal/ticket',{'target':'host','purpose':'records'}).status_code==404
+    monkeypatch.setitem(settings.CONFIG,'terminal',{'key':key,'targets':[],'host':True})
+    assert app.get('/core/api/session').json()['terminal_host'] is False and send(app,'terminal/ticket',{'target':'host'}).status_code==404
     monkeypatch.setitem(settings.CONFIG,'terminal',{'key':'short','targets':['attacker']})
     assert app.get('/core/api/session').json()['terminal']==[] and send(app,'terminal/ticket',{'target':'attacker'}).status_code==404

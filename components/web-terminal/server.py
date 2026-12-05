@@ -7,9 +7,13 @@ One small server behind the HTTPS entrance, under /terminal/:
   (`POST /core/api/terminal/ticket`): who, which endpoint, valid for seconds, usable once. No cookie is read here.
 
 A ticket opens a shell on one of the lab endpoints the installer listed (the attack terminal, the office PC) with
-the lab account, through the SSH client in a pseudo-terminal. Never on the installation host. The shell lives in
-this server, not in the browser tab: when the connection drops, the same user gets the same shell back with the
-last screens of output. Nothing is scored, analysed or sent anywhere else.
+the lab account, through the SSH client in a pseudo-terminal. The shell lives in this server, not in the browser
+tab: when the connection drops, the same user gets the same shell back with the last screens of output. Nothing is
+scored, analysed or sent anywhere else.
+
+The installer may also list the installation host itself (ADR 0020). That one is different: this server holds no
+account for it. The person types the host's own account and password at the SSH client's prompts, and what is run
+there is not recorded.
 """
 import asyncio
 import base64
@@ -58,17 +62,21 @@ def settings(directory=None):
     """Which endpoints may be opened and with which lab account; written by the installer."""
     directory = directory or CONFIG
     value = json.loads((directory / 'config.json').read_text())
-    targets = {}
+    targets, asks = {}, set()
     for name, target in value['targets'].items():
         if not TARGET.match(name) or not HOST.match(target['host']) or type(target['port']) is not int or not 0 < target['port'] < 65536:
             raise ValueError('target')
+        if target.get('login') not in (None, 'ask'):
+            raise ValueError('target')
         targets[name] = (target['host'], target['port'])
+        if target.get('login') == 'ask':
+            asks.add(name)
     if not NAME.match(value['username']):
         raise ValueError('username')
     key = (directory / 'ticket.key').read_bytes().strip()
     if len(key) < 32:
         raise ValueError('key')
-    return {'targets': targets, 'username': value['username'], 'key': key}
+    return {'targets': targets, 'username': value['username'], 'key': key, 'asks': frozenset(asks)}
 
 
 def issue(key, user, target, now=None, nonce=None):
@@ -111,6 +119,21 @@ def command(host, port, username):
             '-o', 'GlobalKnownHostsFile=/dev/null', '-o', 'PreferredAuthentications=password', '-o', 'PubkeyAuthentication=no',
             '-o', 'NumberOfPasswordPrompts=1', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=4',
             '-o', 'LogLevel=ERROR', '-F', 'none', f'{username}@{host}', REMOTE]
+
+
+# For a target whose account this server does not hold (the installation host, ADR 0020): ask for the account name,
+# then let the SSH client ask for the password itself. Nothing is stored, no ask-pass helper, no command marks.
+LOGIN = ('printf "이 장비의 계정: "; IFS= read -r account || exit 1; '
+         'case "$account" in ""|-*|*[!A-Za-z0-9_.-]*) echo "계정 이름을 확인해 주세요."; exit 1;; esac; '
+         'exec ssh -tt -p "$2" -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$3" -o GlobalKnownHostsFile=/dev/null '
+         '-o PreferredAuthentications=password -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=3 -o ConnectTimeout=10 '
+         '-o ServerAliveInterval=30 -o ServerAliveCountMax=4 -o LogLevel=ERROR -F none -l "$account" -- "$1"')
+
+
+def login_command(host, port):
+    """The SSH client for a target that asks for its own account: the name is read from the terminal, checked, and
+    passed as one argument; the password prompt is the SSH client's."""
+    return ['sh', '-c', LOGIN, 'login', host, str(port), f'{DATA}/known_hosts']
 
 
 # What runs on the endpoint: the account's login shell, told through two shell variables to mark where each command
@@ -390,9 +413,13 @@ class Terminals:
         if len(self.sessions) >= SESSIONS:
             raise Refused('busy')
         host, port = self.config['targets'][target]
-        session = Session(key, self.command(host, port, self.config['username']), self.environment, self.loop,
-                          lambda ended: self.sessions.pop(ended.key, None) if self.sessions.get(ended.key) is ended else None,
-                          self.records.setdefault(key, self._list(key)))
+        closed = lambda ended: self.sessions.pop(ended.key, None) if self.sessions.get(ended.key) is ended else None
+        if target in self.config.get('asks', ()):   # the person signs in there with that machine's own account; not recorded
+            session = Session(key, login_command(host, port), {k: v for k, v in self.environment.items() if not k.startswith('SSH_ASKPASS')},
+                              self.loop, closed)
+        else:
+            session = Session(key, self.command(host, port, self.config['username']), self.environment, self.loop, closed,
+                              self.records.setdefault(key, self._list(key)))
         self.sessions[key] = session
         return session, False
 
@@ -415,7 +442,7 @@ class Terminals:
     def recorded(self, user, target, forget=False):
         """The commands the user ran on the endpoint, oldest first. With `forget`, the list is emptied, and so is
         what the journal holds of it."""
-        if target not in self.config['targets']:
+        if target not in self.config['targets'] or target in self.config.get('asks', ()):
             raise Refused('target')
         if forget and self.journal is not None:
             self.journal.forget(user, target)

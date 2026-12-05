@@ -4,6 +4,7 @@ body { display: flex; flex-direction: column; }
 .bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #17182e; border-bottom: 1px solid #2a2c4a; min-height: 32px; flex-wrap: wrap; }
 .bar strong { font-weight: 600; }
 .spacer { flex: 1; }
+.others { display: flex; gap: 6px; }
 .state { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #2a2c4a; color: #c9cbe0; }
 .state.on { background: #123a2b; color: #7be0b0; }
 .state.wait { background: #3d3212; color: #f0cf7a; }

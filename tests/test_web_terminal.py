@@ -44,7 +44,13 @@ def test_settings_accept_only_addresses_ports_and_a_lab_account(tmp_path):
     good = {"username": "student", "targets": {"attacker": {"host": "10.20.30.202", "port": 22}}}
     (tmp_path / "ticket.key").write_text("a" * 64 + "\n")
     (tmp_path / "config.json").write_text(json.dumps(good))
-    assert server.settings(tmp_path) == {"targets": {"attacker": ("10.20.30.202", 22)}, "username": "student", "key": b"a" * 64}
+    assert server.settings(tmp_path) == {"targets": {"attacker": ("10.20.30.202", 22)}, "username": "student", "key": b"a" * 64, "asks": frozenset()}
+    with_host = {**good, "targets": {**good["targets"], "host": {"host": "10.20.30.254", "port": 22, "login": "ask"}}}
+    (tmp_path / "config.json").write_text(json.dumps(with_host))
+    assert server.settings(tmp_path)["asks"] == {"host"} and server.settings(tmp_path)["targets"]["host"] == ("10.20.30.254", 22)
+    (tmp_path / "config.json").write_text(json.dumps({**good, "targets": {"host": {"host": "10.20.30.254", "port": 22, "login": "key"}}}))
+    with pytest.raises(ValueError):
+        server.settings(tmp_path)
     for change in ({"username": "root; id"}, {"targets": {"attacker": {"host": "host.example -oProxyCommand=id", "port": 22}}},
                    {"targets": {"attacker": {"host": "10.20.30.202", "port": "22"}}}, {"targets": {"Bad Name": {"host": "10.20.30.202", "port": 22}}}):
         (tmp_path / "config.json").write_text(json.dumps({**good, **change}))
@@ -377,3 +383,49 @@ def test_the_core_menu_has_an_entry_for_the_terminal_shown_only_when_it_is_insta
     assert '<button type="button" id="terminal-nav" hidden>' in page and '<symbol id="i-terminal"' in page
     assert "$('terminal-open').hidden=$('terminal-nav').hidden=!(session.terminal||[]).length" in script
     assert "$('terminal-open').onclick=$('terminal-nav').onclick=" in script
+
+
+def test_the_installation_host_asks_for_its_own_account_and_is_not_recorded(monkeypatch, tmp_path):
+    """ADR 0020: no account is held for the host. The name typed at the prompt reaches the SSH client as one argument
+    after `-l`, the password prompt is the client's own (no ask-pass helper), and nothing run there is listed."""
+    import subprocess
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "ssh").write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$OUT"\nenv | grep -c SSH_ASKPASS >> "$OUT"\nexit 0\n')
+    (fake / "ssh").chmod(0o755)
+    argv = server.login_command("10.20.30.254", 22)
+    assert argv[:2] == ["sh", "-c"] and argv[3:6] == ["login", "10.20.30.254", "22"]
+
+    def typed(name):
+        out = tmp_path / "out"
+        out.unlink(missing_ok=True)
+        done = subprocess.run(argv, input=name + "\n", text=True, capture_output=True, timeout=10,
+                              env={"PATH": f"{fake}:/usr/bin:/bin", "OUT": str(out)})
+        return done.returncode, out.read_text().split("\n") if out.exists() else None
+
+    code, seen = typed("ccc")
+    assert code == 0 and seen[seen.index("-l") + 1] == "ccc" and seen[seen.index("--") + 1] == "10.20.30.254"
+    assert "PubkeyAuthentication=no" in seen and "none" == seen[seen.index("-F") + 1] and seen[-2] == "0"      # no ask-pass variable
+    for bad in ("", "-oProxyCommand=id", "ccc -oProxyCommand=id", "a;id", "$(id)", "한글"):
+        assert typed(bad) == (1, None)                                                                    # the client is not started
+
+    async def scenario():
+        loop = asyncio.get_running_loop()
+        config = {"targets": {"attacker": ("10.20.30.202", 22), "host": ("10.20.30.254", 22)}, "username": "student", "key": KEY, "asks": {"host"}}
+        monkeypatch.setattr(server, "login_command", lambda host, port: ["sh", "-c", 'env | grep -c SSH_ASKPASS; echo "$0"; sleep 30', f"{host}:{port}"])
+        terminals = server.Terminals(config, loop, command=lambda *a: ["sleep", "30"],
+                                     environment={"PATH": "/usr/bin:/bin", "SSH_ASKPASS": "/app/askpass.sh", "SSH_ASKPASS_REQUIRE": "force"})
+        try:
+            session, resumed = terminals.open("admin", "host")
+            await asyncio.sleep(0.8)
+            assert resumed is False and session.records is None and ("admin", "host") not in terminals.records
+            assert bytes(session.buffer).split() == [b"0", b"10.20.30.254:22"]                           # no helper in its environment
+            assert terminals.open("admin", "host")[0] is session                                         # the same shell comes back
+            with pytest.raises(server.Refused):
+                terminals.recorded("admin", "host")                                                      # there is no list to read
+            assert terminals.open("admin", "attacker")[0].records is not None
+        finally:
+            for session in list(terminals.sessions.values()):
+                session.close()
+            await asyncio.sleep(0.6)
+    asyncio.run(scenario())

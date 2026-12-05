@@ -137,6 +137,12 @@ def terminal_targets():
     return [name for name in TERMINAL_TARGETS if name in config['targets']]
 
 
+def terminal_host():
+    """Whether the browser terminal may also open the installation host (ADR 0020). The host asks for its own
+    account there; the platform holds none. Only together with the terminal itself."""
+    return bool(terminal_targets()) and (settings.CONFIG.get('terminal') or {}).get('host') is True
+
+
 @require_POST
 @protected('registry.read')
 def terminal_ticket(request):
@@ -158,7 +164,8 @@ def terminal_ticket(request):
     target, purpose = body['target'], body.get('purpose', 'shell')
     if purpose not in ('shell', 'records'):
         return JsonResponse({'error': 'invalid_body'}, status=400)
-    if not isinstance(target, str) or target not in terminal_targets():
+    # The installation host (ADR 0020) is a shell only: nothing run there is recorded, so there is no list to read.
+    if not isinstance(target, str) or not (target in terminal_targets() or (target == 'host' and purpose == 'shell' and terminal_host())):
         return JsonResponse({'error': 'terminal_not_available'}, status=404)
     body = base64.urlsafe_b64encode(json.dumps({'u': request.user.username, 't': target, 'e': int(time.time()) + TICKET_SECONDS,
                                                 'n': secrets.token_hex(12)}, separators=(',', ':')).encode()).decode().rstrip('=')

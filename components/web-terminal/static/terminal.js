@@ -2,7 +2,7 @@
 // connection is reopened with a new ticket and the same shell comes back with its last output.
 (function () {
   'use strict';
-  var names = { 'attacker': '공격 실습 단말', 'office-pc': '업무용 PC' };
+  var names = { 'attacker': '공격 실습 단말', 'office-pc': '업무용 PC', 'host': 'Core 장비' };
   var $ = function (id) { return document.getElementById(id); };
   var target = location.hash.slice(1), targets = [], socket = null, attempt = 0, timer = null, stopped = false, csrf = '';
   var term = new Terminal({ cursorBlink: true, fontSize: 14, scrollback: 5000, convertEol: false,
@@ -49,7 +49,7 @@
       if (!csrf) {
         var session = await core('session');
         if (!session.authenticated) throw Object.assign(new Error('authentication_required'), { status: 401 });
-        targets = session.terminal || [];
+        targets = (session.terminal || []).concat(session.terminal_host ? ['host'] : []);
         if (targets.indexOf(target) < 0) target = targets[0] || '';
         if (!target) throw Object.assign(new Error('terminal_not_available'), { status: 404 });
         heading();
@@ -71,7 +71,7 @@
         attempt = 0;
         term.reset();
         state('연결됨', 'on');
-        message('');
+        message(target === 'host' ? '이 장비(Core가 설치된 서버)의 계정과 비밀번호로 로그인합니다. 여기서 실행한 명령은 터미널 기록에 남지 않습니다.' : '');
         size();
         term.focus();
       }
@@ -89,9 +89,14 @@
   function heading() {
     $('title').textContent = '웹 터미널 · ' + (names[target] || target);
     document.title = (names[target] || target) + ' · 웹 터미널 · xOC Range';
-    var other = targets.filter(function (name) { return name !== target; })[0];
-    $('other').hidden = !other;
-    if (other) { $('other').textContent = (names[other] || other) + '로 바꾸기'; $('other').onclick = function () { location.hash = other; }; }
+    var box = $('others');
+    box.textContent = '';
+    targets.filter(function (name) { return name !== target; }).forEach(function (name) {
+      var button = document.createElement('button');
+      button.type = 'button'; button.textContent = names[name] || name; button.title = (names[name] || name) + ' 터미널로 바꿉니다';
+      button.onclick = function () { location.hash = name; };
+      box.appendChild(button);
+    });
   }
 
   term.onData(function (data) { if (socket && socket.readyState === 1) socket.send(encoder.encode(data)); });
