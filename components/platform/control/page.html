@@ -6,7 +6,7 @@
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
 <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
 <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
-<symbol id="i-network" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></symbol><symbol id="i-network" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></symbol>
 <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5z"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5"/></symbol>
 <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01"/></symbol>
@@ -25,6 +25,7 @@
  <nav aria-label="주 메뉴"><span class="nav-caption nav-first">훈련장</span><div id="workspace-nav" class="nav-slot" hidden></div>
  <button data-nav="lab"><svg aria-hidden="true"><use href="#i-globe"/></svg><span>실습 환경</span></button>
  <button data-nav="netsim" id="netsim-nav" hidden><svg aria-hidden="true"><use href="#i-network"/></svg><span>네트워크 시뮬레이터</span></button>
+ <button type="button" id="terminal-nav" hidden><svg aria-hidden="true"><use href="#i-terminal"/></svg><span>웹 터미널</span></button>
  <span class="nav-caption" id="learn-caption" hidden>학습</span><div id="learn-nav" class="nav-slot" hidden></div>
  <span class="nav-caption">관제</span>
  <a href="/siem/" id="siem-link" target="_blank" rel="noopener noreferrer" title="새 탭에서 열기 · 별도 Wazuh 계정으로 로그인"><svg aria-hidden="true"><use href="#i-search"/></svg><span>SIEM</span><small>↗</small></a>

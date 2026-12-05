@@ -27,7 +27,7 @@ async function refreshSession(){
  try{session=await api('session');}finally{$('login-form').querySelector('button').disabled=false;}$('login').hidden=session.authenticated;$('account').hidden=!session.authenticated;
  if(!session.authenticated){Academy.clear();DataCenter.clear();terminalDock('close');return;}
  $('identity').textContent=session.username+' · '+({admin:'관리자',operator:'운영자',viewer:'조회자'}[session.role]||session.role);
- $('siem-link').hidden=!session.siem_available;workspaceNavigation();$('terminal-open').hidden=!(session.terminal||[]).length;
+ $('siem-link').hidden=!session.siem_available;workspaceNavigation();$('terminal-open').hidden=$('terminal-nav').hidden=!(session.terminal||[]).length;
  $('brand-edition').textContent=(session.edition?.label||'Community').toUpperCase()+(session.edition?.state==='expired'?' · 만료':'');$('workspace-domain').textContent=session.lab_domain||session.public_host||'';
  for(const el of document.querySelectorAll('.admin-nav'))el.hidden=session.role!=='admin';
  if(session.must_change_password){$('device-view').hidden=true;$('system-view').hidden=true;if(!$('password-panel').open)$('password-panel').showModal();notice('초기 비밀번호를 변경해 주세요.');return;}
@@ -193,4 +193,4 @@ async function systemView(sequence){
 }
 $('login-form').onsubmit=e=>{e.preventDefault();const button=e.target.querySelector('button');if(button.disabled)return;button.disabled=true;act(async()=>{try{if(!csrf)await refreshSession();button.disabled=true;await api('login',Object.fromEntries(new FormData(e.target)));e.target.reset();await refreshSession();}finally{button.disabled=false;}});};
 $('password-form').onsubmit=e=>{e.preventDefault();act(async()=>{await api('password',Object.fromEntries(new FormData(e.target)));e.target.reset();$('password-panel').close();notice('비밀번호를 변경했습니다.');await refreshSession();});};
-$('password-open').onclick=()=>$('password-panel').showModal();$('terminal-open').onclick=()=>openTerminal($('terminal-dock').dataset.target||'attacker');$('logout').onclick=()=>act(async()=>{await AcademyNotebook.flush();await LiveFireReport.flush();await api('logout',{});await refreshSession();});$('refresh').onclick=()=>act(load);window.addEventListener('hashchange',route);act(refreshSession);
+$('password-open').onclick=()=>$('password-panel').showModal();$('terminal-open').onclick=$('terminal-nav').onclick=()=>openTerminal($('terminal-dock').dataset.target||'attacker');$('logout').onclick=()=>act(async()=>{await AcademyNotebook.flush();await LiveFireReport.flush();await api('logout',{});await refreshSession();});$('refresh').onclick=()=>act(load);window.addEventListener('hashchange',route);act(refreshSession);

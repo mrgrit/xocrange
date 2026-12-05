@@ -369,3 +369,11 @@ def test_finished_commands_are_kept_in_a_journal_that_survives_a_restart_and_obe
     closed = server.Journal(tmp_path/"other.sqlite3"); closed.db.close()
     closed.add("a", "attacker", {"id": 1, "at": 1, "seconds": 0, "command": "x", "exit": 0, "output": "", "interactive": False, "truncated": False})
     assert closed.db is None and closed.recent() == {}
+
+
+def test_the_core_menu_has_an_entry_for_the_terminal_shown_only_when_it_is_installed():
+    control = ROOT / 'components/platform/control'
+    page, script = (control / 'page.html').read_text(), (control / 'app.js').read_text()
+    assert '<button type="button" id="terminal-nav" hidden>' in page and '<symbol id="i-terminal"' in page
+    assert "$('terminal-open').hidden=$('terminal-nav').hidden=!(session.terminal||[]).length" in script
+    assert "$('terminal-open').onclick=$('terminal-nav').onclick=" in script
