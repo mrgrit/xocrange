@@ -1,7 +1,7 @@
 {
  "$schema": "http://json-schema.org/draft-07/schema#",
  "title": "Evidence query v0.3 (ADR-0008; v0.2 adds per-source aggregation for Joint Force skills; v0.3 adds what was run in the web terminal, ADR-0019)",
- "description": "Read-only evidence questions an entitled module asks over its evidence socket, and the answers. Closed parameter sets; patterns are literal substrings. Core returns facts with evidence references, never scores.",
+ "description": "Read-only evidence questions an entitled module asks over its evidence socket, and the answers. Closed parameter sets; patterns are literal substrings. Core returns facts with evidence references, never scores. For terminal_command, the result follows the web terminal's records; evidence of kind c1_event next to the terminal_record items is the host's own process-start record of the same command on that endpoint, and is present only when as many records as min_count asks for each have one (ADR-0019, 2026-12-06).",
  "oneOf": [
   {
    "$ref": "#/definitions/request"

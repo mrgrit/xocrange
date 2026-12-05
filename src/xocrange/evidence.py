@@ -8,9 +8,11 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import hashlib
+import html
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import stat
 
@@ -28,6 +30,12 @@ MAX_EVIDENCE = 16
 MAX_FILE = 256 * 1024
 MAX_SCAN = 20000
 EXCERPT = 600  # characters of each evidence item shown to instructors (contract maximum 1000)
+# A web terminal record checked against the host's own process records (ADR 0019, 2026-12-06).
+HOST_SLACK = 2    # seconds around the recorded command: the terminal notes whole seconds
+HOST_LAG = 120    # seconds a host record may take to reach the store (the collector's cycle; about 4 s measured)
+HOST_DEPTH = 8    # parents followed (sudo, sh -c, timeout …) up to the endpoint's shell
+HOST_HITS = 16    # terminal records looked up per check
+HOMES = {'attacker': 'attacker-home', 'office-pc': 'office-home'}   # terminal endpoint -> the volume its /home is on
 
 
 def excerpt(text) -> str:
@@ -54,6 +62,24 @@ def record_excerpt(command, status, output, needle=None) -> str:
     at = output.find(needle) if needle else -1
     start = max(0, at - room // 3) if at > 0 else 0
     return excerpt(head + ('…' if start else '') + output[start:start + room])
+
+
+_SYSMON_FIELD = re.compile(r'<Data Name="(\w+)">([^<]*)</Data>')
+
+
+def process_start(raw):
+    """The fields of one host process-start record (Sysmon event 1) that the cross-check reads, or None."""
+    text = bytes(raw).decode('utf-8', 'replace') if isinstance(raw, (bytes, bytearray, memoryview)) else str(raw)
+    if '<EventID>1</EventID>' not in text:
+        return None
+    fields = {name: html.unescape(value) for name, value in _SYSMON_FIELD.findall(text)}
+    try:
+        started = datetime.strptime(fields['UtcTime'], '%Y-%m-%d %H:%M:%S.%f').replace(tzinfo=timezone.utc).timestamp()
+        return {'started': started, 'guid': fields['ProcessGuid'], 'parent': fields.get('ParentProcessGuid'),
+                'parent_pid': int(fields.get('ParentProcessId') or 0), 'image': fields.get('Image', ''),
+                'command': fields.get('CommandLine', ''), 'directory': fields.get('CurrentDirectory', '')}
+    except (KeyError, ValueError):
+        return None
 
 
 def event_excerpt(event: str) -> str:
@@ -93,10 +119,15 @@ def parse(value: str) -> datetime:
 class Sources:
     """Where evidence lives. Production wiring is in `host_sources`; tests pass fakes."""
 
-    def __init__(self, store: Path, policy: dict | None = None, pid=None, processes=None, now=None, services=None, terminal=None):
+    def __init__(self, store: Path, policy: dict | None = None, pid=None, processes=None, now=None, services=None, terminal=None,
+                 homes=None, members=None):
         self.store = Path(store)
         # The web terminal's journal of finished commands (ADR 0019), if this appliance has the terminal.
         self.terminal = Path(terminal) if terminal else None
+        # What tells a host process record apart as one of a terminal endpoint's: where the endpoint's /home
+        # volume is on the host, and the host pids living in the endpoint's container right now.
+        self.homes = {target: str(path).rstrip('/') for target, path in (homes or {}).items()}
+        self.members = members or (lambda target: set())
         # Services whose files, ports and processes may be inspected: the range's security
         # devices and learner targets only, never Core infrastructure or other modules.
         self.services = frozenset(services if services is not None else RANGE_SERVICES)
@@ -116,6 +147,7 @@ class Evaluator:
         self.sources = sources
         self.request = request
         self.attackers = set(request.get('attacker_ips') or [])
+        self.living = {}
 
     def window(self, params):
         window = self.request.get('window')
@@ -273,7 +305,7 @@ class Evaluator:
         try:
             db = sqlite3.connect(f'file:{store}?mode=ro', uri=True, timeout=10)
             try:
-                rows = db.execute('SELECT id, at, command, exit, output FROM records WHERE target=? AND at>=? AND at<=? AND instr(command, ?)>0 '
+                rows = db.execute('SELECT id, at, command, exit, output, seconds FROM records WHERE target=? AND at>=? AND at<=? AND instr(command, ?)>0 '
                                   'ORDER BY at, id LIMIT ?', (check['target'], int(parse(since).timestamp()), int(parse(until).timestamp()) + 1,
                                                               p['pattern'], MAX_SCAN)).fetchall()
             finally:
@@ -281,11 +313,63 @@ class Evaluator:
         except sqlite3.Error:
             raise XocError('terminal_records_unavailable', 'The web terminal records could not be read.')
         hits = [r for r in rows if ('exit_code' not in p or r[3] == p['exit_code']) and ('output_pattern' not in p or p['output_pattern'] in r[4])]
+        # The host's own record of the same command, where there is one: evidence the learner's shell did not write.
+        # It is attached only when as many records as the check asks for each have one, so its presence means
+        # "the host saw these commands start"; the result itself still follows the terminal records alone.
+        seen = [(r, found[0]) for r in hits[:HOST_HITS] if (found := self.host_processes(check['target'], p['pattern'], r))]
+        confirmed = seen if len(seen) >= p.get('min_count', 1) else []
+        first = [r for r, _ in confirmed]
+        shown = (first + [r for r in hits if r not in first])[:MAX_EVIDENCE // 2 if confirmed else MAX_EVIDENCE]
         evidence = [{'kind': 'terminal_record', 'ref': f'terminal:{check["target"]}:{r[0]}',
                      'sha256': hashlib.sha256(canonical({'target': check['target'], 'at': r[1], 'command': r[2], 'exit': r[3], 'output': r[4]})).hexdigest(),
                      'observed_at': stamp(datetime.fromtimestamp(r[1], timezone.utc)), 'excerpt': record_excerpt(r[2], r[3], r[4], p.get('output_pattern'))}
-                    for r in hits[:MAX_EVIDENCE]]
+                    for r in shown]
+        evidence += [{'kind': 'c1_event', 'ref': 'c1:' + row[0], 'sha256': hashlib.sha256(row[2].encode()).hexdigest(), 'observed_at': row[1],
+                      'excerpt': excerpt(f"host process record: {start['image']} started as: {start['command']}")}
+                     for _, (row, start) in confirmed[:MAX_EVIDENCE // 2]]
         return len(hits) >= p.get('min_count', 1), len(hits), evidence, None
+
+    def host_processes(self, target, pattern, record):
+        """Host process records (Sysmon process start, written by the host and not by the learner's shell) that
+        carry the same literal in their command line, started while the recorded command ran, by a process of
+        that terminal endpoint. Shell built-ins start no process and are never found here. A fact for the asking
+        module; any trouble reading it means "not found", never a failed check."""
+        since, until = record[1] - HOST_SLACK, record[1] + (record[5] or 0) + HOST_SLACK
+        moment = lambda seconds: stamp(datetime.fromtimestamp(seconds, timezone.utc))
+        try:
+            rows = self.db.execute(
+                "SELECT e.id, e.observed, e.event, r.raw FROM events e JOIN records r ON r.ref=e.ref WHERE e.producer='sysmon' "
+                "AND e.observed>=? AND e.observed<=? AND json_extract(e.event, '$.sysmon.event_id')=1 ORDER BY e.observed LIMIT ?",
+                (moment(since), moment(until + HOST_LAG), MAX_SCAN)).fetchall()
+        except sqlite3.Error:
+            return []
+        starts = {}
+        for row in rows:
+            start = process_start(row[3])
+            if start:
+                starts[start['guid']] = (row, start)
+        return [(row, start) for row, start in starts.values()
+                if since <= start['started'] <= until and pattern in start['command'] and self.of_endpoint(target, start, starts)]
+
+    def of_endpoint(self, target, start, starts):
+        """Whether a host process record belongs to the terminal endpoint: it, or a parent that started in the same
+        moments (sudo, sh -c), ran in the endpoint's /home volume — the host record shows that volume's host path —
+        or is a child of a process living in the endpoint's container now (its shell)."""
+        home = self.sources.homes.get(target)
+        if target not in self.living:
+            try:
+                self.living[target] = set(self.sources.members(target))
+            except Exception:           # the container engine not answering must not fail an evidence query
+                self.living[target] = set()
+        for _ in range(HOST_DEPTH):
+            if home and (home + '/') in start['directory'] + '/':
+                return True
+            if start['parent_pid'] in self.living[target]:
+                return True
+            if start['parent'] not in starts:
+                return False
+            start = starts[start['parent']][1]
+        return False
 
     # ── Device policy and service state ─────────────────────────
     def check_device_config(self, check):
@@ -484,12 +568,22 @@ def host_sources(engine, result):
         rows = engine.run(['top', cid, '-o', 'pid,comm']).splitlines()[1:]
         return [row.split(None, 1)[1].strip() for row in rows if len(row.split(None, 1)) == 2]
 
+    def members(target):
+        # Host pids living in a terminal endpoint's container (ADR 0019 cross-check).
+        cid = container(target) if target in HOMES and target in result['compose']['services'] else None
+        if not cid:
+            return set()
+        rows = engine.run(['top', cid, '-o', 'pid']).splitlines()[1:]
+        return {int(row.split()[0]) for row in rows if row.split() and row.split()[0].isdigit()}
+
     targets = {t['service'] for t in result.get('registry', {}).get('targets', [])}
-    terminal = None
-    if 'terminal-data' in (result['compose'].get('volumes') or {}):
+    terminal, homes = None, {}
+    volumes = result['compose'].get('volumes') or {}
+    if 'terminal-data' in volumes:
         terminal = Path(_volume(engine, project, 'terminal-data')) / 'records.sqlite3'
+        homes = {target: _volume(engine, project, short) for target, short in HOMES.items() if short in volumes}
     return Sources(STATE / 'siem' / 'events.sqlite3', policy=policy, pid=pid, processes=processes,
-                   services=set(RANGE_SERVICES) | targets, terminal=terminal)
+                   services=set(RANGE_SERVICES) | targets, terminal=terminal, homes=homes, members=members)
 
 
 def audit(module, request, response=None, error=None):

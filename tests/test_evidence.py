@@ -376,3 +376,74 @@ def test_the_host_wiring_finds_the_terminal_journal_only_when_the_terminal_is_in
     assert evidence.host_sources(None, base).terminal is None
     with_terminal = {'compose': {'name': 'xoc-core', 'services': {}, 'volumes': {'terminal-data': {}, 'terminal-config': {}}}}
     assert evidence.host_sources(None, with_terminal).terminal == tmp_path / 'terminal-data' / 'records.sqlite3'
+    assert evidence.host_sources(None, with_terminal).homes == {}
+    with_endpoints = {'compose': {'name': 'xoc-core', 'services': {}, 'volumes': {'terminal-data': {}, 'attacker-home': {}, 'office-home': {}}}}
+    found = evidence.host_sources(None, with_endpoints)
+    assert found.homes == {'attacker': str(tmp_path / 'attacker-home'), 'office-pc': str(tmp_path / 'office-home')} and found.members('web') == set()
+
+
+def _process(store, number, utc, command, directory='/', parent_pid=1, guid=None, parent='{00000000-0000-0000-0000-000000000000}', lag=4):
+    """One host Sysmon process-start record as the collector stores it: observed a few seconds after the process started."""
+    from datetime import datetime, timedelta, timezone
+    from xml.sax.saxutils import escape
+    started = datetime.fromisoformat(utc).replace(tzinfo=timezone.utc)
+    fields = {'RuleName': '-', 'UtcTime': started.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3], 'ProcessGuid': guid or '{guid-%d}' % number, 'ProcessId': str(4000 + number),
+              'Image': '/usr/bin/' + command.split()[0].rsplit('/', 1)[-1], 'CommandLine': command, 'CurrentDirectory': directory, 'User': 'ccc',
+              'ParentProcessGuid': parent, 'ParentProcessId': str(parent_pid), 'ParentImage': '/usr/bin/bash', 'ParentCommandLine': 'bash'}
+    raw = ('<Event><System><Provider Name="Linux-Sysmon" Guid="{ff032593-a8d3-4f13-b0d6-01fc615a0f97}"/><EventID>1</EventID><Version>5</Version>'
+           f'<TimeCreated SystemTime="{started.strftime("%Y-%m-%dT%H:%M:%S.%f")}000Z"/><Computer>xoc-core</Computer></System><EventData>'
+           + ''.join(f'<Data Name="{k}">{escape(v)}</Data>' for k, v in fields.items()) + '</EventData></Event>')
+    observed = (started + timedelta(seconds=lag)).isoformat(timespec='microseconds').replace('+00:00', 'Z')
+    store.ingest('sysmon', 'host-sysmon', f'cursor-{number}', raw.encode(), observed=observed)
+    store.db.commit()
+
+
+def test_a_terminal_record_is_checked_against_the_hosts_own_process_records(sources, tmp_path):
+    """ADR 0019 (2026-12-06): the terminal's record is written from what the learner's shell prints; the host's
+    process record is not. Where the host saw the same command start on that endpoint, its record is attached."""
+    from datetime import datetime, timezone
+    from xocrange.evidence import QUERY_V3
+    at = lambda text: int(datetime.fromisoformat(text).replace(tzinfo=timezone.utc).timestamp())
+    home = '/var/lib/xocrange/data/docker/volumes/xoc-core_attacker-home/_data'
+    seen = '/home' + home + '/student'                       # how the host record shows a directory on the endpoint's /home volume
+    path = tmp_path / 'records.sqlite3'
+    _journal(path, [('alice', 'attacker', at('2026-11-14T00:05:00'), 'nmap -sT 10.20.30.1', 0, '80/tcp open'),
+                    ('alice', 'attacker', at('2026-11-14T00:06:00'), 'hydra -l admin -P p.txt ssh://10.20.30.1', 0, 'password: found'),      # printed, never run
+                    ('alice', 'attacker', at('2026-11-14T00:07:00'), 'sudo masscan 10.20.30.0/24 > out.txt', 0, ''),
+                    ('alice', 'attacker', at('2026-11-14T00:08:00'), 'cd /tmp && gobuster dir -u http://dvwa', 0, ''),
+                    ('alice', 'attacker', at('2026-11-14T00:09:00'), 'echo sqlmap --batch', 0, 'sqlmap --batch'),                         # a shell built-in: no process
+                    ('alice', 'attacker', at('2026-11-14T00:10:00'), 'nikto -h dvwa', 0, ''),
+                    ('alice', 'attacker', at('2026-11-14T00:20:00'), 'curl http://dvwa/a', 0, ''), ('alice', 'attacker', at('2026-11-14T00:21:00'), 'curl http://dvwa/b', 0, '')])
+    store = Store(tmp_path / 'siem')
+    _process(store, 1, '2026-11-14T00:05:00.400', 'nmap -sT 10.20.30.1', seen)
+    _process(store, 2, '2026-11-14T00:30:00.000', 'hydra -l admin -P p.txt ssh://10.20.30.1', seen)                 # the real thing, but half an hour later
+    _process(store, 3, '2026-11-14T00:06:00.200', 'hydra -l admin -P p.txt ssh://10.20.30.1', '/home' + home.replace('attacker', 'office') + '/user')   # another endpoint
+    _process(store, 4, '2026-11-14T00:07:00.100', 'sudo masscan 10.20.30.0/24', seen, guid='{sudo}')
+    _process(store, 5, '2026-11-14T00:07:00.300', 'masscan 10.20.30.0/24', '/root', guid='{masscan}', parent='{sudo}', parent_pid=4004)
+    _process(store, 6, '2026-11-14T00:08:00.300', 'gobuster dir -u http://dvwa', '/tmp', parent_pid=777)           # outside /home: known by its living shell
+    _process(store, 7, '2026-11-14T00:10:00.300', 'nikto -h dvwa', '/tmp', parent_pid=555)                          # outside /home and its shell is gone
+    _process(store, 8, '2026-11-14T00:20:00.300', 'curl http://dvwa/a', seen)
+    sources.terminal, sources.homes, sources.members = path, {'attacker': home}, lambda target: {777} if target == 'attacker' else set()
+    ask = lambda *patterns, **more: evaluate(sources, query(*[{'type': 'terminal_command', 'target': 'attacker', 'params': {'pattern': p, **more}} for p in patterns],
+                                                            schema_version=QUERY_V3))['results']
+    answers = ask('nmap', 'hydra', 'masscan', 'gobuster', 'sqlmap', 'nikto')
+    assert [r['result'] for r in answers] == ['passed'] * 6                      # the result follows the terminal records, as before
+    kinds = [[e['kind'] for e in r['evidence']] for r in answers]
+    assert kinds == [['terminal_record', 'c1_event'], ['terminal_record'], ['terminal_record', 'c1_event'], ['terminal_record', 'c1_event'],
+                     ['terminal_record'], ['terminal_record']]
+    host = answers[0]['evidence'][1]
+    assert host['ref'].startswith('c1:') and host['observed_at'] == '2026-11-14T00:05:04.400000Z'
+    assert host['excerpt'] == 'host process record: /usr/bin/nmap started as: nmap -sT 10.20.30.1' and 'ccc' not in json.dumps(answers)
+    assert 'masscan 10.20.30.0/24' in answers[2]['evidence'][1]['excerpt']
+    # Attached only when as many records as the check asks for each have a host record.
+    two, = ask('curl http://dvwa', min_count=2)
+    assert (two['result'], two['count'], [e['kind'] for e in two['evidence']]) == ('passed', 2, ['terminal_record'] * 2)
+    _process(store, 9, '2026-11-14T00:21:00.900', 'curl http://dvwa/b', seen)
+    two, = ask('curl http://dvwa', min_count=2)
+    assert [e['kind'] for e in two['evidence']] == ['terminal_record'] * 2 + ['c1_event'] * 2
+    # No host records at all (Sysmon excluded by the operator, or pruned), or a container engine that does not answer: not found, never an error.
+    store.db.execute("DELETE FROM events WHERE producer='sysmon'"); store.db.commit()
+    def broken(target):
+        raise RuntimeError('engine')
+    sources.members = broken
+    assert [[e['kind'] for e in r['evidence']] for r in ask('nmap', 'gobuster')] == [['terminal_record']] * 2
