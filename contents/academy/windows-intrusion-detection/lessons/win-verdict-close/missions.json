@@ -1,0 +1,36 @@
+[
+  {
+    "id": "win-verdict-external",
+    "title": "외부 검사 비교",
+    "instruction": "VirusTotal 연동을 켰을 때 513과 554 중 어느 경보가 조회되는지, 무엇이 외부로 나가는지 쓰세요. 업무망에서 켜기 전에 정할 것을 두 가지 쓰세요.",
+    "source_pages": [
+      199
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "외부 검사 판단"
+  },
+  {
+    "id": "win-verdict-restore",
+    "title": "되돌리기와 경보 확인",
+    "instruction": "C09-11 · C09-12의 출력, Q09-03의 세 건(시각 · 규칙 · 수준)을 적고 점검표를 채우세요.",
+    "source_pages": [
+      200,
+      201,
+      202
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "되돌리기와 경보"
+  }
+]

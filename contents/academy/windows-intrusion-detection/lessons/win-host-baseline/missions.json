@@ -1,0 +1,36 @@
+[
+  {
+    "id": "win-host-config",
+    "title": "rootcheck · FIM · 연동 설정",
+    "instruction": "C09-01 · C09-02 · C09-03의 출력을 붙이세요. rootcheck가 무엇을 보고 무엇을 보지 않는지, VirusTotal 연동이 이 실습망에서 동작하지 않는 이유를 쓰세요.",
+    "source_pages": [
+      190,
+      191
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "설정 기준값"
+  },
+  {
+    "id": "win-host-testfiles",
+    "title": "시험 파일 만들기",
+    "instruction": "C09-04 · C09-05의 FullName · Length · Hash, C09-06의 세 서명 상태, C09-07의 Count를 적으세요. $t9 값도 함께 적어 두세요.",
+    "source_pages": [
+      192,
+      193
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "시험 파일 기록"
+  }
+]

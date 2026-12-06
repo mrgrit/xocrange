@@ -1,0 +1,210 @@
+{
+  "id": "win-verdict-close",
+  "title": "외부 검사 · 되돌리기 · 경보",
+  "source_pages": [
+    199,
+    202
+  ],
+  "slides": [
+    {
+      "page": 199,
+      "title": "VirusTotal · ClamAV · Defender",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "VirusTotal · ClamAV · Defender"
+        },
+        {
+          "type": "table",
+          "head": [
+            "기능",
+            "어디서",
+            "무엇을 보내고 받나",
+            "이 실습망"
+          ],
+          "rows": [
+            [
+              "VirusTotal 연동",
+              "Manager",
+              "FIM 경보의 md5_after를 보내 결과를 받는다. 악성이면 87105(수준 12)",
+              "integration 0개"
+            ],
+            [
+              "ClamAV",
+              "에이전트 PC",
+              "clamd가 검사하고 Wazuh가 그 로그를 읽는다",
+              "설치 안 됨"
+            ],
+            [
+              "Defender",
+              "Windows",
+              "PC 안에서 파일을 검사한다",
+              "켜짐 · 서명 445일"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "virustotal.py는 syscheck 블록과 md5_after가 없으면 조회하지 않는다. 554는 조회 대상이고 513은 아니다. 해시가 VirusTotal에 없으면 \"알려지지 않음\"일 뿐이다."
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "업무망에서 켜면 감시 폴더의 모든 파일 해시가 외부로 나간다. 감시 폴더와 정책을 먼저 정한다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 200,
+      "title": "되돌리기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "되돌리기"
+        },
+        {
+          "type": "command",
+          "id": "C09-11",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "두 시험 파일을 지우고 에이전트를 다시 시작한다.",
+          "text": "Remove-Item -LiteralPath $m9,$f9\nTest-Path -LiteralPath $m9,$f9\nRestart-Service WazuhSvc\nGet-Service WazuhSvc,Sysmon64,WinDefend | Format-Table Name,Status",
+          "result": "False 두 개와 세 서비스 Running이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "False\nFalse"
+        },
+        {
+          "type": "p",
+          "text": "FIM은 지운 것을 553(수준 7)으로 알린다. rootcheck는 \"없어졌다\"는 경보를 내지 않는다."
+        },
+        {
+          "type": "command",
+          "id": "C09-12",
+          "where": "siem 컨테이너 · 셸",
+          "purpose": "office-win01(002)의 rootcheck 결과를 본다.",
+          "text": "/var/ossec/framework/python/bin/python3 - <<'EOF'\nimport sqlite3\nc = sqlite3.connect('/var/ossec/queue/db/002.db')\nq = \"select datetime(date_first,'unixepoch'), datetime(date_last,'unixepoch'), substr(log,1,45) from pm_event\"\nfor r in c.execute(q): print(*r)\nEOF\nexit",
+          "result": "세 줄이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "2026-12-05 11:25:48 2026-12-06 20:07:23 Starting rootcheck scan.\n2026-12-05 11:26:24 2026-12-06 20:07:28 Ending rootcheck scan.\n2026-12-06 19:59:38 2026-12-06 19:59:38 Windows Malware: Ginwui Backdoor {PCI_DSS: 11"
+        },
+        {
+          "type": "p",
+          "text": "마지막 검사는 20:07:28(UTC)에 끝났는데 Ginwui의 date_last는 19:59:38이다. 마지막 검사에서는 보이지 않았다."
+        }
+      ]
+    },
+    {
+      "page": 201,
+      "title": "경보 한눈에",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "경보 한눈에"
+        },
+        {
+          "type": "command",
+          "id": "Q09-03",
+          "where": "독자 PC · Discover",
+          "purpose": "이 장의 rootcheck · FIM 경보를 모두 본다.",
+          "text": "agent.name:\"office-win01\" and rule.id:(554 or 513 or 553)",
+          "result": "세 건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter09/discover-ch9-alerts.png",
+          "caption": "화면 9-5. 9장 실습의 경보 세 건.",
+          "asset": "f5bb270b87e1ef06c8315a5747b1a7b9a9b345e464746da6660e34042b902ea4.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "시각(KST)",
+            "Wazuh",
+            "수준",
+            "내용"
+          ],
+          "rows": [
+            [
+              "04:59:37",
+              "554",
+              "5",
+              "book2_ch09.cmd 추가 · SHA-256"
+            ],
+            [
+              "04:59:38",
+              "513",
+              "9",
+              "zsyhide.dll · Ginwui Backdoor 이름"
+            ],
+            [
+              "05:07:22",
+              "553",
+              "7",
+              "book2_ch09.cmd 삭제"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Defender 검사와 Sysmon 11은 경보가 아니었다. 판정 근거는 Windows에서 찾았다."
+        }
+      ]
+    },
+    {
+      "page": 202,
+      "title": "9장 정리",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "9장 정리"
+        },
+        {
+          "type": "table",
+          "head": [
+            "점검 항목",
+            "직접 기록"
+          ],
+          "rows": [
+            [
+              "513 · 554의 시각과 근거를 적음",
+              ""
+            ],
+            [
+              "두 파일의 크기 · SHA-256 · 서명 · Defender 결과를 표로 적음",
+              ""
+            ],
+            [
+              "zsyhide.dll · book2_ch09.cmd 없음",
+              ""
+            ],
+            [
+              "WazuhSvc · Sysmon64 · WinDefend Running",
+              ""
+            ],
+            [
+              "pm_event의 date_last와 마지막 검사 시각 비교",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "rootcheck는 목록의 이름 · 키만 본다. 내용은 보지 않는다.",
+            "경보 수준은 판정 결과가 아니다.",
+            "FIM 554의 SHA-256을 Get-FileHash와 맞춘다.",
+            "판정은 크기 · 해시 · 서명 · Defender · 만든 프로세스를 모아 내린다.",
+            "rootcheck는 해결 경보가 없다. date_last를 본다."
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,287 @@
+{
+  "title": "9.5  VirusTotal과 ClamAV 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "이 실습망은 인터넷이 없어 두 기능을 쓰지 않는다. 쓰기 전에 무엇이 오가는지 알아 둔다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "기능",
+        "어디서",
+        "무엇을 보내고 받나",
+        "이 실습망"
+      ],
+      "rows": [
+        [
+          "VirusTotal 연동",
+          "Manager",
+          "FIM 경보의 md5_after를 보내 검사 결과를 받는다. 악성이면 87105(수준 12)",
+          "integration 0개"
+        ],
+        [
+          "ClamAV",
+          "에이전트 PC",
+          "clamd가 파일을 검사하고, Wazuh가 그 로그를 읽는다",
+          "설치 안 됨"
+        ],
+        [
+          "Defender",
+          "Windows",
+          "PC 안에서 파일을 검사한다",
+          "켜짐 · 서명 445일"
+        ]
+      ],
+      "widths": [
+        24,
+        20,
+        57,
+        26
+      ]
+    },
+    {
+      "type": "p",
+      "text": "virustotal.py는 경보에 syscheck 블록과 md5_after가 없으면 조회하지 않는다. 그래서 FIM 554는 조회 대상이고 rootcheck 513은 아니다. 파일 자체는 보내지 않고 해시만 보낸다. 해시가 VirusTotal에 없으면 \"알려지지 않음\"일 뿐 안전하다는 뜻이 아니다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "업무망에서 VirusTotal 연동을 켜면 감시 폴더에 생긴 모든 파일의 해시가 외부로 나간다. 회사 내부 문서의 해시도 포함된다. 무료 API는 조회 횟수가 제한된다. 켜기 전에 감시 폴더와 정책을 정한다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "9.6  되돌리기와 경보 한눈에"
+    },
+    {
+      "type": "command",
+      "id": "C09-11",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Remove-Item -LiteralPath $m9,$f9\nTest-Path -LiteralPath $m9,$f9\nRestart-Service WazuhSvc\nGet-Service WazuhSvc,Sysmon64,WinDefend | Format-Table Name,Status",
+      "purpose": "두 시험 파일을 지우고 에이전트를 다시 시작한다.",
+      "syntax": "Remove-Item은 파일을 지운다. 다시 시작하면 rootcheck가 다시 검사한다.",
+      "result": "False 두 개와 세 서비스 Running이 나온다."
+    },
+    {
+      "type": "p",
+      "text": "FIM은 지운 것을 553(File deleted, 수준 7)으로 알린다. rootcheck는 다시 검사해도 \"없어졌다\"는 경보를 내지 않는다. rootcheck 결과는 Manager의 에이전트 데이터베이스에 남는다. siem 컨테이너 셸에서 본다."
+    },
+    {
+      "type": "command",
+      "id": "C09-12",
+      "where": "siem 컨테이너 · 셸",
+      "text": "/var/ossec/framework/python/bin/python3 - <<'EOF'\nimport sqlite3\nc = sqlite3.connect('/var/ossec/queue/db/002.db')\nq = \"select datetime(date_first,'unixepoch'), datetime(date_last,'unixepoch'), substr(log,1,45) from pm_event\"\nfor r in c.execute(q): print(*r)\nEOF\nexit",
+      "purpose": "office-win01(002)의 rootcheck 결과를 본다.",
+      "syntax": "pm_event는 rootcheck 결과 표이다. date_first는 처음 본 시각, date_last는 마지막으로 본 시각이다(UTC). 002는 office-win01의 에이전트 번호이다(8장 화면 8-1의 office-win01 (002)).",
+      "result": "세 줄이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "2026-12-05 11:25:48 2026-12-06 20:07:23 Starting rootcheck scan.\n2026-12-05 11:26:24 2026-12-06 20:07:28 Ending rootcheck scan.\n2026-12-06 19:59:38 2026-12-06 19:59:38 Windows Malware: Ginwui Backdoor {PCI_DSS: 11"
+    },
+    {
+      "type": "p",
+      "text": "마지막 검사는 20:07:28(UTC)에 끝났는데 Ginwui 줄의 date_last는 19:59:38이다. 마지막 검사에서는 보이지 않았다는 뜻이다. rootcheck 결과가 남아 있다고 지금도 파일이 있는 것은 아니다. date_last와 마지막 검사 시각을 비교한다."
+    },
+    {
+      "type": "p",
+      "text": "Discover의 시간 범위를 04:59~05:09(KST)로 잡고 이 장의 경보를 모은다."
+    },
+    {
+      "type": "command",
+      "id": "Q09-03",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and rule.id:(554 or 513 or 553)",
+      "purpose": "이 장의 rootcheck · FIM 경보를 모두 본다.",
+      "syntax": "554 추가, 513 rootcheck, 553 삭제이다.",
+      "result": "세 건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter09/discover-ch9-alerts.png",
+      "caption": "화면 9-5. 9장 실습의 경보 세 건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "f5bb270b87e1ef06c8315a5747b1a7b9a9b345e464746da6660e34042b902ea4.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "시각(KST)",
+        "Wazuh",
+        "수준",
+        "내용"
+      ],
+      "rows": [
+        [
+          "04:59:37",
+          "554",
+          "5",
+          "book2_ch09.cmd 추가 · SHA-256"
+        ],
+        [
+          "04:59:38",
+          "513",
+          "9",
+          "zsyhide.dll · Ginwui Backdoor 이름"
+        ],
+        [
+          "05:07:22",
+          "553",
+          "7",
+          "book2_ch09.cmd 삭제"
+        ]
+      ],
+      "widths": [
+        24,
+        20,
+        14,
+        69
+      ]
+    },
+    {
+      "type": "p",
+      "text": "Defender 검사(1000 · 1001)와 Sysmon 11은 경보가 아니었다. 판정 근거는 Windows에서 찾았다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "점검 항목",
+        "확인"
+      ],
+      "rows": [
+        [
+          "513 · 554의 시각과 근거를 사건 노트에 적었다",
+          ""
+        ],
+        [
+          "두 파일의 크기 · SHA-256 · 서명 · Defender 결과를 표로 적었다",
+          ""
+        ],
+        [
+          "zsyhide.dll · book2_ch09.cmd 없음",
+          ""
+        ],
+        [
+          "WazuhSvc · Sysmon64 · WinDefend Running",
+          ""
+        ],
+        [
+          "pm_event의 date_last와 마지막 검사 시각을 비교했다",
+          ""
+        ]
+      ],
+      "widths": [
+        90,
+        37
+      ]
+    },
+    {
+      "type": "h",
+      "text": "9장 정리"
+    },
+    {
+      "type": "h",
+      "text": "핵심 정리"
+    },
+    {
+      "type": "list",
+      "items": [
+        "rootcheck는 목록의 파일 이름 · 레지스트리 키가 있는지 본다. 내용은 보지 않는다.",
+        "0바이트 파일도 이름이 같으면 513(수준 9)이 난다. 경보 수준은 판정 결과가 아니다.",
+        "FIM 554는 크기 · 해시 · 소유자를 준다. SHA-256을 Get-FileHash와 맞춘다.",
+        "판정은 크기 · 해시 · 서명 · Defender 검사 · 만든 프로세스를 모아 내린다.",
+        "VirusTotal 연동은 FIM 경보의 MD5만 보낸다. rootcheck 경보는 조회하지 않는다.",
+        "rootcheck는 해결 경보가 없다. date_last와 마지막 검사 시각을 비교한다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "513 경보가 났다. 바로 감염으로 보고해도 되는가?",
+        "513 경보에서 파일의 해시를 찾을 수 없다. 어디서 구하는가?",
+        "SHA-256이 E3B0C442로 시작한다. 이 파일에 대해 무엇을 알 수 있는가?",
+        "Defender 검사에서 탐지가 없었다. 안전하다고 판정해도 되는가?",
+        "VirusTotal 연동을 켰는데 513 경보에 대한 VirusTotal 결과가 없다. 왜인가?",
+        "파일을 지웠는데 rootcheck 결과에 Ginwui 줄이 남아 있다. 파일이 아직 있는가?"
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제 해설"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "안 된다. 513은 이름 · 경로가 목록과 같다는 뜻이다. 크기 · 해시 · 서명 · Defender 결과 · 만든 프로세스를 먼저 확인한다.",
+        "Windows에서 Get-FileHash로 계산한다. 그 경로가 FIM 감시 폴더라면 554의 syscheck.sha256_after에도 있다.",
+        "0바이트 파일이다. 빈 파일의 SHA-256은 어디서나 같다.",
+        "그것만으로는 안 된다. Defender는 서명이 아는 범위에서만 판단하고, 이 PC의 서명은 445일 지났다. 다른 근거와 함께 판단한다.",
+        "virustotal.py는 syscheck 블록과 md5_after가 있는 경보만 조회한다. rootcheck 경보에는 해시가 없다.",
+        "알 수 없다. date_last가 마지막 검사보다 이르면 마지막 검사에서는 보이지 않은 것이다. Windows에서 Test-Path로 확인한다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "더 읽을거리"
+    },
+    {
+      "type": "p",
+      "text": "Wazuh rootcheck의 동작과 목록 파일 형식이다."
+    },
+    {
+      "type": "p",
+      "text": "[Wazuh 문서 · Rootcheck](https://documentation.wazuh.com/current/user-manual/capabilities/malware-detection/rootkits-behavior-detection.html)"
+    },
+    {
+      "type": "p",
+      "text": "FIM의 감시 설정과 경보 필드이다."
+    },
+    {
+      "type": "p",
+      "text": "[Wazuh 문서 · File integrity monitoring](https://documentation.wazuh.com/current/user-manual/capabilities/file-integrity/index.html)"
+    },
+    {
+      "type": "p",
+      "text": "VirusTotal 연동의 설정과 동작이다."
+    },
+    {
+      "type": "p",
+      "text": "[Wazuh 문서 · VirusTotal integration](https://documentation.wazuh.com/current/user-manual/capabilities/malware-detection/virus-total-integration.html)"
+    },
+    {
+      "type": "p",
+      "text": "Sysmon 11(FileCreate)의 필드이다."
+    },
+    {
+      "type": "p",
+      "text": "[Microsoft Learn · Sysmon](https://learn.microsoft.com/sysinternals/downloads/sysmon)"
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter09.json",
+    "section_index": 5,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "9.5",
+      "9.6",
+      "9장 정리"
+    ]
+  }
+}

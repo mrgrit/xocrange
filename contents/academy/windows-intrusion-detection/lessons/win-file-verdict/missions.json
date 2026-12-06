@@ -1,0 +1,37 @@
+[
+  {
+    "id": "win-file-alerts",
+    "title": "두 경보의 근거",
+    "instruction": "Q09-01 · Q09-02 경보의 시각 · 수준 · data.file(또는 syscheck.path) · sha256_after를 적으세요. sha256_after가 C09-05의 Hash와 같은지 확인하고, 513에 해시가 없는 이유를 쓰세요.",
+    "source_pages": [
+      194,
+      195
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "경보 필드"
+  },
+  {
+    "id": "win-file-judge",
+    "title": "파일 판정 표",
+    "instruction": "C09-09 · C09-10의 출력을 붙이고, 두 파일의 판정 표를 직접 채우세요. Defender 탐지가 없다는 것만으로 안전하다고 할 수 없는 이유를 쓰세요.",
+    "source_pages": [
+      196,
+      197,
+      198
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "판정"
+  }
+]

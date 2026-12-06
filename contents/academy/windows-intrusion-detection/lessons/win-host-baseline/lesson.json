@@ -1,0 +1,224 @@
+{
+  "id": "win-host-baseline",
+  "title": "rootcheck · FIM과 시험 파일",
+  "source_pages": [
+    189,
+    193
+  ],
+  "slides": [
+    {
+      "page": 189,
+      "title": "9장에서 하는 일",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "9장에서 하는 일"
+        },
+        {
+          "type": "p",
+          "text": "\"악성코드 탐지\" 경보가 보이면 바로 감염이라고 쓰고 싶어진다. 이 장은 경보가 무엇을 근거로 났는지 보고, 파일 하나를 판정하는 데 필요한 근거를 정리한다."
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "rootcheck · FIM 설정과 Manager의 외부 연동을 확인한다.",
+            "해롭지 않은 시험 파일 두 개로 513 · 554를 만든다.",
+            "크기 · 해시 · 서명 · Defender 검사 · Sysmon 11로 판정하고 지운다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter09/roadmap.png",
+          "caption": "도식 9-1. 9장 학습 순서.",
+          "asset": "fcfae0672bd0eb9397ae1f9303cd7c69df3de63f8a7444bec3e4d64d7d84d9cc.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "내용"
+          ],
+          "rows": [
+            [
+              "실행 위치",
+              "Windows 실습 PC의 관리자 PowerShell과 이벤트 뷰어, siem 컨테이너 셸, 독자 PC의 Discover"
+            ],
+            [
+              "선행 조건",
+              "8장 완료. Core가 xocrange-core-20261206-d88013b 이상"
+            ],
+            [
+              "소요 시간",
+              "약 40분"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "System32에 빈 파일 하나, 시작 프로그램 폴더에 한 줄짜리 배치 파일 하나를 만들고 9.6에서 지운다. Defender는 켠 채로 둔다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 190,
+      "title": "에이전트의 rootcheck · FIM",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "에이전트의 rootcheck · FIM"
+        },
+        {
+          "type": "command",
+          "id": "C09-01",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "에이전트의 rootcheck 설정을 확인한다.",
+          "text": "Get-Content 'C:\\Program Files (x86)\\ossec-agent\\ossec.conf' | Select-String -Pattern '<rootcheck>' -Context 0,4 |\n  Select-Object -First 1 | ForEach-Object { $_.Line; $_.Context.PostContext }",
+          "result": "아래 다섯 줄이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "  <rootcheck>\n    <disabled>no</disabled>\n    <windows_apps>./shared/win_applications_rcl.txt</windows_apps>\n    <windows_malware>./shared/win_malware_rcl.txt</windows_malware>\n  </rootcheck>"
+        },
+        {
+          "type": "p",
+          "text": "win_malware_rcl.txt에는 알려진 악성코드의 파일 이름과 레지스트리 키가 있다. Ginwui Backdoor 항목은 %WINDIR%\\Sysnative\\zsyhide.dll이다. 내용은 보지 않는다."
+        },
+        {
+          "type": "command",
+          "id": "C09-02",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "FIM이 시작 프로그램 폴더를 어떻게 감시하는지 본다.",
+          "text": "Get-Content 'C:\\Program Files (x86)\\ossec-agent\\ossec.conf' | Select-String -Pattern 'Startup' | ForEach-Object { $_.Line.Trim() }",
+          "result": "아래 두 줄이 나온다."
+        },
+        {
+          "type": "p",
+          "text": "시작 프로그램 폴더는 realtime=\"yes\"로 감시한다. 4장의 지속화와 같은 목적으로 쓰이는 곳이다."
+        }
+      ]
+    },
+    {
+      "page": 191,
+      "title": "Manager의 외부 연동",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Manager의 외부 연동"
+        },
+        {
+          "type": "command",
+          "id": "C09-03",
+          "where": "siem 컨테이너 · 셸",
+          "purpose": "Manager에 외부 연동이 설정되어 있는지 본다.",
+          "text": "grep -c '<integration>' /var/ossec/etc/ossec.conf\nls /var/ossec/integrations/virustotal*\nexit",
+          "result": "0과 두 파일 이름이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "0\n/var/ossec/integrations/virustotal\n/var/ossec/integrations/virustotal.py"
+        },
+        {
+          "type": "p",
+          "text": "VirusTotal 스크립트는 있지만 integration 설정이 0개라 쓰지 않는다. 이 실습망은 인터넷이 없다. ClamAV는 설치되어 있지 않고 규칙 파일(0320-clam_av_rules.xml)만 있다."
+        }
+      ]
+    },
+    {
+      "page": 192,
+      "title": "시험 파일 두 개",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "시험 파일 두 개"
+        },
+        {
+          "type": "box",
+          "kind": "predict",
+          "text": [
+            "빈 파일에 악성코드의 이름을 붙이면 Wazuh는 악성코드라고 할까? Defender는?"
+          ],
+          "title": "먼저 예측하기"
+        },
+        {
+          "type": "command",
+          "id": "C09-04",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "System32에 이름만 같은 빈 파일을 만든다.",
+          "text": "$t9 = Get-Date\n$m9 = \"$env:WINDIR\\System32\\zsyhide.dll\"\nNew-Item -ItemType File -Path $m9 | Format-List FullName,Length",
+          "result": "FullName C:\\WINDOWS\\System32\\zsyhide.dll, Length 0이 나온다."
+        },
+        {
+          "type": "command",
+          "id": "C09-05",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "시작 프로그램 폴더에 한 줄짜리 배치 파일을 만들고 SHA-256을 계산한다.",
+          "text": "$f9 = \"$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\book2_ch09.cmd\"\nSet-Content -LiteralPath $f9 -Value '@echo book2 chapter 9' -Encoding ASCII\nGet-FileHash -LiteralPath $f9 -Algorithm SHA256 | Format-List Hash",
+          "result": "64자리 해시 하나가 나온다."
+        },
+        {
+          "type": "code",
+          "text": "Hash : AA5B37ED868405232887EB2E53E498C3B25087F11586635489761D0B10D6D54F"
+        },
+        {
+          "type": "p",
+          "text": "zsyhide.dll은 0바이트, book2_ch09.cmd는 @echo 한 줄이다. 둘 다 아무 일도 하지 않는다."
+        }
+      ]
+    },
+    {
+      "page": 193,
+      "title": "서명 · Defender 검사 · 재시작",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "서명 · Defender 검사 · 재시작"
+        },
+        {
+          "type": "command",
+          "id": "C09-06",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "세 파일의 디지털 서명 상태를 본다.",
+          "text": "(Get-AuthenticodeSignature -LiteralPath $f9).Status\n(Get-AuthenticodeSignature -LiteralPath $m9).Status\n(Get-AuthenticodeSignature -LiteralPath \"$env:WINDIR\\System32\\whoami.exe\").Status",
+          "result": "UnknownError, UnknownError, Valid가 나온다."
+        },
+        {
+          "type": "code",
+          "text": "UnknownError\nUnknownError\nValid"
+        },
+        {
+          "type": "p",
+          "text": "배치 파일과 빈 파일은 서명을 담을 수 없는 형식이다. 서명이 없다고 악성이 아니고, 있다고 안전한 것도 아니다."
+        },
+        {
+          "type": "command",
+          "id": "C09-07",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Defender로 배치 파일 하나를 검사하고 새 탐지가 있는지 본다.",
+          "text": "Start-MpScan -ScanType CustomScan -ScanPath $f9\nGet-MpThreatDetection | Where-Object InitialDetectionTime -gt $t9 | Measure-Object | Format-List Count",
+          "result": "Count : 0이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "Count : 0"
+        },
+        {
+          "type": "command",
+          "id": "C09-08",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "에이전트를 다시 시작해 rootcheck 검사를 바로 실행한다.",
+          "text": "Restart-Service WazuhSvc\nGet-Service WazuhSvc | Format-Table Name,Status",
+          "result": "Running이 나온다."
+        },
+        {
+          "type": "p",
+          "text": "rootcheck는 에이전트가 시작할 때 검사한다."
+        }
+      ]
+    }
+  ]
+}
