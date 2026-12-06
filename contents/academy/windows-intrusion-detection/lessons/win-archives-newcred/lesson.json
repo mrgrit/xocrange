@@ -1,0 +1,251 @@
+{
+  "id": "win-archives-newcred",
+  "title": "보관 기록과 유형 9 로그온",
+  "source_pages": [
+    81,
+    87
+  ],
+  "slides": [
+    {
+      "page": 81,
+      "title": "4648은 경보가 될까",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "4648은 경보가 될까"
+        },
+        {
+          "type": "command",
+          "id": "Q03-02",
+          "where": "독자 PC · Discover",
+          "purpose": "4648 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"4648\"",
+          "result": "No Results가 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter03/discover-4648.png",
+          "caption": "화면 3-5. 4648 검색 결과 없음.",
+          "asset": "c334a5e397ea5886b97f961d979b4a6684577b13c07e0f758a92fd369fd7f4fe.png"
+        },
+        {
+          "type": "p",
+          "text": "Manager는 받은 기록 전체를 archives에, 규칙과 일치한 기록만 alerts에 쓴다. Discover의 wazuh-alerts-*에는 경보만 있다."
+        }
+      ]
+    },
+    {
+      "page": 82,
+      "title": "archives에서 찾기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "archives에서 찾기"
+        },
+        {
+          "type": "p",
+          "text": "C01-02로 siem 컨테이너의 셸에 들어간 뒤 실행한다. 기록 번호는 C03-07의 4648 값으로 바꾼다."
+        },
+        {
+          "type": "command",
+          "id": "C03-08",
+          "where": "siem 컨테이너 · 셸",
+          "purpose": "Manager가 받은 4648 기록을 archives에서 찾는다.",
+          "text": "grep -rh '\"eventRecordID\":\"2529\"' /var/ossec/logs/archives/ \\\n  | grep office-win01 | head -n 1 | python3 -m json.tool\nexit",
+          "result": "data.win.system.eventID가 4648, eventdata의 targetUserName이 victim, ipAddress가 127.0.0.1, ipPort가 445이다. 출력에 rule 항목이 없다. 규칙과 일치하지 않았다는 뜻이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "기록",
+            "alerts",
+            "archives"
+          ],
+          "rows": [
+            [
+              "4648 · 2529",
+              "없음",
+              "있음 · rule 없음"
+            ],
+            [
+              "4624 · 2530",
+              "60106 · 수준 3",
+              "있음"
+            ],
+            [
+              "4634 · 2531",
+              "60137 · 수준 3",
+              "있음"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 83,
+      "title": "경보 없음 · 수집 안 됨 · 기록 안 됨",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "경보 없음 · 수집 안 됨 · 기록 안 됨"
+        },
+        {
+          "type": "table",
+          "head": [
+            "상태",
+            "확인한 곳",
+            "다음 확인"
+          ],
+          "rows": [
+            [
+              "경보 없음",
+              "Discover에 없음, archives에 있음",
+              "규칙 · 수준"
+            ],
+            [
+              "수집 안 됨",
+              "archives에 없음, Windows에 있음",
+              "에이전트 채널 설정 · 연결"
+            ],
+            [
+              "기록 안 됨",
+              "Windows Security에 없음",
+              "감사 정책"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "Core의 archives는 Indexer에 색인하지 않는다. 경보가 없는 기록은 Discover로 찾을 수 없다. 자주 필요한 기록은 사용자 규칙으로 경보를 만든다(4권)."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 84,
+      "title": "유형 9 · NewCredentials",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "유형 9 · NewCredentials"
+        },
+        {
+          "type": "p",
+          "text": "runas /netonly는 로컬에서는 지금 계정 그대로, 네트워크로 나갈 때만 다른 자격 증명을 쓴다. 이때 로그온 유형 9가 남는다. 유형 9는 로그온할 때 암호를 확인하지 않으므로 없는 계정과 빈 암호로도 성공한다."
+        },
+        {
+          "type": "command",
+          "id": "C03-09",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "LogonUserW와 CloseHandle을 PowerShell에서 부를 수 있게 정의한다.",
+          "text": "Add-Type -TypeDefinition @'\nusing System;\nusing System.Runtime.InteropServices;\npublic static class BookLogon {\n [DllImport(\"advapi32.dll\", CharSet=CharSet.Unicode, SetLastError=true)]\n public static extern bool LogonUserW(string user, string domain,\n   string password, int type, int provider, out IntPtr token);\n [DllImport(\"kernel32.dll\", SetLastError=true)]\n public static extern bool CloseHandle(IntPtr handle);\n}\n'@",
+          "result": "출력 없이 프롬프트가 돌아온다. 컴파일 중에 임시 파일이 생긴다. 3.5에서 다시 본다."
+        }
+      ]
+    },
+    {
+      "page": 85,
+      "title": "fakeadmin@CORP로 나가는 세션",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "fakeadmin@CORP로 나가는 세션"
+        },
+        {
+          "type": "command",
+          "id": "C03-10",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "fakeadmin@CORP라는 네트워크용 이름으로 유형 9 로그온을 만들고 바로 닫는다.",
+          "text": "$handle = [IntPtr]::Zero\n[BookLogon]::LogonUserW('fakeadmin','CORP','',9,3,[ref]$handle)\n[BookLogon]::CloseHandle($handle)",
+          "result": "True가 두 번 출력된다. 첫 번째는 로그온, 두 번째는 토큰 닫기의 결과이다. 실습 PC에는 fakeadmin 계정도 CORP 도메인도 없다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter03/ev-4624-type9.png",
+          "caption": "화면 3-6. 4624 · 로그온 유형 9.",
+          "asset": "5059cce4c51f7ef9d07f6731cb7e58c832280ad97655b7ccc67e0a3f9af66086.png"
+        }
+      ]
+    },
+    {
+      "page": 86,
+      "title": "유형 9에서 읽을 필드",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "유형 9에서 읽을 필드"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "값",
+            "읽는 법"
+          ],
+          "rows": [
+            [
+              "Subject",
+              "Docker · 0x3A5CF",
+              "요청한 세션"
+            ],
+            [
+              "New Logon",
+              "Docker · 0x13A4218",
+              "로컬에서는 여전히 Docker"
+            ],
+            [
+              "Elevated Token",
+              "Yes",
+              "관리자 토큰 복제"
+            ],
+            [
+              "Network Account Name / Domain",
+              "fakeadmin / CORP",
+              "네트워크용 이름. 확인되지 않은 값"
+            ],
+            [
+              "Logon Process / Package",
+              "Advapi / Negotiate",
+              "LogonUser 함수"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "같은 초에 4672(특수 권한)가 같은 Logon ID로 남는다. 이 세션으로 다른 PC에 접속하면 그때 4648이 남는다."
+        }
+      ]
+    },
+    {
+      "page": 87,
+      "title": "Discover의 유형 9",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Discover의 유형 9"
+        },
+        {
+          "type": "command",
+          "id": "Q03-03",
+          "where": "독자 PC · Discover",
+          "purpose": "유형 9 로그온 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"4624\"\n  and data.win.eventdata.logonType:\"9\"",
+          "result": "규칙 67022(Non network or service local logon, 수준 3) 한 건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter03/discover-type9-fields.png",
+          "caption": "화면 3-8. 유형 9 경보의 data.win.eventdata 필드.",
+          "asset": "c7e7ef17af1cfdbbaef4042c348a38a007d65b45d60c1ac079c6be4b9df3e234.png"
+        },
+        {
+          "type": "p",
+          "text": "규칙은 67022(Non network or service local logon, 수준 3)이다. 설명만 보면 다른 이름으로 나가려 한 사실이 드러나지 않는다. targetOutboundUserName을 함께 본다."
+        }
+      ]
+    }
+  ]
+}

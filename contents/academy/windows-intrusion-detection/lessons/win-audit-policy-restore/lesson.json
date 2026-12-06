@@ -1,0 +1,203 @@
+{
+  "id": "win-audit-policy-restore",
+  "title": "감사 정책 변경과 원상복구",
+  "source_pages": [
+    94,
+    98
+  ],
+  "slides": [
+    {
+      "page": 94,
+      "title": "Logon 성공 감사 끄고 켜기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Logon 성공 감사 끄고 켜기"
+        },
+        {
+          "type": "box",
+          "kind": "predict",
+          "text": [
+            "성공 감사를 끈 동안 4624는 남지 않는다. 정책을 끈 기록과 다시 켠 기록은 남을까?"
+          ],
+          "title": "먼저 예측하기"
+        },
+        {
+          "type": "command",
+          "id": "C03-15",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Logon 성공 감사를 끄고 확인한 뒤 다시 켜고 확인한다.",
+          "text": "$logon = '{0CCE9215-69AE-11D9-BED3-505054503030}'\nauditpol.exe /set /subcategory:$logon /success:disable\nauditpol.exe /get /subcategory:$logon\nauditpol.exe /set /subcategory:$logon /success:enable\nauditpol.exe /get /subcategory:$logon",
+          "result": "첫 번째 확인에서 Logon이 Failure, 두 번째에서 Success and Failure이다."
+        },
+        {
+          "type": "p",
+          "text": "하위 범주 이름은 표시 언어에 따라 다르므로 GUID로 지정한다. /success:disable은 성공 감사만 끈다."
+        }
+      ]
+    },
+    {
+      "page": 95,
+      "title": "4719 두 건",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "4719 두 건"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter03/ev-4719.png",
+          "caption": "화면 3-15. 4719 · Success removed.",
+          "asset": "852a26e55c6ccbeacd8fc25baf8439bb932c73a0985db7ddb9d2e465352dacbf.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "RecordId",
+            "Subcategory",
+            "Changes"
+          ],
+          "rows": [
+            [
+              "2493",
+              "Logon",
+              "Success removed"
+            ],
+            [
+              "2494",
+              "Logon",
+              "Success added"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "Q03-06",
+          "where": "독자 PC · Discover",
+          "purpose": "감사 정책 변경 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"4719\"",
+          "result": "규칙 60112(Windows Audit Policy changed, 수준 8) 두 건이 나온다."
+        },
+        {
+          "type": "p",
+          "text": "Success removed 뒤에 Success added가 없으면 그 시각부터 해당 범주가 기록되지 않는다. 그 구간은 Sysmon · 방화벽 · 다른 PC의 기록에서 찾는다."
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "Audit Policy Change 하위 범주가 꺼지면 그 뒤의 정책 변경은 4719로도 남지 않는다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 96,
+      "title": "원상복구",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "원상복구"
+        },
+        {
+          "type": "p",
+          "text": "이벤트 로그는 조사 근거이므로 지우지 않는다. book2_ch03은 3.6에서 지웠다."
+        },
+        {
+          "type": "command",
+          "id": "C03-16",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "victim 자격 증명을 담은 변수를 지우고 드라이브가 없는지 확인한다.",
+          "text": "Remove-Variable cred\nGet-PSDrive B3 -ErrorAction SilentlyContinue",
+          "result": "출력이 없다."
+        },
+        {
+          "type": "command",
+          "id": "C03-17",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "2장의 실습 계정 victim을 지우고 계정 목록과 Remote Desktop Users를 확인한다.",
+          "text": "Remove-LocalUser -Name victim\nGet-LocalUser | Format-Table Name,Enabled -AutoSize\nGet-LocalGroupMember -SID S-1-5-32-555",
+          "result": "계정 목록에 victim이 없다. Remote Desktop Users는 출력이 없다."
+        },
+        {
+          "type": "p",
+          "text": "책의 실행에서 victim을 지우자 4729 · 4733 · 4726이 같은 초에 남았다."
+        }
+      ]
+    },
+    {
+      "page": 97,
+      "title": "기준값 확인과 점검표",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "기준값 확인과 점검표"
+        },
+        {
+          "type": "command",
+          "id": "C03-18",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "감사 정책과 Defender가 기준값과 같은지 확인한다.",
+          "text": "auditpol.exe /get /subcategory:\"Logon\",\"Logoff\",\"Special Logon\",\n  \"User Account Management\",\"Security Group Management\",\n  \"Audit Policy Change\"\nGet-MpComputerStatus | Format-List RealTimeProtectionEnabled,IsTamperProtected",
+          "result": "감사 정책이 C03-02 출력과 같다. RealTimeProtectionEnabled와 IsTamperProtected가 True이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "점검 항목",
+            "직접 기록"
+          ],
+          "rows": [
+            [
+              "$cred 변수 없음 · B3 드라이브 없음",
+              ""
+            ],
+            [
+              "book2_ch03 · victim 계정 없음",
+              ""
+            ],
+            [
+              "Administrators = Administrator, Docker",
+              ""
+            ],
+            [
+              "Remote Desktop Users 비어 있음",
+              ""
+            ],
+            [
+              "감사 정책 = C03-02 값",
+              ""
+            ],
+            [
+              "Defender 실시간 보호 · 변조 방지 True",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 98,
+      "title": "3장 정리",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "3장 정리"
+        },
+        {
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "4648은 다른 계정의 자격 증명을 쓴 기록이다. 같은 초의 4624 유형 3이 결과이다.",
+            "4624는 인증 성공이다. 자원 접근 허용과 다르다.",
+            "경보가 없으면 archives에서 찾아 \"경보 없음\"과 \"수집 안 됨\"을 구분한다.",
+            "유형 9의 네트워크용 이름은 Network Account Name(targetOutboundUserName)에 있고 확인되지 않은 값이다.",
+            "경보 수준은 규칙의 기본값이다. Image와 TargetFilename으로 판단한다.",
+            "계정 · 그룹 기록은 SID로 잇고, 감사 정책 변경은 4719의 Success removed/added로 확인한다."
+          ]
+        }
+      ]
+    }
+  ]
+}

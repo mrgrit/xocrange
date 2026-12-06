@@ -1,0 +1,300 @@
+{
+  "id": "win-alert-level-accounts",
+  "title": "경보 수준과 계정 · 관리자 그룹",
+  "source_pages": [
+    88,
+    93
+  ],
+  "slides": [
+    {
+      "page": 88,
+      "title": "수준 15 경보 92213",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "수준 15 경보 92213"
+        },
+        {
+          "type": "command",
+          "id": "Q03-04",
+          "where": "독자 PC · Discover",
+          "purpose": "수준 15 경보 92213을 모두 찾는다.",
+          "text": "agent.name:\"office-win01\" and rule.id:\"92213\"",
+          "result": "최근 24시간의 92213이 여러 건 나온다. 설명은 모두 Executable file dropped in folder commonly used by malware이다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter03/discover-92213-fields.png",
+          "caption": "화면 3-10. C03-09 직후의 92213 · csc.exe가 만든 DLL.",
+          "asset": "99d1356b40ab1bd740f38dcd2ffe97371e8fc5ee3f7bdc03d683e44ed1f96f30.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "시각(KST)",
+            "Image",
+            "TargetFilename",
+            "원인"
+          ],
+          "rows": [
+            [
+              "15:57 · 19:39 · 21:33",
+              "powershell.exe",
+              "__PSScriptPolicyTest_….ps1",
+              "PowerShell 시작"
+            ],
+            [
+              "20:28:28 (2건)",
+              "powershell.exe",
+              "4repuolm.dll · .cmdline",
+              "Add-Type 준비"
+            ],
+            [
+              "20:28:29",
+              "csc.exe",
+              "4repuolm.dll",
+              "C# 컴파일러"
+            ],
+            [
+              "20:58:55",
+              "msedge.exe",
+              "cookies.json",
+              "Edge 첫 실행"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 89,
+      "title": "수준과 판단",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "수준과 판단"
+        },
+        {
+          "type": "p",
+          "text": "모두 공격이 아니다. 규칙은 \"어디에 무엇이 생겼는가\"만 보므로 정상 동작에도 수준 15를 붙인다. 공격자가 내려받은 실행 파일도 같은 경로에 생기므로 수준만 보고 무시하지도, 격리하지도 않는다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "확인할 것",
+            "의심할 때"
+          ],
+          "rows": [
+            [
+              "Image(만든 프로그램)",
+              "브라우저 · 문서 프로그램이 실행 파일을 만듦"
+            ],
+            [
+              "TargetFilename",
+              "실행 파일 확장자 · 시작 프로그램 위치"
+            ],
+            [
+              "같은 시각의 다른 기록",
+              "Sysmon 1 · 3이 이어짐"
+            ],
+            [
+              "그 파일이 실행되었나",
+              "새 프로세스로 실행됨"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "같은 규칙이 정상 동작에 반복해 붙으면 분석가가 그 경보를 보지 않게 된다. 반복 패턴은 기록해 두고 규칙 조정에서 예외를 만든다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 90,
+      "title": "계정을 만들고 관리자 그룹에 넣기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "계정을 만들고 관리자 그룹에 넣기"
+        },
+        {
+          "type": "command",
+          "id": "C03-11",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "암호 없는 사용 안 함 계정 book2_ch03을 만들고 SID를 확인한다.",
+          "text": "$created = New-LocalUser -Name 'book2_ch03' -NoPassword `\n  -Disabled -Description 'Book chapter03 temporary lab'\n$created | Format-List Name,Enabled,SID",
+          "result": "Enabled False와 SID가 출력된다. SID의 마지막 숫자(RID)는 PC마다 다르다."
+        },
+        {
+          "type": "code",
+          "text": "Name    : book2_ch03\nEnabled : False\nSID     : S-1-5-21-…-1002"
+        },
+        {
+          "type": "command",
+          "id": "C03-12",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "book2_ch03을 Administrators에 넣고 구성원을 확인한다.",
+          "text": "Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $created\nGet-LocalGroupMember -SID 'S-1-5-32-544' | Format-Table Name,SID",
+          "result": "구성원이 Administrator, book2_ch03, Docker 세 개이다."
+        }
+      ]
+    },
+    {
+      "page": 91,
+      "title": "그룹에서 빼고 계정 지우기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "그룹에서 빼고 계정 지우기"
+        },
+        {
+          "type": "command",
+          "id": "C03-13",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "그룹에서 빼고 계정을 지운 뒤 남지 않았는지 확인한다.",
+          "text": "Remove-LocalGroupMember -SID 'S-1-5-32-544' -Member $created\nRemove-LocalUser -SID $created.SID\nGet-LocalUser | Where-Object Name -EQ 'book2_ch03'",
+          "result": "마지막 줄의 출력이 없다."
+        },
+        {
+          "type": "command",
+          "id": "C03-14",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "계정과 그룹 변경 기록을 순서대로 본다.",
+          "text": "$f = @{ LogName='Security'; Id=4720,4722,4724,4726,4728,4729,\n  4732,4733,4738; StartTime=(Get-Date).AddMinutes(-10) }\nGet-WinEvent -FilterHashtable $f | Sort-Object RecordId |\n  Format-Table TimeCreated,Id,RecordId -AutoSize",
+          "result": "아래 일곱 줄이 같은 초에 나온다. 4722와 4724는 없다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "RecordId",
+            "이벤트",
+            "뜻"
+          ],
+          "rows": [
+            [
+              "2484",
+              "4728",
+              "기본 그룹 None(RID 513)에 추가"
+            ],
+            [
+              "2485",
+              "4720",
+              "계정 생성"
+            ],
+            [
+              "2486",
+              "4738",
+              "계정 속성 변경"
+            ],
+            [
+              "2487",
+              "4732",
+              "Administrators에 추가"
+            ],
+            [
+              "2489",
+              "4733",
+              "Administrators에서 제거"
+            ],
+            [
+              "2491",
+              "4729",
+              "None에서 제거"
+            ],
+            [
+              "2492",
+              "4726",
+              "계정 삭제"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 92,
+      "title": "4732와 SID",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "4732와 SID"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter03/ev-4732.png",
+          "caption": "화면 3-12. 4732 · Administrators 구성원 추가.",
+          "asset": "a4690bb4fe117c7dcfc2784c9b85be7518455fdc324d7d8ffda6c6277a31043a.png"
+        },
+        {
+          "type": "p",
+          "text": "Member의 Account Name은 -이다. 로컬 계정 구성원은 이름을 기록하지 않는다. 4720의 New Account에 남은 이름과 SID를 짝지어 둔다."
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter03/sid-chain.png",
+          "caption": "도식 3-3. 한 계정의 다섯 기록을 SID로 잇기.",
+          "asset": "842c6b854b7696f418ef8c1712e4ca3d84f342b4a472c11c2ceeb2e7ab36ce61.png"
+        }
+      ]
+    },
+    {
+      "page": 93,
+      "title": "Discover의 계정 · 그룹 경보",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Discover의 계정 · 그룹 경보"
+        },
+        {
+          "type": "command",
+          "id": "Q03-05",
+          "where": "독자 PC · Discover",
+          "purpose": "계정 생성·변경·그룹 변경·삭제 경보를 한 목록에서 본다.",
+          "text": "agent.name:\"office-win01\" and data.win.system.eventID:(\"4720\"\n  or \"4738\" or \"4732\" or \"4733\" or \"4726\")",
+          "result": "20:28:33 전후의 다섯 건이 이번 실습이다. 2장에서 victim을 만들고 바꾼 기록도 함께 나온다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "이벤트",
+            "규칙",
+            "수준"
+          ],
+          "rows": [
+            [
+              "4720",
+              "60109",
+              "8"
+            ],
+            [
+              "4738",
+              "60110",
+              "8"
+            ],
+            [
+              "4732 · 4733",
+              "60154",
+              "12"
+            ],
+            [
+              "4726",
+              "60111",
+              "8"
+            ],
+            [
+              "4728 · 4729",
+              "60160",
+              "5"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "4732와 4733이 같은 초에 있으면 넣었다가 바로 뺀 것이다. 그 사이 이 계정으로 한 일을 같은 시각의 4624와 Sysmon 1에서 찾는다. 60160의 설명(Domain Users)과 달리 대상은 이 PC의 None 그룹이다."
+        }
+      ]
+    }
+  ]
+}

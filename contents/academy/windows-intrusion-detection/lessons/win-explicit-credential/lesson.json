@@ -1,0 +1,342 @@
+{
+  "id": "win-explicit-credential",
+  "title": "명시적 자격 증명과 네트워크 로그온",
+  "source_pages": [
+    73,
+    80
+  ],
+  "slides": [
+    {
+      "page": 73,
+      "title": "3장에서 하는 일",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "3장에서 하는 일"
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "로그온한 세션이 다른 계정의 자격 증명을 쓸 때 남는 기록(4648 · 4624)을 읽는다.",
+            "경보가 없는 기록을 Manager의 archives에서 찾는다.",
+            "계정 생성 · 관리자 그룹 변경 · 감사 정책 변경 기록을 SID로 잇고 경보 수준과 실제 위험을 나눠 판단한다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter03/roadmap.png",
+          "caption": "도식 3-1. 3장 학습 순서.",
+          "asset": "e51b1f4aeaf46a968ba11926d5ef545ace67c5db709dff823dc53e78b6f9abd6.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "내용"
+          ],
+          "rows": [
+            [
+              "실행 위치",
+              "Windows 실습 PC의 관리자 PowerShell과 이벤트 뷰어, siem 컨테이너 셸, 독자 PC의 Discover"
+            ],
+            [
+              "선행 조건",
+              "2장 완료. victim 계정과 그 암호. Core가 xocrange-core-20261206-3f0692a 이상"
+            ],
+            [
+              "소요 시간",
+              "약 50분"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "이 장의 계정 생성과 감사 정책 변경은 실습 PC에서만 한다. 운영 PC에서 감사 정책을 끄면 그동안의 기록이 남지 않는다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 74,
+      "title": "계정과 그룹 기준값",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "계정과 그룹 기준값"
+        },
+        {
+          "type": "command",
+          "id": "C03-01",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "로컬 계정과 Administrators, Remote Desktop Users 구성원을 기록한다.",
+          "text": "Get-LocalUser | Format-Table Name,Enabled,SID\nGet-LocalGroupMember -SID S-1-5-32-544\nGet-LocalGroupMember -SID S-1-5-32-555",
+          "result": "Docker와 victim이 Enabled True이다. Administrators에는 Administrator와 Docker, Remote Desktop Users에는 victim이 있다."
+        },
+        {
+          "type": "p",
+          "text": "S-1-5-32-544는 Administrators, S-1-5-32-555는 Remote Desktop Users의 SID이다. 책의 실행에서 Administrators에는 Administrator와 Docker, Remote Desktop Users에는 victim이 있었다."
+        }
+      ]
+    },
+    {
+      "page": 75,
+      "title": "감사 정책 기준값",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "감사 정책 기준값"
+        },
+        {
+          "type": "command",
+          "id": "C03-02",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "이 장에서 쓰는 감사 하위 범주의 설정을 기록한다.",
+          "text": "auditpol.exe /get /subcategory:\"Logon\",\"Logoff\",\"Special Logon\",\n  \"User Account Management\",\"Security Group Management\",\n  \"Audit Policy Change\"",
+          "result": "아래와 같다. 다른 값이면 사건 노트에 적고 진행한다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "감사 하위 범주",
+            "이 장에서 남기는 이벤트"
+          ],
+          "rows": [
+            [
+              "Logon",
+              "4624 로그온 성공, 4648 명시적 자격 증명 사용"
+            ],
+            [
+              "Special Logon",
+              "4672 특수 권한 할당"
+            ],
+            [
+              "User Account Management",
+              "4720 생성, 4738 변경, 4726 삭제"
+            ],
+            [
+              "Security Group Management",
+              "4732 · 4733 로컬 그룹, 4728 · 4729 전역 그룹"
+            ],
+            [
+              "Audit Policy Change",
+              "4719 감사 정책 변경"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "C03-03",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "파일 공유 서비스와 공유 목록을 기록한다.",
+          "text": "Get-Service Seclogon,LanmanServer,LanmanWorkstation |\n  Format-Table Name,Status,StartType\nnet.exe share",
+          "result": "LanmanServer·LanmanWorkstation이 Running, Seclogon은 Stopped(Manual)이다. 공유는 ADMIN$·C$·IPC$이다."
+        }
+      ]
+    },
+    {
+      "page": 76,
+      "title": "victim의 자격 증명 받기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "victim의 자격 증명 받기"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter03/explicit.png",
+          "caption": "도식 3-2. 명시적 자격 증명 사용과 남는 기록.",
+          "asset": "1c75b4112acbbc8f51180f65a42efd80a26c2cc665247f1ffb8fa5540aa10ad6.png"
+        },
+        {
+          "type": "command",
+          "id": "C03-04",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "victim의 자격 증명을 대화 상자로 받아 변수에 넣는다.",
+          "text": "$cred = Get-Credential -UserName victim `\n  -Message 'victim password (book 2 chapter 3)'",
+          "result": "대화 상자의 암호 칸에 2장에서 정한 victim 암호를 입력하고 OK를 누른다. 프롬프트가 출력 없이 돌아온다."
+        },
+        {
+          "type": "p",
+          "text": "Get-Credential은 대화 상자로 암호를 받아 보안 문자열로 저장한다. 암호를 명령 줄에 쓰면 Sysmon 1의 CommandLine과 Wazuh 경보의 full_log에 남는다."
+        }
+      ]
+    },
+    {
+      "page": 77,
+      "title": "C$에 접속하기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "C$에 접속하기"
+        },
+        {
+          "type": "box",
+          "kind": "predict",
+          "text": [
+            "victim은 Administrators 구성원이 아니다. C$ 접속은 성공할까? 실패한다면 4625가 남을까, 4624가 남을까?"
+          ],
+          "title": "먼저 예측하기"
+        },
+        {
+          "type": "command",
+          "id": "C03-05",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "victim의 자격 증명으로 C$를 드라이브 B3에 연결한다.",
+          "text": "New-PSDrive -Name B3 -PSProvider FileSystem `\n  -Root '\\\\127.0.0.1\\C$' -Credential $cred",
+          "result": "빨간 오류 New-PSDrive : Access is denied가 나온다. 드라이브는 만들어지지 않는다."
+        },
+        {
+          "type": "command",
+          "id": "C03-06",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "드라이브와 SMB 연결이 남지 않았는지 확인한다.",
+          "text": "Get-PSDrive B3 -ErrorAction SilentlyContinue\nnet.exe use",
+          "result": "Get-PSDrive는 출력이 없다. net.exe use에는 1장의 Z:(\\\\host.lan\\Data)만 있다."
+        }
+      ]
+    },
+    {
+      "page": 78,
+      "title": "4648 · 명시적 자격 증명 사용",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "4648 · 명시적 자격 증명 사용"
+        },
+        {
+          "type": "p",
+          "text": "이벤트 뷰어의 Security 필터에 4648,4624,4634를 넣고 C03-05 시각의 4648을 고른다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter03/ev-4648.png",
+          "caption": "화면 3-1. 4648 · 명시적 자격 증명 사용.",
+          "asset": "7cffdac7293cecd5fe6720b949eb9d5b67140f3dc7fc3ac78bf519487536fe19.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "값",
+            "읽는 법"
+          ],
+          "rows": [
+            [
+              "Subject",
+              "Docker · 0x3A5CF",
+              "자격 증명을 넣은 세션"
+            ],
+            [
+              "Account Whose Credentials Were Used",
+              "victim",
+              "넣은 자격 증명의 계정"
+            ],
+            [
+              "Process ID / Name",
+              "0x4 / -",
+              "SMB 클라이언트(System)가 대신 로그온"
+            ],
+            [
+              "Network Address · Port",
+              "127.0.0.1 · 445",
+              "SMB 포트"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 79,
+      "title": "4624 유형 3 · 인증 성공과 접근 거부",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "4624 유형 3 · 인증 성공과 접근 거부"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter03/ev-4624-victim.png",
+          "caption": "화면 3-2. 4624 · victim의 네트워크 로그온.",
+          "asset": "bd7b917ddab8f3ceff54ef84833cecbe80feb58854f715e1a3f8181ac8488831.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "값"
+          ],
+          "rows": [
+            [
+              "Logon Type",
+              "3"
+            ],
+            [
+              "New Logon",
+              "victim · 0x142129C"
+            ],
+            [
+              "Elevated Token",
+              "No"
+            ],
+            [
+              "Source Network Address",
+              "127.0.0.1"
+            ],
+            [
+              "Logon Process / Package",
+              "NtLmSsp / NTLM V2"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "4625는 없다. 암호는 맞았고 로그온은 성공했다. 거부는 C$의 공유 권한에서 났다. 4624만 보고 \"C$에 접근했다\"고 쓰지 않는다."
+        }
+      ]
+    },
+    {
+      "page": 80,
+      "title": "PowerShell과 Discover",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "PowerShell과 Discover"
+        },
+        {
+          "type": "command",
+          "id": "C03-07",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "최근 10분의 4648·4624·4634를 기록 번호 순서로 본다.",
+          "text": "$f = @{ LogName='Security'; Id=4648,4624,4634;\n  StartTime=(Get-Date).AddMinutes(-10) }\nGet-WinEvent -FilterHashtable $f | Sort-Object RecordId |\n  Format-Table TimeCreated,Id,RecordId -AutoSize",
+          "result": "같은 초에 4648 → 4624 → 4634가 이어진다. 다른 4624가 섞여 있으면 C03-05의 시각으로 고른다."
+        },
+        {
+          "type": "code",
+          "text": "TimeCreated            Id RecordId\n12/6/2026 9:05:34 PM 4648     2529\n12/6/2026 9:05:34 PM 4624     2530\n12/6/2026 9:05:34 PM 4634     2531"
+        },
+        {
+          "type": "command",
+          "id": "Q03-01",
+          "where": "독자 PC · Discover",
+          "purpose": "victim의 4624 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"4624\"\n  and data.win.eventdata.targetUserName:\"victim\"",
+          "result": "맨 위가 이번 기록으로 규칙 60106(Windows Logon Success, 수준 3)이다. 아래 두 건은 2장의 RDP 로그온(92653·92657)이다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter03/discover-4624-victim-fields.png",
+          "caption": "화면 3-4. 이번 4624의 data.win.eventdata 필드.",
+          "asset": "66905e19bcc49493f6d2afd418524414e8745a52a1c0f75deb6910c3fe17ecc5.png"
+        },
+        {
+          "type": "p",
+          "text": "2장의 유형 3은 92657(수준 6), 이번 것은 출발지가 127.0.0.1이라 60106(수준 3)이다."
+        }
+      ]
+    }
+  ]
+}

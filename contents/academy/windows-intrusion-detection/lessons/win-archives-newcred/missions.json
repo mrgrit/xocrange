@@ -1,0 +1,38 @@
+[
+  {
+    "id": "win-archives-find",
+    "title": "archives에서 4648 찾기",
+    "instruction": "Q03-02의 결과와 C03-08의 출력에서 eventID · targetUserName · ipAddress · ipPort를 적으세요. 출력에 rule 항목이 있는지 확인하고, 이 기록의 상태를 경보 없음 · 수집 안 됨 · 기록 안 됨 가운데 하나로 판단하세요.",
+    "source_pages": [
+      81,
+      82,
+      83
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "archives 확인"
+  },
+  {
+    "id": "win-newcred-fields",
+    "title": "유형 9 필드",
+    "instruction": "C03-10의 출력과 유형 9 4624의 Subject Logon ID, New Logon ID, Network Account Name/Domain을 적으세요. Discover 경보에서 같은 값이 어느 필드에 있는지 적으세요.",
+    "source_pages": [
+      85,
+      86,
+      87
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "유형 9 기록"
+  }
+]

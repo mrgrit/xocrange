@@ -1,0 +1,36 @@
+[
+  {
+    "id": "win-audit-policy-4719",
+    "title": "4719",
+    "instruction": "C03-15의 두 출력과 4719 두 건의 RecordId · Changes를 적으세요. 성공 감사를 끈 동안의 로그온을 어디에서 찾을지 적으세요.",
+    "source_pages": [
+      94,
+      95
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "감사 정책 변경"
+  },
+  {
+    "id": "win-audit-policy-restore-check",
+    "title": "원상복구",
+    "instruction": "원상복구 점검표의 여섯 항목을 채우고 C03-18의 출력을 3.1 기준값과 비교해 다른 점이 없는지 적으세요.",
+    "source_pages": [
+      96,
+      97
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "원상복구 점검표"
+  }
+]

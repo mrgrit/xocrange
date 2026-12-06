@@ -1,0 +1,37 @@
+[
+  {
+    "id": "win-alert-level-judge",
+    "title": "92213 판단",
+    "instruction": "자신의 Q03-04 결과에서 92213을 세 건 고르세요. 각각 시각 · Image · TargetFilename을 적고, 같은 시각에 한 일과 이어 정상인지 의심인지 판단 근거를 쓰세요.",
+    "source_pages": [
+      88,
+      89
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "92213 판단"
+  },
+  {
+    "id": "win-account-sid-chain",
+    "title": "SID로 잇기",
+    "instruction": "C03-11의 SID와 C03-14의 기록 번호 일곱 줄을 붙이세요. 4720 · 4732 · 4733 · 4726에서 이 SID가 들어 있는 필드 이름을 적으세요.",
+    "source_pages": [
+      90,
+      91,
+      92
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "계정 기록"
+  }
+]

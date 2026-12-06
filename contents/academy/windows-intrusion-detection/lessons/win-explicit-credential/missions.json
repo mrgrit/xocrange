@@ -1,0 +1,38 @@
+[
+  {
+    "id": "win-explicit-credential-baseline",
+    "title": "기준값",
+    "instruction": "C03-01 · C03-02 · C03-03의 출력에서 Administrators와 Remote Desktop Users 구성원, 감사 정책 여섯 줄, Seclogon 상태와 공유 목록을 노트에 적으세요. 3.8 원상복구에서 이 값과 비교합니다.",
+    "source_pages": [
+      74,
+      75
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "기준값"
+  },
+  {
+    "id": "win-explicit-credential-events",
+    "title": "4648과 4624",
+    "instruction": "C03-05의 결과와 C03-07의 세 줄을 붙이세요. 4648의 Subject · 사용한 계정 · Network Address와 4624의 Logon Type · New Logon ID를 표로 적고, 2절의 예측과 비교해 접근 거부가 어느 단계에서 났는지 적으세요.",
+    "source_pages": [
+      77,
+      78,
+      79,
+      80
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "기록과 판단"
+  }
+]

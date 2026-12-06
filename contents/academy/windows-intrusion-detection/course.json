@@ -1,7 +1,7 @@
 {
   "schema_version": "xoc.academy/0.1.0",
   "id": "windows-intrusion-detection",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "title": "Windows 침해 탐지와 통합 보안관제",
   "subtitle": "Wazuh · Windows 이벤트 로그와 Sysmon",
   "description": "Windows 이벤트 로그부터 Wazuh 경보까지. 원본 기록과 경보를 대조하며 Windows 침해를 탐지합니다.",
@@ -27,7 +27,7 @@
     "mark": "WIN 11",
     "card": "WINDOWS"
   },
-  "public_pages": 72,
+  "public_pages": 98,
   "lessons": [
     {
       "id": "win-practice-pc",
@@ -108,6 +108,46 @@
         72
       ],
       "missions": 3
+    },
+    {
+      "id": "win-explicit-credential",
+      "title": "명시적 자격 증명과 네트워크 로그온",
+      "section": "3장 자격 증명과 계정 권한의 변화",
+      "source_pages": [
+        73,
+        80
+      ],
+      "missions": 2
+    },
+    {
+      "id": "win-archives-newcred",
+      "title": "보관 기록과 유형 9 로그온",
+      "section": "3장 자격 증명과 계정 권한의 변화",
+      "source_pages": [
+        81,
+        87
+      ],
+      "missions": 2
+    },
+    {
+      "id": "win-alert-level-accounts",
+      "title": "경보 수준과 계정 · 관리자 그룹",
+      "section": "3장 자격 증명과 계정 권한의 변화",
+      "source_pages": [
+        88,
+        93
+      ],
+      "missions": 2
+    },
+    {
+      "id": "win-audit-policy-restore",
+      "title": "감사 정책 변경과 원상복구",
+      "section": "3장 자격 증명과 계정 권한의 변화",
+      "source_pages": [
+        94,
+        98
+      ],
+      "missions": 2
     }
   ],
   "assets": {
@@ -222,6 +262,17 @@
         26
       ]
     },
+    "1626ce9c8400ef46c39f86e76e592bff2fd3f39ae59434836f43ccbc1cfc6267.png": {
+      "sha256": "1626ce9c8400ef46c39f86e76e592bff2fd3f39ae59434836f43ccbc1cfc6267",
+      "bytes": 73913,
+      "source_pages": [
+        94,
+        95,
+        96,
+        97,
+        98
+      ]
+    },
     "1694be7ed7683d783a5dcf123b095493371a3c76b33932acc29ddcadcea8ad38.png": {
       "sha256": "1694be7ed7683d783a5dcf123b095493371a3c76b33932acc29ddcadcea8ad38",
       "bytes": 55341,
@@ -237,6 +288,18 @@
         9,
         10,
         11
+      ]
+    },
+    "1ae195d1cf138c4ccab2d43e6b4983fb0705b0d37f222b47b84ab29ce3793b34.png": {
+      "sha256": "1ae195d1cf138c4ccab2d43e6b4983fb0705b0d37f222b47b84ab29ce3793b34",
+      "bytes": 75155,
+      "source_pages": [
+        88,
+        89,
+        90,
+        91,
+        92,
+        93
       ]
     },
     "1bc8857bfd2f62506e34587606396b272e5075f10d5efc84aab581cbb754303c.png": {
@@ -258,6 +321,20 @@
         24,
         25,
         26
+      ]
+    },
+    "1c75b4112acbbc8f51180f65a42efd80a26c2cc665247f1ffb8fa5540aa10ad6.png": {
+      "sha256": "1c75b4112acbbc8f51180f65a42efd80a26c2cc665247f1ffb8fa5540aa10ad6",
+      "bytes": 65463,
+      "source_pages": [
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80
       ]
     },
     "21e487ae1df72931101f025584a45e3fd4ab11dee528c2af886c35b9e0c7bbaf.png": {
@@ -358,6 +435,18 @@
         11
       ]
     },
+    "499ab53e4aa423fa30a5709a629dcec62a67d9672c7696ac6900677b8c789e7f.png": {
+      "sha256": "499ab53e4aa423fa30a5709a629dcec62a67d9672c7696ac6900677b8c789e7f",
+      "bytes": 55318,
+      "source_pages": [
+        88,
+        89,
+        90,
+        91,
+        92,
+        93
+      ]
+    },
     "4c5a79aee4136c4b6e554fd5519f5566c9fba667086dbc0bf041df2a27e4e580.png": {
       "sha256": "4c5a79aee4136c4b6e554fd5519f5566c9fba667086dbc0bf041df2a27e4e580",
       "bytes": 46250,
@@ -377,6 +466,19 @@
         24,
         25,
         26
+      ]
+    },
+    "5059cce4c51f7ef9d07f6731cb7e58c832280ad97655b7ccc67e0a3f9af66086.png": {
+      "sha256": "5059cce4c51f7ef9d07f6731cb7e58c832280ad97655b7ccc67e0a3f9af66086",
+      "bytes": 74491,
+      "source_pages": [
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87
       ]
     },
     "53b84dc1e7d7c3362026b6bebf53f06d4e5f0fe436b45d19dba6c39e28d17232.png": {
@@ -468,6 +570,20 @@
         26
       ]
     },
+    "66905e19bcc49493f6d2afd418524414e8745a52a1c0f75deb6910c3fe17ecc5.png": {
+      "sha256": "66905e19bcc49493f6d2afd418524414e8745a52a1c0f75deb6910c3fe17ecc5",
+      "bytes": 154863,
+      "source_pages": [
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80
+      ]
+    },
     "66f06a044b76e56d282bb6b93178dd12aaa00fe0b57feffc6913ae18a2bf0b0f.png": {
       "sha256": "66f06a044b76e56d282bb6b93178dd12aaa00fe0b57feffc6913ae18a2bf0b0f",
       "bytes": 67418,
@@ -502,6 +618,18 @@
         24,
         25,
         26
+      ]
+    },
+    "6a4af514d8045eac1e022aa89c7bf88ee7dd4f896a8b3622693a61b895f291fd.png": {
+      "sha256": "6a4af514d8045eac1e022aa89c7bf88ee7dd4f896a8b3622693a61b895f291fd",
+      "bytes": 204896,
+      "source_pages": [
+        88,
+        89,
+        90,
+        91,
+        92,
+        93
       ]
     },
     "6ceb20a9e419ce8f96d1b659a8f71797ad82f52904e4ba372f489371b826bfe2.png": {
@@ -544,6 +672,19 @@
         24,
         25,
         26
+      ]
+    },
+    "725a54d4f36d9d907ffb8f7f4e81d0d26ef4ba55d9119d02ccecf288dc66f9e4.png": {
+      "sha256": "725a54d4f36d9d907ffb8f7f4e81d0d26ef4ba55d9119d02ccecf288dc66f9e4",
+      "bytes": 155330,
+      "source_pages": [
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87
       ]
     },
     "76dc574e0c03b18ebb5acf932fc3b5194fed40c378530e5dc06cb9dc3a4abc15.png": {
@@ -620,6 +761,20 @@
         26
       ]
     },
+    "7cffdac7293cecd5fe6720b949eb9d5b67140f3dc7fc3ac78bf519487536fe19.png": {
+      "sha256": "7cffdac7293cecd5fe6720b949eb9d5b67140f3dc7fc3ac78bf519487536fe19",
+      "bytes": 74989,
+      "source_pages": [
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80
+      ]
+    },
     "81cc3373450b15585f496dbb25376c84fe1de0f4825e8ca6cee928fc545e23c9.png": {
       "sha256": "81cc3373450b15585f496dbb25376c84fe1de0f4825e8ca6cee928fc545e23c9",
       "bytes": 254675,
@@ -644,6 +799,29 @@
         29,
         30,
         31
+      ]
+    },
+    "842c6b854b7696f418ef8c1712e4ca3d84f342b4a472c11c2ceeb2e7ab36ce61.png": {
+      "sha256": "842c6b854b7696f418ef8c1712e4ca3d84f342b4a472c11c2ceeb2e7ab36ce61",
+      "bytes": 65700,
+      "source_pages": [
+        88,
+        89,
+        90,
+        91,
+        92,
+        93
+      ]
+    },
+    "852a26e55c6ccbeacd8fc25baf8439bb932c73a0985db7ddb9d2e465352dacbf.png": {
+      "sha256": "852a26e55c6ccbeacd8fc25baf8439bb932c73a0985db7ddb9d2e465352dacbf",
+      "bytes": 77602,
+      "source_pages": [
+        94,
+        95,
+        96,
+        97,
+        98
       ]
     },
     "86096c71253625bfac9334cecfd92fc9734e9d7e6eca5e0e108231857435ff75.png": {
@@ -718,6 +896,18 @@
         9,
         10,
         11
+      ]
+    },
+    "99d1356b40ab1bd740f38dcd2ffe97371e8fc5ee3f7bdc03d683e44ed1f96f30.png": {
+      "sha256": "99d1356b40ab1bd740f38dcd2ffe97371e8fc5ee3f7bdc03d683e44ed1f96f30",
+      "bytes": 53576,
+      "source_pages": [
+        88,
+        89,
+        90,
+        91,
+        92,
+        93
       ]
     },
     "9b6c2cc156630a967505cd6fba78e698e5e18b10d09607c5fa9a06133bb88859.png": {
@@ -842,6 +1032,18 @@
         26
       ]
     },
+    "a4690bb4fe117c7dcfc2784c9b85be7518455fdc324d7d8ffda6c6277a31043a.png": {
+      "sha256": "a4690bb4fe117c7dcfc2784c9b85be7518455fdc324d7d8ffda6c6277a31043a",
+      "bytes": 75806,
+      "source_pages": [
+        88,
+        89,
+        90,
+        91,
+        92,
+        93
+      ]
+    },
     "a5ef76e89dea35b04f3a3331d58654a58cff1a22a8b13a3eac7a87cdd249e6c2.png": {
       "sha256": "a5ef76e89dea35b04f3a3331d58654a58cff1a22a8b13a3eac7a87cdd249e6c2",
       "bytes": 23857,
@@ -929,6 +1131,46 @@
         70,
         71,
         72
+      ]
+    },
+    "bd7b917ddab8f3ceff54ef84833cecbe80feb58854f715e1a3f8181ac8488831.png": {
+      "sha256": "bd7b917ddab8f3ceff54ef84833cecbe80feb58854f715e1a3f8181ac8488831",
+      "bytes": 73212,
+      "source_pages": [
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80
+      ]
+    },
+    "c334a5e397ea5886b97f961d979b4a6684577b13c07e0f758a92fd369fd7f4fe.png": {
+      "sha256": "c334a5e397ea5886b97f961d979b4a6684577b13c07e0f758a92fd369fd7f4fe",
+      "bytes": 77056,
+      "source_pages": [
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87
+      ]
+    },
+    "c7e7ef17af1cfdbbaef4042c348a38a007d65b45d60c1ac079c6be4b9df3e234.png": {
+      "sha256": "c7e7ef17af1cfdbbaef4042c348a38a007d65b45d60c1ac079c6be4b9df3e234",
+      "bytes": 178400,
+      "source_pages": [
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87
       ]
     },
     "c9cb89bc5d72ac3aee66428dd7615d1722750dd41410342767a91b9a47763091.png": {
@@ -1053,6 +1295,18 @@
         26
       ]
     },
+    "d5ba5051c11ae9a3a7df8ab5cc229aef7beed3f5f27a4d9043546e493ab8cc83.png": {
+      "sha256": "d5ba5051c11ae9a3a7df8ab5cc229aef7beed3f5f27a4d9043546e493ab8cc83",
+      "bytes": 243283,
+      "source_pages": [
+        88,
+        89,
+        90,
+        91,
+        92,
+        93
+      ]
+    },
     "e199805df1f8c03c791606845f732fabd8b142f53355fc2af5daf60ae4735129.png": {
       "sha256": "e199805df1f8c03c791606845f732fabd8b142f53355fc2af5daf60ae4735129",
       "bytes": 77111,
@@ -1068,6 +1322,34 @@
         70,
         71,
         72
+      ]
+    },
+    "e51b1f4aeaf46a968ba11926d5ef545ace67c5db709dff823dc53e78b6f9abd6.png": {
+      "sha256": "e51b1f4aeaf46a968ba11926d5ef545ace67c5db709dff823dc53e78b6f9abd6",
+      "bytes": 48395,
+      "source_pages": [
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80
+      ]
+    },
+    "ebb2d66d831660cc30657322fe974b5b83c587bc20693262e9e1a5f6ae1085f7.png": {
+      "sha256": "ebb2d66d831660cc30657322fe974b5b83c587bc20693262e9e1a5f6ae1085f7",
+      "bytes": 200408,
+      "source_pages": [
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80
       ]
     },
     "ee7e6ecca51ca2cec165f7520a1eae08239ae4652183df7783f0d3a4189ee2ca.png": {
