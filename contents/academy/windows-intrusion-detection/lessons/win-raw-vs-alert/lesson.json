@@ -1,0 +1,418 @@
+{
+  "id": "win-raw-vs-alert",
+  "title": "원본과 경보 대조",
+  "source_pages": [
+    32,
+    40
+  ],
+  "slides": [
+    {
+      "page": 32,
+      "title": "archives.json과 alerts.json",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "archives.json과 alerts.json"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter01/event-path.png",
+          "caption": "도식 1-5. Windows 이벤트가 경보가 되기까지.",
+          "asset": "9c75136ae26f46a75e21bdf754dcfe37c2a66796f75ce1edc59679e44f88265c.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "파일·색인",
+            "담는 기록"
+          ],
+          "rows": [
+            [
+              "archives.json",
+              "Manager가 받은 기록 전체"
+            ],
+            [
+              "alerts.json",
+              "규칙과 일치한 기록(경보)"
+            ],
+            [
+              "wazuh-alerts-* (Discover)",
+              "Core 수집기가 alerts.json에서 보낸 경보"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 33,
+      "title": "Discover에서 기록 11928 찾기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Discover에서 기록 11928 찾기"
+        },
+        {
+          "type": "p",
+          "text": "1.7에서 읽은 Sysmon 기록 11928(whoami.exe)을 찾는다. 데이터 보기는 wazuh-alerts-*, 기간은 Last 24 hours이다."
+        },
+        {
+          "type": "command",
+          "id": "Q01-02",
+          "where": "독자 PC · Discover",
+          "purpose": "Sysmon 기록 11928이 경보로 들어왔는지 찾는다.",
+          "text": "agent.name: \"office-win01\" and data.win.system.eventRecordID: \"11928\"",
+          "result": "No Results가 나온다(화면 1-33). 검색식이 맞는지는 경보가 된 기록의 번호로 같은 검색을 해서 확인한다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/discover-sysmon-11928.png",
+          "caption": "화면 1-33. Sysmon 기록 11928의 검색 결과.",
+          "asset": "bc0d5f2f6b2340e8d7c283caa6c59aff27ee8a6f54a81878eac3ce4e71a590e2.png"
+        }
+      ]
+    },
+    {
+      "page": 34,
+      "title": "Manager의 archives에서 찾기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Manager의 archives에서 찾기"
+        },
+        {
+          "type": "p",
+          "text": "C01-02로 siem 컨테이너의 셸에 들어간 뒤 실행한다."
+        },
+        {
+          "type": "command",
+          "id": "C01-22",
+          "where": "siem 컨테이너 · 셸",
+          "purpose": "Manager가 받은 기록 중 기록 번호 11928을 찾는다.",
+          "text": "grep -rh '\"eventRecordID\":\"11928\"' /var/ossec/logs/archives/ \\\n  | grep office-win01 | head -n 1 | python3 -m json.tool\nexit",
+          "result": "data.win.system 아래의 eventRecordID가 11928, channel이 Sysmon, computer가 OFFICE-WIN01이다. 마지막 exit로 컨테이너 셸에서 나온다."
+        },
+        {
+          "type": "code",
+          "text": "\"timestamp\": \"2026-12-05T21:32:47.367+0000\",\n\"agent\": { \"id\": \"002\", \"name\": \"office-win01\",\n           \"ip\": \"172.30.70.2\" },\n\"data\": { \"win\": { \"system\": {\n    \"eventID\": \"1\", \"eventRecordID\": \"11928\",\n    \"channel\": \"Microsoft-Windows-Sysmon/Operational\", … },\n  \"eventdata\": { \"processId\": \"2812\",\n    \"logonId\": \"0x3a5cf\", … } } }"
+        }
+      ]
+    },
+    {
+      "page": 35,
+      "title": "Windows XML과 Wazuh 필드",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Windows XML과 Wazuh 필드"
+        },
+        {
+          "type": "table",
+          "head": [
+            "Windows XML",
+            "Wazuh 필드",
+            "값"
+          ],
+          "rows": [
+            [
+              "System/EventID",
+              "data.win.system.eventID",
+              "1"
+            ],
+            [
+              "System/EventRecordID",
+              "data.win.system.eventRecordID",
+              "11928"
+            ],
+            [
+              "System/Channel",
+              "data.win.system.channel",
+              "…Sysmon/Operational"
+            ],
+            [
+              "System/Computer",
+              "data.win.system.computer",
+              "OFFICE-WIN01"
+            ],
+            [
+              "System/TimeCreated SystemTime",
+              "data.win.system.systemTime",
+              "21:32:45.633Z"
+            ],
+            [
+              "System/Execution ProcessID",
+              "data.win.system.processID",
+              "4440"
+            ],
+            [
+              "EventData/ProcessId",
+              "data.win.eventdata.processId",
+              "2812"
+            ],
+            [
+              "EventData/LogonId",
+              "data.win.eventdata.logonId",
+              "0x3a5cf"
+            ],
+            [
+              "(Manager가 받은 시각)",
+              "timestamp",
+              "21:32:47.367Z"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "필드 이름의 첫 글자는 소문자로 바뀐다. 이 기록에는 rule 항목이 없다. 어떤 규칙과도 일치하지 않아 alerts.json과 Discover에 없다."
+        }
+      ]
+    },
+    {
+      "page": 36,
+      "title": "경보가 된 기록과 비교",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "경보가 된 기록과 비교"
+        },
+        {
+          "type": "p",
+          "text": "Windows Defender 채널의 5007(설정 변경)은 규칙 62154(수준 5)와 일치한다. Windows가 시작될 때마다 몇 건씩 생긴다."
+        },
+        {
+          "type": "command",
+          "id": "Q01-03",
+          "where": "독자 PC · Discover",
+          "purpose": "Defender 설정 변경 경보를 찾는다.",
+          "text": "agent.name: \"office-win01\" and rule.id: \"62154\"",
+          "result": "data.win.system.channel이 Microsoft-Windows-Windows Defender/Operational, eventID가 5007인 경보가 나온다(화면 1-34). 맨 위 경보를 펼쳐 eventRecordID와 systemTime을 읽는다(화면 1-35)."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/discover-62154-fields.png",
+          "caption": "화면 1-35. 펼친 62154 경보의 data.win.system 필드.",
+          "asset": "81cc3373450b15585f496dbb25376c84fe1de0f4825e8ca6cee928fc545e23c9.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "찾은 곳",
+            "Sysmon 11928 (whoami.exe)",
+            "Defender 259 (5007)"
+          ],
+          "rows": [
+            [
+              "Windows 채널",
+              "있음",
+              "있음"
+            ],
+            [
+              "Manager archives.json",
+              "있음 · rule 없음",
+              "있음 · rule 62154"
+            ],
+            [
+              "Manager alerts.json",
+              "없음",
+              "있음"
+            ],
+            [
+              "Discover wazuh-alerts-*",
+              "없음",
+              "있음"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 37,
+      "title": "에이전트가 멈춘 동안의 기록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "에이전트가 멈춘 동안의 기록"
+        },
+        {
+          "type": "p",
+          "text": "에이전트는 eventchannel 채널을 기본값(only-future-events yes)으로 읽는다. 시작한 뒤에 생긴 기록만 보낸다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "책의 측정값"
+          ],
+          "rows": [
+            [
+              "Windows 실습 PC 재시작",
+              "2026-12-05 15:02 UTC"
+            ],
+            [
+              "archives.json에 없는 Security 기록",
+              "981~1113 (4624 기록 1053 포함)"
+            ],
+            [
+              "archives.json에 없는 Sysmon 기록",
+              "7130~7800"
+            ],
+            [
+              "다시 연결된 뒤 처음 받은 기록",
+              "Sysmon 7801 (15:02:58Z)"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "Windows가 꺼지고 켜지는 동안의 기록은 Manager에 없다. 이 구간은 Windows의 이벤트 뷰어에서 확인한다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 38,
+      "title": "결과가 없을 때 점검 순서",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "결과가 없을 때 점검 순서"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter01/no-result.png",
+          "caption": "도식 1-6. 검색 결과가 없을 때 확인하는 순서.",
+          "asset": "66f06a044b76e56d282bb6b93178dd12aaa00fe0b57feffc6913ae18a2bf0b0f.png"
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "Windows에 원본이 있는가: 이벤트 뷰어, C01-14·C01-16",
+            "에이전트가 그 채널을 읽는가: C01-18~C01-21",
+            "Manager가 받았는가: C01-03·C01-22",
+            "경보가 되었는가, Discover의 기간·데이터 보기가 맞는가"
+          ]
+        },
+        {
+          "type": "p",
+          "text": "앞 단계에서 없으면 뒤 단계는 볼 필요가 없다."
+        }
+      ]
+    },
+    {
+      "page": 39,
+      "title": "기준 상태와 스냅샷",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "기준 상태와 스냅샷"
+        },
+        {
+          "type": "p",
+          "text": "Windows 실습 PC의 디스크는 Core VM의 /var/lib/xoc-windows에 있다(설치 직후 11GB). sudo xoc windows remove는 컨테이너만 지우고 디스크를 남긴다. 원상복구는 Core VM의 스냅샷으로 한다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "스냅샷",
+            "시점",
+            "원상복구할 때"
+          ],
+          "rows": [
+            [
+              "xoc-ready",
+              "1권 1.8 · Core 설치 직후",
+              "Core 설치 직후 상태가 필요할 때"
+            ],
+            [
+              "windows-ready",
+              "1.10 · Windows 실습 PC 확인 직후",
+              "2권 실습으로 바뀐 Windows를 원상복구할 때"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "C01-23",
+          "where": "Core VM · ccc 터미널",
+          "purpose": "스냅샷을 만들기 위해 Core VM을 정상 종료한다.",
+          "text": "sudo shutdown -h now",
+          "result": "SSH 연결이 끊기고 VMware에서 VM이 꺼진 상태로 바뀐다."
+        },
+        {
+          "type": "command",
+          "id": "C01-24",
+          "where": "Core VM · ccc 터미널",
+          "purpose": "스냅샷을 만들고 Core VM을 다시 켠 뒤 Windows 실습 PC가 돌아왔는지 확인한다.",
+          "text": "sudo xoc windows status",
+          "result": "에이전트 줄이 Active이다. 컨테이너가 시작되고 약 30초 뒤에 에이전트가 Manager에 다시 연결된다. Disconnected이면 1분 뒤 다시 실행한다."
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "스냅샷으로 원상복구하면 그 이후 Manager와 Indexer에 저장된 기록도 함께 사라진다. 조사에 필요한 기록과 메모는 원상복구 전에 독자 PC로 옮긴다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 40,
+      "title": "완료 점검표",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "완료 점검표"
+        },
+        {
+          "type": "table",
+          "head": [
+            "완료 조건",
+            "직접 기록"
+          ],
+          "rows": [
+            [
+              "/dev/kvm 있음 · Virtualization VT-x(또는 AMD-V)",
+              ""
+            ],
+            [
+              "Windows practice PC is ready. · 설치 시각(UTC)",
+              ""
+            ],
+            [
+              "networks office · default via 10.20.70.1 · setup done",
+              ""
+            ],
+            [
+              "office-win01 Active (ID)",
+              ""
+            ],
+            [
+              "Windows 화면 열림 · OFFICE-WIN01 · Korea Standard Time",
+              ""
+            ],
+            [
+              "4624 한 건의 EventRecordID · 시각",
+              ""
+            ],
+            [
+              "같은 기록을 archives.json에서 찾음",
+              ""
+            ],
+            [
+              "windows-ready 스냅샷",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "점검표는 오른쪽 실습 노트에 옮겨 채운다."
+        }
+      ]
+    }
+  ]
+}

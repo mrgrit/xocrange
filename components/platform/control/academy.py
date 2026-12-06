@@ -135,7 +135,8 @@ def catalog(request):
               'execution_available':False,'grading_available':False}
     # The library lists titles only; an installed free package is required to open content.
     installed={c['id']:c for c in result}
-    offerings=[{'id':c['id'],'title':c['title'],'category':'보안 운영','source':'Core 번들','mark':'SIEM','available':True,'route':'#academy/course/'+c['id']} for c in result]
+    marks={c['id']:course(c['id']).get('banner',{}).get('card','SIEM') for c in result}
+    offerings=[{'id':c['id'],'title':c['title'],'category':'보안 운영','source':'Core 번들','mark':marks[c['id']],'available':True,'route':'#academy/course/'+c['id']} for c in result]
     for item in read(content_root().parent/'catalog/academy.json')['items']:
         if item['id'] not in installed:offerings.append(item|{'available':False,'route':None})
     return JsonResponse({'courses':result,'offerings':offerings,'history_count':MissionRecord.objects.filter(user=request.user).count(),
@@ -148,6 +149,7 @@ def catalog(request):
 def course_view(request,cid):
     c=course(cid); done=completion(request.user,c)
     return JsonResponse({k:c[k] for k in ('id','title','subtitle','version','description','public_pages','review_status')}|{
+        'banner':c.get('banner') or {},
         'lessons':[l|{'completed':done[l['id']]} for l in c['lessons']],
         'livefire':scenario_catalog(cid)})
 

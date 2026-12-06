@@ -32,7 +32,7 @@ try:
   expect(page.locator('[data-dc-floor="6F"]')).to_be_visible(timeout=30000)
   checks['building_has_no_separate_learning_panel']=page.locator('#dc-learning').count()==0
   page.locator('[data-dc-floor="6F"]').click();expect(page.locator('#dc-stage')).to_have_attribute('data-mode','learning')
-  expect(page.locator('.al-card')).to_have_count(24);checks['floor6_actual_catalog']=page.locator('a.al-card').count()==1;page.locator('[data-dc-design=space]').click();checks['floor6_actual_content_inside_displays']='24개 콘텐츠' in page.locator('.dc-room-screen').first.text_content()
+  expect(page.locator('.al-card')).to_have_count(25);checks['floor6_actual_catalog']=page.locator('a.al-card').count()==2;page.locator('[data-dc-design=space]').click();checks['floor6_actual_content_inside_displays']='25개 콘텐츠' in page.locator('.dc-room-screen').first.text_content()
   checks['floor6_large_display_type']=page.locator('.dc-room-screen text').first.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)*Math.hypot(e.getScreenCTM().c,e.getScreenCTM().d)>=16')
   page.locator('[data-dc-learning-route="#academy/course/wazuh-threat-hunting"]').click();expect(page.locator('.ac-lesson-card').first).to_be_visible();checks['floor6_screen_opens_course']=True
   page.locator('a.ac-lesson-card[href$="/discover"]').click();expect(page.locator('#ac-notebook')).to_be_visible()

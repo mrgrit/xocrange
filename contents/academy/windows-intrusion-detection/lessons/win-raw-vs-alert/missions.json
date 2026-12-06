@@ -1,0 +1,38 @@
+[
+  {
+    "id": "win-raw-vs-alert-trace",
+    "title": "원본에서 경보까지",
+    "instruction": "앞 차시에서 찾은 Sysmon 기록 번호로 Q01-02와 C01-22를 실행하세요. Windows 채널, archives.json, alerts.json, Discover 네 곳에 그 기록이 있는지 표로 정리하고, 경보가 되지 않았다면 근거를 적으세요.",
+    "source_pages": [
+      33,
+      34,
+      35,
+      36
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "원본·archives·경보 대조"
+  },
+  {
+    "id": "win-raw-vs-alert-baseline",
+    "title": "기준 상태",
+    "instruction": "완료 점검표의 여덟 항목을 채우고 windows-ready 스냅샷 화면을 붙이세요.",
+    "source_pages": [
+      39,
+      40
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "완료 점검표와 스냅샷"
+  }
+]

@@ -1,0 +1,36 @@
+[
+  {
+    "id": "win-practice-pc-install",
+    "title": "설치와 연결",
+    "instruction": "C01-07의 KVM 확인 결과, C01-08의 마지막 줄과 설치에 걸린 시간, C01-10의 출력을 노트에 붙이세요. 책의 값과 다른 줄이 있으면 표시하고 원인을 적으세요.",
+    "source_pages": [
+      8,
+      9,
+      10
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "설치와 상태 출력"
+  },
+  {
+    "id": "win-practice-pc-alerts",
+    "title": "첫 경보",
+    "instruction": "Q01-01 검색 결과를 캡처하고 많이 나온 rule.id 세 개의 수준과 건수를 적으세요. 책의 표에 없는 규칙이 나오면 rule.description도 함께 적으세요.",
+    "source_pages": [
+      11
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "경보 분포와 해석"
+  }
+]

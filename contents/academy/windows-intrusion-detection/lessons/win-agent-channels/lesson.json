@@ -1,0 +1,200 @@
+{
+  "id": "win-agent-channels",
+  "title": "에이전트가 읽는 채널",
+  "source_pages": [
+    27,
+    31
+  ],
+  "slides": [
+    {
+      "page": 27,
+      "title": "에이전트와 Sysmon 서비스",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "에이전트와 Sysmon 서비스"
+        },
+        {
+          "type": "p",
+          "text": "Windows에 기록이 있어도 Wazuh 에이전트가 그 채널을 읽지 않으면 Manager로 가지 않는다. 에이전트 설정 파일은 C:\\Program Files (x86)\\ossec-agent\\ossec.conf이다."
+        },
+        {
+          "type": "command",
+          "id": "C01-18",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Wazuh 에이전트와 Sysmon 서비스의 상태를 확인한다.",
+          "text": "Get-Service WazuhSvc,Sysmon64 |\n  Select-Object Name,Status,StartType",
+          "result": "두 서비스 모두 Status가 Running, StartType이 Automatic이다(화면 1-29)."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/powershell-services.png",
+          "caption": "화면 1-29. Wazuh 에이전트(WazuhSvc)와 Sysmon64 서비스 상태.",
+          "asset": "27626f4278840be2eb2e6f4cad90907340265c2277cab35a28deac311b0dbf45.png"
+        }
+      ]
+    },
+    {
+      "page": 28,
+      "title": "localfile 블록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "localfile 블록"
+        },
+        {
+          "type": "command",
+          "id": "C01-19",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Security 채널을 읽는 설정을 확인한다.",
+          "text": "$agentDir = 'C:\\Program Files (x86)\\ossec-agent'\n(Get-Content -LiteralPath \"$agentDir\\ossec.conf\")[39..48]",
+          "result": "localfile 블록에 location Security, log_format eventchannel, query가 있다(화면 1-30)."
+        },
+        {
+          "type": "code",
+          "text": "<localfile>\n  <location>Security</location>\n  <log_format>eventchannel</log_format>\n  <query>Event/System[EventID != 5145 and\n    EventID != 5156 and … ]</query>\n</localfile>"
+        },
+        {
+          "type": "table",
+          "head": [
+            "요소",
+            "뜻"
+          ],
+          "rows": [
+            [
+              "localfile",
+              "읽을 대상 하나"
+            ],
+            [
+              "location",
+              "채널 이름"
+            ],
+            [
+              "log_format",
+              "eventchannel은 Windows 이벤트 채널 형식"
+            ],
+            [
+              "query",
+              "읽을 기록을 고르는 XPath 식. 이벤트 뷰어 필터의 XML 탭과 같은 형식"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 29,
+      "title": "query가 빼는 이벤트",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "query가 빼는 이벤트"
+        },
+        {
+          "type": "p",
+          "text": "Security 채널의 query는 열세 가지 이벤트 ID를 뺀다."
+        },
+        {
+          "type": "code",
+          "text": "5145 5156 5447 4656 4658 4663 4660\n4670 4690 4703 4907 5152 5157"
+        },
+        {
+          "type": "p",
+          "text": "빠지는 것은 파일 접근(4656·4663)과 Windows 방화벽 연결(5156·5157)처럼 양이 많은 기록이다. 4624는 수집 대상에 남는다."
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "query에서 뺀 이벤트는 Windows의 Security 채널에는 있지만 Manager로 오지 않는다. 파일 접근 감사를 켜도 4663은 Wazuh에서 검색되지 않는다. 이 이벤트가 필요하면 이 설정부터 바꾼다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 30,
+      "title": "설치 스크립트가 추가한 채널",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "설치 스크립트가 추가한 채널"
+        },
+        {
+          "type": "command",
+          "id": "C01-20",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "설치 스크립트가 추가한 채널 세 개를 확인한다.",
+          "text": "(Get-Content -LiteralPath \"$agentDir\\ossec.conf\")[208..224]",
+          "result": "Sysmon, PowerShell, Windows Defender의 Operational 채널이 각각 localfile로 있다. 파일은 </ossec_config>로 끝난다(화면 1-31)."
+        },
+        {
+          "type": "table",
+          "head": [
+            "location",
+            "log_format",
+            "추가한 곳"
+          ],
+          "rows": [
+            [
+              "Application · Security · System",
+              "eventchannel",
+              "에이전트 기본 설정"
+            ],
+            [
+              "active-response\\active-responses.log",
+              "syslog",
+              "에이전트 기본 설정"
+            ],
+            [
+              "Microsoft-Windows-Sysmon/Operational",
+              "eventchannel",
+              "setup.ps1"
+            ],
+            [
+              "Microsoft-Windows-PowerShell/Operational",
+              "eventchannel",
+              "setup.ps1"
+            ],
+            [
+              "Microsoft-Windows-Windows Defender/Operational",
+              "eventchannel",
+              "setup.ps1"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 31,
+      "title": "에이전트 로그 ossec.log",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "에이전트 로그 ossec.log"
+        },
+        {
+          "type": "p",
+          "text": "ossec.log는 에이전트 자신의 동작 기록이다. Windows 이벤트가 아니다. Manager 연결과 채널 읽기 오류를 확인할 때 읽는다."
+        },
+        {
+          "type": "command",
+          "id": "C01-21",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "에이전트의 Manager 연결 기록과 오류 줄을 찾는다.",
+          "text": "Select-String -LiteralPath \"$agentDir\\ossec.log\" `\n  -Pattern 'Connected to the server|ERROR' |\n  Select-Object -Last 6 -ExpandProperty Line",
+          "result": "Connected to the server ([10.20.32.100]:1514/tcp) 줄이 있고 ERROR 줄이 없다(화면 1-32). ERROR 줄이 있으면 부록 B를 따른다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/powershell-ossec-log.png",
+          "caption": "화면 1-32. ossec.log에서 찾은 Manager 연결 기록.",
+          "asset": "7bda708ef98613e059932664ce1b0201da1600605a15f4f018bfcc3eae659619.png"
+        },
+        {
+          "type": "p",
+          "text": "ossec.log의 시각은 한국 표준시이고 시간대 표시가 없다. 00:02:59는 UTC로 전날 15:02:59이다. Manager 쪽 기록과 비교할 때는 9시간을 뺀다."
+        }
+      ]
+    }
+  ]
+}

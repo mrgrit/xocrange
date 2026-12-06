@@ -1,0 +1,85 @@
+{
+  "schema_version": "xoc.content-source/0.1.0",
+  "approved_slide_range": [
+    1,
+    40
+  ],
+  "slides_source": "manuscript REV02에서 줄여 쓴 강의 페이지(contents/scripts/book2_chapterNN.py)",
+  "manuscript_repository": "https://github.com/mrgrit/hack_ir_with_wazuh_book_2",
+  "manuscript_commit": "6c0ccdde0021621c2b35bd92ddac433a13d86fb8",
+  "manuscript_directory": "manuscript/REV02",
+  "lessons": [
+    {
+      "lesson_id": "win-practice-pc",
+      "slides": [
+        1,
+        11
+      ],
+      "explanation": {
+        "file": "volume02-chapter01.json",
+        "section_index": 4,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "1장",
+          "1.1",
+          "1.2",
+          "1.3",
+          "1.4",
+          "1.5"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-event-record",
+      "slides": [
+        12,
+        26
+      ],
+      "explanation": {
+        "file": "volume02-chapter01.json",
+        "section_index": 10,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "1.6",
+          "1.7"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-agent-channels",
+      "slides": [
+        27,
+        31
+      ],
+      "explanation": {
+        "file": "volume02-chapter01.json",
+        "section_index": 12,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "1.8"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-raw-vs-alert",
+      "slides": [
+        32,
+        40
+      ],
+      "explanation": {
+        "file": "volume02-chapter01.json",
+        "section_index": 13,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "1.9",
+          "1.10",
+          "1장 정리"
+        ]
+      }
+    }
+  ]
+}

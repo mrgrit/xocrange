@@ -1,0 +1,40 @@
+[
+  {
+    "id": "win-event-record-logon",
+    "title": "4624 한 건",
+    "instruction": "Docker 계정의 4624 기록을 이벤트 뷰어와 C01-14로 찾아 캡처하세요. EventRecordID, SystemTime(UTC), LogonType, TargetLogonId를 표로 적으세요.",
+    "source_pages": [
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "4624 기록과 필드"
+  },
+  {
+    "id": "win-event-record-process",
+    "title": "Sysmon 이벤트 1 한 건",
+    "instruction": "C01-11에서 실행한 whoami.exe의 Sysmon 이벤트 1을 찾으세요. EventRecordID, ProcessId, ProcessGuid, LogonId, Execution ProcessID를 적고, LogonId가 4624 기록의 TargetLogonId와 같은지 확인한 결과를 적으세요.",
+    "source_pages": [
+      24,
+      25,
+      26
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "프로세스 기록과 세션 연결"
+  }
+]

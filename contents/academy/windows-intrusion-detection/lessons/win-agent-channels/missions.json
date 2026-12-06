@@ -1,0 +1,21 @@
+[
+  {
+    "id": "win-agent-channels-config",
+    "title": "수집 설정",
+    "instruction": "C01-19~C01-21의 출력을 노트에 붙이세요. localfile의 location을 모두 적고, ossec.log의 마지막 Connected to the server 시각을 UTC로 바꿔 적으세요.",
+    "source_pages": [
+      28,
+      29,
+      30,
+      31
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "에이전트 설정과 연결 기록"
+  }
+]

@@ -89,12 +89,12 @@ def test_floor_dashboard_reports_only_my_real_learning_state(academy):
 
 def test_library_lists_metadata_without_enabling_uninstalled_courses(academy):
     response=academy.get('/core/api/academy').json()
-    items=response['offerings'];assert len(items)==24
+    items=response['offerings'];assert len(items)==25
     available=[c for c in items if c['available']]
-    assert len(available)==1 and available[0]['id']==CID
+    assert [c['id'] for c in available]==[CID,'windows-intrusion-detection']
     assert available[0]['route']=='#academy/course/'+CID
     unavailable=[c for c in items if not c['available']]
     assert all(c['route'] is None and set(c)=={'id','title','category','source','mark','available','route'} for c in unavailable)
-    assert len({c['id'] for c in items})==24
+    assert len({c['id'] for c in items})==25
     for cid in ('secuops','ai-security','agent-ir'):
         assert academy.get('/core/api/academy/courses/'+cid).status_code==404

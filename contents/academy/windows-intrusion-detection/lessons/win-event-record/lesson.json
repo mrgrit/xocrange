@@ -1,0 +1,660 @@
+{
+  "id": "win-event-record",
+  "title": "이벤트 채널과 이벤트 한 건",
+  "source_pages": [
+    12,
+    26
+  ],
+  "slides": [
+    {
+      "page": 12,
+      "title": "Windows 화면 열기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Windows 화면 열기"
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "브라우저에서 Core 관리 화면(https://192.168.0.37/core/)에 로그인한다.",
+            "데이터센터 배치도에서 4F · 운영 사무실을 누른다.",
+            "Windows 실습 PC 카드의 Windows 화면 열기 ↗를 누른다.",
+            "새 탭에 Windows 바탕 화면이 나타난다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/core-4f-office-desks.png",
+          "caption": "화면 1-3. 4층 운영 사무실의 업무 PC 자리.",
+          "asset": "d04257e63a922af1598ad5e44b37c253eb6eb98393dbe5000c6d0f53c17e8a9b.png"
+        },
+        {
+          "type": "p",
+          "text": "버튼을 누르면 Core가 30초 동안 한 번만 쓸 수 있는 티켓을 발급한다. 터미널 서비스는 티켓을 확인한 뒤 8시간짜리 쿠키를 준다. 화면을 열 수 없습니다가 나오면 Core 화면에서 버튼을 다시 누른다."
+        }
+      ]
+    },
+    {
+      "page": 13,
+      "title": "관리자 PowerShell",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "관리자 PowerShell"
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "작업 표시줄의 Search를 누르고 powershell을 입력한다.",
+            "Run as administrator를 누른다. 검색 결과에서 Ctrl+Shift+Enter를 눌러도 된다.",
+            "창 제목이 Administrator: Windows PowerShell인지 확인한다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/windows-admin-powershell.png",
+          "caption": "화면 1-7. 관리자 권한으로 열린 Windows PowerShell.",
+          "asset": "a3ed9c313d6ebae37ba8daaf125e133ff5c8f195d4e02e86a51b685c50d67664.png"
+        },
+        {
+          "type": "command",
+          "id": "C01-11",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "컴퓨터 이름, 현재 계정, 시각, 시간대를 확인한다.",
+          "text": "hostname.exe\nwhoami.exe\nGet-Date -Format o\nGet-TimeZone | Select-Object Id,BaseUtcOffset",
+          "result": "OFFICE-WIN01, office-win01\\docker, +09:00으로 끝나는 시각, Korea Standard Time과 09:00:00이 나온다(화면 1-8)."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/powershell-identity.png",
+          "caption": "화면 1-8. 관리자 PowerShell에서 확인한 컴퓨터 이름·계정·시각·시간대.",
+          "asset": "60ad26c3c7c73b0ffedf0775e53908271b89b7eb0cca0d72b31a8deed8b483bf.png"
+        }
+      ]
+    },
+    {
+      "page": 14,
+      "title": "계정과 시간대",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "계정과 시간대"
+        },
+        {
+          "type": "p",
+          "text": "whoami.exe 출력의 역슬래시(\\) 앞은 컴퓨터 이름, 뒤는 계정 이름이다. 이벤트에는 같은 계정이 Docker로 기록된다. Windows 이미지의 기본 관리자 계정이고, 업무망 안에서만 쓰는 실습용 계정이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "기록",
+            "시간대",
+            "예"
+          ],
+          "rows": [
+            [
+              "Windows 화면 · Get-Date",
+              "한국 표준시(+09:00)",
+              "2026-12-06 06:32"
+            ],
+            [
+              "이벤트 SystemTime",
+              "UTC(끝의 Z)",
+              "2026-12-05T21:32:45.63Z"
+            ],
+            [
+              "Wazuh timestamp",
+              "UTC",
+              "2026-12-05T21:32:47.367+0000"
+            ],
+            [
+              "에이전트 ossec.log",
+              "한국 표준시, 시간대 표시 없음",
+              "2026/12/06 00:02:59"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "조사 기록에는 시간대를 함께 적는다."
+        },
+        {
+          "type": "box",
+          "kind": "predict",
+          "text": [
+            "방금 실행한 whoami.exe는 Windows의 어느 이벤트 채널에 기록될까? 그 기록은 Wazuh 경보가 될까? 예상을 적는다."
+          ],
+          "title": "먼저 예측하기"
+        }
+      ]
+    },
+    {
+      "page": 15,
+      "title": "이벤트 한 건을 식별하는 값",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "이벤트 한 건을 식별하는 값"
+        },
+        {
+          "type": "table",
+          "head": [
+            "값",
+            "뜻",
+            "예"
+          ],
+          "rows": [
+            [
+              "채널(Channel)",
+              "기록을 저장하는 로그",
+              "Security"
+            ],
+            [
+              "공급자(Provider)",
+              "기록을 만든 구성 요소",
+              "Microsoft-Windows-Security-Auditing"
+            ],
+            [
+              "이벤트 ID(EventID)",
+              "공급자가 정한 사건의 종류",
+              "4624"
+            ],
+            [
+              "기록 번호(EventRecordID)",
+              "채널 안의 일련번호",
+              "1053"
+            ],
+            [
+              "컴퓨터(Computer)",
+              "기록을 남긴 컴퓨터",
+              "OFFICE-WIN01"
+            ],
+            [
+              "시각(SystemTime)",
+              "기록이 만들어진 UTC 시각",
+              "2026-12-05T15:02:46.16Z"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "같은 이벤트 ID를 다른 공급자가 다른 뜻으로 쓸 수 있다. 이벤트 ID와 함께 채널·공급자·기록 번호를 적는다."
+        }
+      ]
+    },
+    {
+      "page": 16,
+      "title": "이벤트 뷰어와 채널",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "이벤트 뷰어와 채널"
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "작업 표시줄의 Search에 event viewer를 입력하고 Event Viewer를 누른다.",
+            "왼쪽 트리에서 Windows Logs를 펼치고 Security를 누른다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/ev-security.png",
+          "caption": "화면 1-10. 이벤트 뷰어의 Windows Logs › Security.",
+          "asset": "b6564522ba17e667a4856ccb32ae5a82ed1446942824c6d9ee60e280434e4a00.png"
+        },
+        {
+          "type": "p",
+          "text": "왼쪽 트리가 채널 목록이다. 프로그램별 채널은 Applications and Services Logs 아래에 있다. Number of events는 채널에 지금 보관된 기록 수이다."
+        }
+      ]
+    },
+    {
+      "page": 17,
+      "title": "읽을 채널 다섯 개",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "읽을 채널 다섯 개"
+        },
+        {
+          "type": "command",
+          "id": "C01-12",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "이 책에서 읽을 다섯 채널이 켜져 있는지 확인한다.",
+          "text": "$channels = 'Security', 'System',\n  'Microsoft-Windows-Sysmon/Operational',\n  'Microsoft-Windows-PowerShell/Operational',\n  'Microsoft-Windows-Windows Defender/Operational'\nGet-WinEvent -ListLog $channels |\n  Select-Object LogName,IsEnabled,RecordCount",
+          "result": "다섯 채널 모두 IsEnabled가 True이다(화면 1-11). RecordCount는 채널에 지금 보관된 기록 수이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "채널",
+            "담는 기록",
+            "켜는 곳"
+          ],
+          "rows": [
+            [
+              "Security",
+              "로그온·계정·권한 사용(감사 정책에 따름)",
+              "Windows 기본"
+            ],
+            [
+              "System",
+              "서비스·드라이버·시스템 상태",
+              "Windows 기본"
+            ],
+            [
+              "Sysmon/Operational",
+              "프로세스 생성·네트워크 연결·레지스트리 등",
+              "Sysmon 설치(setup.ps1)"
+            ],
+            [
+              "PowerShell/Operational",
+              "스크립트 블록(4104) 등",
+              "스크립트 블록 로깅(setup.ps1)"
+            ],
+            [
+              "Windows Defender/Operational",
+              "탐지·조치·설정 변경",
+              "Windows 기본"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 18,
+      "title": "로그온 감사",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "로그온 감사"
+        },
+        {
+          "type": "p",
+          "text": "Security 채널에 무엇이 기록될지는 감사 정책이 정한다. 채널이 켜져 있어도 감사 정책에서 끈 활동은 기록되지 않는다."
+        },
+        {
+          "type": "p",
+          "text": "auditpol.exe는 감사 정책을 조회·변경하는 Windows 도구이다. 하위 범주를 GUID로 지정하면 표시 언어와 관계없이 같은 항목을 읽는다."
+        },
+        {
+          "type": "command",
+          "id": "C01-13",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "로그온 감사가 성공과 실패를 모두 기록하는지 확인한다.",
+          "text": "auditpol.exe /get /subcategory:'{0CCE9215-69AE-11D9-BED3-505054503030}'",
+          "result": "Logon 줄이 Success and Failure이다."
+        }
+      ]
+    },
+    {
+      "page": 19,
+      "title": "4624를 필터로 거르기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "4624를 필터로 거르기"
+        },
+        {
+          "type": "p",
+          "text": "4624는 로그온 세션이 만들어졌다는 Security 이벤트이다(An account was successfully logged on). 서비스 시작에도 생긴다."
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "Actions 창에서 Filter Current Log...를 누른다.",
+            "<All Event IDs> 칸을 지우고 4624를 입력한다.",
+            "XML 탭에서 필터가 바뀐 질의를 보고 OK를 누른다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/ev-filter-xml.png",
+          "caption": "화면 1-13. 같은 필터의 XML 탭.",
+          "asset": "86096c71253625bfac9334cecfd92fc9734e9d7e6eca5e0e108231857435ff75.png"
+        },
+        {
+          "type": "p",
+          "text": "*[System[(EventID=4624)]]는 XPath 식이다. 이벤트의 System 요소에서 EventID가 4624인 기록을 고른다. Wazuh 에이전트 설정도 같은 형식의 식을 쓴다."
+        }
+      ]
+    },
+    {
+      "page": 20,
+      "title": "Docker 계정의 로그온 찾기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Docker 계정의 로그온 찾기"
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "Actions 창에서 Find...를 누른다. 필터를 건 뒤에는 항목 위치가 바뀐다. 바로 위의 Disable Log를 누르면 채널 기록이 멈추므로 이름을 확인하고 누른다.",
+            "Find what에 docker를 입력하고 Find Next를 누른다.",
+            "기록이 선택되면 Cancel로 대화 상자를 닫는다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/ev-4624-general.png",
+          "caption": "화면 1-16. 찾은 4624 기록의 General 탭.",
+          "asset": "cf614808eeed97d45afe361bdcea96a432076a08d8ba766378f2799da9c89f64.png"
+        },
+        {
+          "type": "p",
+          "text": "책의 화면에서는 2,052건 중 336건이 4624였다. 목록은 최신 기록이 위에 있으므로 Docker 계정의 가장 최근 로그온이 선택된다."
+        }
+      ]
+    },
+    {
+      "page": 21,
+      "title": "Logon Type",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Logon Type"
+        },
+        {
+          "type": "table",
+          "head": [
+            "Logon Type",
+            "이름",
+            "예"
+          ],
+          "rows": [
+            [
+              "2",
+              "Interactive",
+              "콘솔에서 로그온"
+            ],
+            [
+              "3",
+              "Network",
+              "공유 폴더 접근 등 네트워크 인증"
+            ],
+            [
+              "5",
+              "Service",
+              "서비스 시작"
+            ],
+            [
+              "7",
+              "Unlock",
+              "잠긴 화면 해제"
+            ],
+            [
+              "10",
+              "RemoteInteractive",
+              "원격 데스크톱(RDP)"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "찾은 기록은 유형 2이다. Windows가 시작될 때 Docker 계정으로 자동 로그온한 기록이다. Subject는 로그온을 요청한 쪽(OFFICE-WIN01$), New Logon은 만들어진 세션이다."
+        }
+      ]
+    },
+    {
+      "page": 22,
+      "title": "General 탭과 Details 탭",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "General 탭과 Details 탭"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/ev-4624-eventdata.png",
+          "caption": "화면 1-17. Details 탭의 EventData. TargetUserName·TargetLogonId·LogonType.",
+          "asset": "0c3701f99527238a7be0e488c784d0c15287b1087be963541afcf54ed007c73c.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "General 탭의 표시",
+            "Details 탭의 필드",
+            "이 기록의 값"
+          ],
+          "rows": [
+            [
+              "Subject › Account Name",
+              "SubjectUserName",
+              "OFFICE-WIN01$"
+            ],
+            [
+              "New Logon › Account Name",
+              "TargetUserName",
+              "Docker"
+            ],
+            [
+              "New Logon › Logon ID",
+              "TargetLogonId",
+              "0x3A5CF · 0x3a5cf"
+            ],
+            [
+              "Logon Information › Logon Type",
+              "LogonType",
+              "2"
+            ],
+            [
+              "Logged",
+              "System › TimeCreated SystemTime",
+              "2026-12-05T15:02:46.1631378Z"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Wazuh와 비교할 때는 Details 탭의 필드 이름을 쓴다. Logon ID는 설명문에서 대문자, 필드 값에서 소문자로 표시된다. Wazuh에는 필드 값의 형태로 저장되므로 소문자로 찾는다."
+        }
+      ]
+    },
+    {
+      "page": 23,
+      "title": "PowerShell로 같은 기록 읽기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "PowerShell로 같은 기록 읽기"
+        },
+        {
+          "type": "command",
+          "id": "C01-14",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Docker 계정의 가장 최근 로그온 기록 한 건을 읽는다.",
+          "text": "$filter = @{ LogName = 'Security'; Id = 4624; Data = 'Docker' }\n$event = Get-WinEvent -FilterHashtable $filter -MaxEvents 1\n$event | Format-List TimeCreated,Id,RecordId,Message",
+          "result": "RecordId가 이벤트 뷰어에서 찾은 기록과 같다. Message의 New Logon에서 Account Name Docker와 Logon ID를 찾는다(화면 1-19). RecordId와 TimeCreated를 사건 노트에 적는다."
+        },
+        {
+          "type": "code",
+          "text": "TimeCreated : 12/6/2026 12:02:46 AM\nId          : 4624\nRecordId    : 1053\nMessage     : An account was successfully logged on.\n              …\n              New Logon:\n                Account Name:    Docker\n                Logon ID:        0x3A5CF"
+        },
+        {
+          "type": "command",
+          "id": "C01-15",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "같은 기록의 원본 XML을 읽는다.",
+          "text": "$event.ToXml()",
+          "result": "한 줄로 긴 XML이 출력된다. System 요소에서 EventID·EventRecordID·Channel·Computer·TimeCreated를, EventData 요소에서 TargetUserName·TargetLogonId·LogonType을 찾는다."
+        }
+      ]
+    },
+    {
+      "page": 24,
+      "title": "Sysmon 이벤트 1",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Sysmon 이벤트 1"
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "Applications and Services Logs › Microsoft › Windows › Sysmon › Operational을 누른다.",
+            "Filter Current Log...에서 이벤트 ID 1로 거른다.",
+            "Find...에서 whoami.exe를 찾는다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter01/ev-sysmon-find.png",
+          "caption": "화면 1-22. 이벤트 ID 1로 거른 목록에서 whoami.exe 찾기.",
+          "asset": "6a19a8d14fc26175bbc7f398cbd234b37cca0bbb4dd36c3e60a47c2b3c621cdd.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "필드",
+            "뜻",
+            "이 기록의 값"
+          ],
+          "rows": [
+            [
+              "Image",
+              "실행 파일 경로",
+              "C:\\Windows\\System32\\whoami.exe"
+            ],
+            [
+              "User",
+              "프로세스를 실행한 계정",
+              "OFFICE-WIN01\\Docker"
+            ],
+            [
+              "LogonId",
+              "실행한 로그온 세션",
+              "0x3A5CF"
+            ],
+            [
+              "ParentImage",
+              "부모 프로세스의 실행 파일",
+              "powershell.exe"
+            ],
+            [
+              "ProcessId · ProcessGuid",
+              "프로세스 번호 · 고유 식별자",
+              "2812 · {1b387ab5-82fd-…}"
+            ],
+            [
+              "IntegrityLevel",
+              "무결성 수준",
+              "High(관리자 권한)"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "이벤트 뷰어를 연 기록(mmc.exe)도 이벤트 1로 남는다. 맨 위 기록이 whoami.exe가 아닐 수 있으므로 Find로 찾는다."
+        }
+      ]
+    },
+    {
+      "page": 25,
+      "title": "로그온 세션으로 연결하기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "로그온 세션으로 연결하기"
+        },
+        {
+          "type": "table",
+          "head": [
+            "기록",
+            "필드",
+            "값"
+          ],
+          "rows": [
+            [
+              "Security 4624 · 기록 1053",
+              "TargetLogonId",
+              "0x3a5cf"
+            ],
+            [
+              "Sysmon 1 · 기록 11928",
+              "LogonId",
+              "0x3a5cf"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "두 값이 같다. whoami.exe는 Windows 시작 때 만들어진 Docker의 대화형 로그온 세션에서 실행되었다. 로그온 기록과 프로세스 기록은 이 값으로 연결한다. 2장에서 이 연결을 다시 쓴다."
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "General 탭 아래쪽 표의 User 칸은 SYSTEM이다. 기록을 남긴 Sysmon 서비스의 계정이다. 프로그램을 실행한 계정은 설명문의 User(OFFICE-WIN01\\Docker)에서 읽는다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 26,
+      "title": "프로세스 ID 두 가지",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "프로세스 ID 두 가지"
+        },
+        {
+          "type": "command",
+          "id": "C01-16",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "whoami.exe가 실행된 가장 최근 기록을 읽는다.",
+          "text": "$sysmon = 'Microsoft-Windows-Sysmon/Operational'\n$pfilter = @{ LogName = $sysmon; Id = 1\n  Data = 'C:\\Windows\\System32\\whoami.exe' }\n$processEvent = Get-WinEvent -FilterHashtable $pfilter `\n  -MaxEvents 1\n$processEvent | Format-List TimeCreated,Id,RecordId,Message",
+          "result": "RecordId가 이벤트 뷰어에서 찾은 기록과 같고 Message의 Image가 C:\\Windows\\System32\\whoami.exe이다(화면 1-27)."
+        },
+        {
+          "type": "command",
+          "id": "C01-17",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Sysmon 기록의 두 프로세스 ID를 비교한다.",
+          "text": "$processEvent.ToXml()\n(Get-Process Sysmon64).Id",
+          "result": "XML의 Execution ProcessID와 마지막 줄의 Sysmon64 ID가 같다(화면 1-28). EventData의 ProcessId는 whoami.exe의 번호이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "위치",
+            "이름",
+            "값",
+            "뜻"
+          ],
+          "rows": [
+            [
+              "System/Execution",
+              "ProcessID",
+              "4440",
+              "기록을 남긴 프로세스(Sysmon64.exe)"
+            ],
+            [
+              "EventData",
+              "ProcessId",
+              "2812",
+              "새로 실행된 프로세스(whoami.exe)"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "새로 실행된 프로그램을 조사할 때는 EventData의 ProcessId를 쓴다. Windows는 끝난 프로세스의 번호를 다시 쓰므로 ProcessGuid와 시각을 함께 적는다."
+        },
+        {
+          "type": "p",
+          "text": "조사가 끝나면 Actions 창의 Clear Filter로 필터를 지우고 이벤트 뷰어를 닫는다."
+        }
+      ]
+    }
+  ]
+}

@@ -68,7 +68,7 @@ with Server(('127.0.0.1',0),Proxy) as server:
             if academy_enabled:
                 checks['building_has_no_separate_learning_panel']=page.locator('#dc-learning').count()==0
                 page.locator('[data-dc-floor="6F"]').click();expect(page.locator('#dc-stage')).to_have_attribute('data-mode','learning')
-                expect(page.locator('.al-card')).to_have_count(24);checks['floor_toolbar_scope'] &= page.locator('[data-dc-mode=floor]').count()==0;checks['floor6_displays_real_catalog']=page.locator('a.al-card').count()==1
+                expect(page.locator('.al-card')).to_have_count(25);checks['floor_toolbar_scope'] &= page.locator('[data-dc-mode=floor]').count()==0;checks['floor6_displays_real_catalog']=page.locator('a.al-card').count()==2
                 page.locator('[data-dc-design=space]').click();expect(page.locator('[data-extension-floor="6F"]')).to_be_visible()
                 checks['original_and_extension_crew_counts'] &= page.locator('[data-extension-floor="6F"] [data-worker-figure]').count()==0
                 page.locator('[data-dc-design=workspace]').click();expect(page.locator('a.al-card.is-available')).to_be_visible()
