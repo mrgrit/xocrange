@@ -70,6 +70,12 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
                                        'consoles': ['windows'] if 'office-pc' in endpoints else []}
     from .settings import platform_limits
     platform_config['limits'] = platform_limits()
+    # Which release file this installation runs (the installer keeps its RELEASE.json); None when it was
+    # installed from a source checkout. Shown at the foot of the page so two machines can be compared.
+    try:
+        platform_config['release'] = str(json.loads((root/'RELEASE.json').read_text())['name'])[:64]
+    except (OSError, ValueError, KeyError, TypeError):
+        platform_config['release'] = None
     write(config_volume/'config.json', json.dumps(platform_config), 65532)
     if planned is not None:
         write(config_volume/'registry.json', json.dumps(build_registry(planned, config['installation_id'])), 65532)

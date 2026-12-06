@@ -77,9 +77,15 @@ def copy_source(source, destination):
         spec.loader.exec_module(support)
     finally:
         sys.dont_write_bytecode = previous
-    for relative in support.source_files(source):
+    files = support.source_files(source)
+    for relative in files:
         target = destination/relative; target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source/relative, target)
+    # A release file names itself (RELEASE.json); the installed release keeps that name. A source
+    # from before this existed has no such check and stays unnamed.
+    named = getattr(support, 'release_file', lambda *_: None)(source, files)
+    if named:
+        (destination/'RELEASE.json').write_bytes(named)
 
 
 PINNED_IMAGE = re.compile(r'[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?/[a-z0-9][a-z0-9/._-]*(?::[A-Za-z0-9._-]{1,128})?@sha256:[0-9a-f]{64}')

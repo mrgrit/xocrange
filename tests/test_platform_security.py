@@ -238,3 +238,11 @@ def test_outcome_audit_failure_still_reports_the_device_result(app,monkeypatch):
     response=send(app,'console/fw/apply',{'version':0,'token':'a'})
     assert response.status_code==200 and response.json()['audit']=='incomplete'
     assert Audit.objects.filter(action='console_apply',outcome='requested').exists()
+
+
+def test_the_release_name_is_told_only_to_a_signed_in_person(app, monkeypatch):
+    from django.conf import settings
+    monkeypatch.setitem(settings.CONFIG, 'release', 'xocrange-core-20261206-ab12cd3')
+    assert 'release' not in app.get('/core/api/session').json()
+    login(app, 'viewer')
+    assert app.get('/core/api/session').json()['release'] == 'xocrange-core-20261206-ab12cd3'

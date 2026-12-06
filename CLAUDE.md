@@ -12,6 +12,15 @@ xOC Range(본문 호칭 `xoc`)의 Core/Community 구현 저장소. kt66을 상�
 - `docs/NAMING.md` — 표기 규칙
 - 진행 상태: 이 저장소의 `docs/development/ROADMAP-STATUS.md`, 경계 결정: `docs/adr/`
 
+## Core 표준 (모든 작업 세션 공통)
+
+Core는 여러 세션·여러 PC에서 고친다. 표준은 한 곳이다: 규칙과 릴리스 대장은 `docs/development/CORE-STANDARD.md`.
+
+- 고치는 곳은 `main` 하나다. 작업 전 `git pull --rebase`, 테스트 통과 뒤 `main`에 올린다. 브랜치에만 있는 것은 Core가 아니다.
+- 사람이 쓰는 설치본(수업용, 교재 독자용, 소유자가 확인하는 Core)은 **릴리스 파일**(`scripts/build-release.py`)로만 올린다. 소스 폴더로 올리는 것은 시험 대상 한 대에만 한다(화면에 `릴리스 아님 · 소스 설치`로 표시된다).
+- 릴리스를 만들었으면 시험 대상에 릴리스 파일로 설치해 확인하고 `CORE-STANDARD.md`의 릴리스 대장에 한 줄을 추가한다. 공개 저장소에 올리는 일은 소유자가 한다.
+- 설치본이 어느 릴리스인지는 `sudo xoc --version` 또는 화면 왼쪽 위 `릴리스 …`로 본다.
+
 ## 지켜야 할 설계 규칙
 
 - **Core에 유료 기능을 넣지 않는다.** Assessor·채점·대전 실행(M15), AI 근무자·LLM 호출·모델·GPU(M5/M7/M9), 시설 시뮬레이터·장애 주입기(M4)는 Core 이미지·Compose·Dockerfile·entrypoint 어디에도 포함하지 않는다. Core는 기록 저장까지만, 채점은 하지 않는다. Core 화면에 정답을 노출하지 않는다. 시설 표시(설명·기준값)와 실습망 스위치·라우터 표시는 Core다(ADR 0010).

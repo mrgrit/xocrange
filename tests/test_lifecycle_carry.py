@@ -1,10 +1,14 @@
 """An update keeps installed external module packages the new source does not ship."""
+import hashlib
+import json
 import os
+from pathlib import Path
+import shutil
 
 import pytest
 
 from xocrange.errors import XocError
-from xocrange.lifecycle import carry_modules
+from xocrange.lifecycle import carry_modules, copy_source
 
 
 def package(root, identifier, text='v1'):
@@ -135,3 +139,21 @@ def test_upgrade_with_source_updates_core_and_replaces_the_package_in_one_plan(t
     with pytest.raises(XocError) as error:
         lifecycle.change(repo, 'add', None, newer, tmp_path / 'core-src', preview=True)
     assert error.value.code == 'usage'
+
+
+def test_an_update_from_a_release_file_keeps_its_name(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    source = tmp_path / 'source'; (source / 'scripts').mkdir(parents=True)
+    shutil.copy(root / 'scripts/install-support.py', source / 'scripts/install-support.py')
+    for name in ('install.sh', 'pyproject.toml', 'README.md', 'requirements.lock', 'NOTICE', 'LICENSE', 'LICENSE-EDUCATION.md'):
+        (source / name).write_text('public source\n')
+    copy_source(source, tmp_path / 'checkout')
+    assert not (tmp_path / 'checkout/RELEASE.json').exists()
+    files = {str(p.relative_to(source)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(source.rglob('*')) if p.is_file()}
+    (source / 'RELEASE.json').write_text(json.dumps({'name': 'xocrange-core-20261206-ab12cd3', 'commit': 'ab12cd3' + '0' * 33,
+                                                      'source_digest': hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()}))
+    copy_source(source, tmp_path / 'named')
+    assert json.loads((tmp_path / 'named/RELEASE.json').read_text())['name'] == 'xocrange-core-20261206-ab12cd3'
+    (source / 'README.md').write_text('edited after the release was built\n')
+    copy_source(source, tmp_path / 'edited')
+    assert not (tmp_path / 'edited/RELEASE.json').exists()

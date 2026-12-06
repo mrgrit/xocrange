@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -27,6 +28,42 @@ def test_snapshot_is_repeatable_and_excludes_local_credentials(tmp_path):
     (target / "src/xocrange/app.py").write_text("modified\n")
     with pytest.raises(ValueError, match="differs"):
         support.snapshot(source, tmp_path / "releases")
+
+
+def describe(source, **changes):
+    """RELEASE.json as scripts/build-release.py writes it for these files."""
+    files = support.source_files(source)
+    value = {"schema_version": "xoc.release-file/0.1.0", "name": "xocrange-core-20261206-ab12cd3", "version": "0.1.0",
+             "commit": "ab12cd3" + "0" * 33, "commit_time": 0, "files": len(files),
+             "source_digest": hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()} | changes
+    (source / "RELEASE.json").write_text(json.dumps(value))
+
+
+def test_an_installed_release_keeps_the_name_of_the_release_file_it_came_from(tmp_path):
+    source, releases = tmp_path / "source", tmp_path / "releases"; source.mkdir()
+    for name in support.FILES:
+        (source / name).write_text("public source\n")
+    checkout = support.snapshot(source, releases)
+    assert not (checkout / "RELEASE.json").exists()                  # a checkout has no name
+    describe(source)
+    assert support.snapshot(source, releases) == checkout            # the same files, now from a release file
+    assert json.loads((checkout / "RELEASE.json").read_text())["name"] == "xocrange-core-20261206-ab12cd3"
+    module = source / "modules.d/m15-assessor"; module.mkdir(parents=True); (module / "module.yaml").write_text("id: m15-assessor\n")
+    with_module = support.snapshot(source, releases)                 # a package added on this machine: still that release
+    assert with_module != checkout and (with_module / "RELEASE.json").is_file()
+    (source / "README.md").write_text("changed on this machine\n")
+    assert not (support.snapshot(source, releases) / "RELEASE.json").exists()   # other files: not that release
+
+
+@pytest.mark.parametrize("changes", [{"name": "xocrange-core-20261206-fffffff"}, {"name": "../x"}, {"commit": "HEAD"},
+                                     {"source_digest": "0" * 64}])
+def test_a_release_description_that_does_not_fit_the_files_is_not_kept(tmp_path, changes):
+    source = tmp_path / "source"; source.mkdir()
+    for name in support.FILES:
+        (source / name).write_text("public source\n")
+    describe(source, **changes)
+    assert support.release_file(source, support.source_files(source)) is None
+    assert not (support.snapshot(source, tmp_path / "releases") / "RELEASE.json").exists()
 
 
 def test_snapshot_refuses_parent_directory_symlinks(tmp_path):

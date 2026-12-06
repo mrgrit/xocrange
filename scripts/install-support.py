@@ -39,14 +39,40 @@ def source_files(root):
     return result
 
 
+def release_file(root, manifest):
+    """RELEASE.json of a release file (scripts/build-release.py) as bytes, when it describes these
+    very files; otherwise None. The installed release keeps it, so the installation can say which
+    release it runs (docs/development/CORE-STANDARD.md). Module packages added on this machine
+    (modules.d/<id>/) are not part of a release and are left out of the comparison."""
+    path = root / "RELEASE.json"
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
+            return None
+        data = path.read_bytes()
+        value = json.loads(data)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(value, dict) or not re.fullmatch(r"xocrange-core-[0-9]{8}-[0-9a-f]{7}", str(value.get("name"))) \
+            or not re.fullmatch(r"[0-9a-f]{40}", str(value.get("commit"))) or value["name"][-7:] != value["commit"][:7]:
+        return None
+    shipped = {name: digest for name, digest in manifest.items() if not (name.startswith("modules.d/") and name.count("/") > 1)}
+    digests = {hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest() for files in (manifest, shipped)}
+    return data if value.get("source_digest") in digests else None
+
+
 def snapshot(source, releases):
     source, releases = source.resolve(), releases.resolve()
     manifest = source_files(source)
     digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
     target = releases / digest
+    named = release_file(source, manifest)
     if target.exists():
         if target.is_symlink() or source_files(target) != manifest:
             raise ValueError("An existing release differs from its source hash")
+        # The same files installed earlier from a checkout: they are this release, so say so.
+        if named and not (target / "RELEASE.json").exists():
+            (target / "RELEASE.json").write_bytes(named)
+            (target / "RELEASE.json").chmod(0o644)
         return target
     releases.mkdir(parents=True, exist_ok=True, mode=0o755)
     temporary = Path(tempfile.mkdtemp(prefix=".staging-", dir=releases))
@@ -62,6 +88,9 @@ def snapshot(source, releases):
         if source_files(temporary) != manifest:
             raise ValueError("Installation source changed during copying")
         (temporary / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+        if named:
+            (temporary / "RELEASE.json").write_bytes(named)
+            (temporary / "RELEASE.json").chmod(0o644)
         temporary.chmod(0o755)
         temporary.rename(target)
     except BaseException:

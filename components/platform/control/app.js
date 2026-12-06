@@ -28,7 +28,7 @@ async function refreshSession(){
  if(!session.authenticated){Academy.clear();DataCenter.clear();terminalDock('close');return;}
  $('identity').textContent=session.username+' · '+({admin:'관리자',operator:'운영자',viewer:'조회자'}[session.role]||session.role);
  $('siem-link').hidden=!session.siem_available;workspaceNavigation();$('terminal-open').hidden=$('terminal-nav').hidden=!(session.terminal||[]).length;
- $('brand-edition').textContent=(session.edition?.label||'Community').toUpperCase()+(session.edition?.state==='expired'?' · 만료':'');$('workspace-domain').textContent=session.lab_domain||session.public_host||'';
+ $('brand-edition').textContent=(session.edition?.label||'Community').toUpperCase()+(session.edition?.state==='expired'?' · 만료':'');$('workspace-domain').textContent=session.lab_domain||session.public_host||'';$('workspace-release').textContent=session.release?'릴리스 '+session.release.replace(/^xocrange-/,''):'릴리스 아님 · 소스 설치';$('workspace-release').title=session.release?'이 Core가 설치된 릴리스 파일':'릴리스 파일이 아니라 소스 폴더에서 설치했습니다. 표준 릴리스와 다를 수 있습니다.';
  for(const el of document.querySelectorAll('.admin-nav'))el.hidden=session.role!=='admin';
  if(session.must_change_password){$('device-view').hidden=true;$('system-view').hidden=true;if(!$('password-panel').open)$('password-panel').showModal();notice('초기 비밀번호를 변경해 주세요.');return;}
  route();

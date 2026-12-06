@@ -90,7 +90,7 @@ def session_data(request):
         from .workspace import session_navigation
         result['navigation'] = session_navigation(p.role) if not p.must_change_password else []
         from .workspace import edition
-        result.update(edition=edition(), lab_domain=(settings.CONFIG.get('lab') or {}).get('domain'), public_host=settings.CONFIG['public_host'])
+        result.update(edition=edition(), lab_domain=(settings.CONFIG.get('lab') or {}).get('domain'), public_host=settings.CONFIG['public_host'], release=settings.CONFIG.get('release'))
         from .workspace import cloud_access
         result['cloud'] = not p.must_change_password and cloud_access() is not None
         from .workspace import terminal_consoles, terminal_host, terminal_targets

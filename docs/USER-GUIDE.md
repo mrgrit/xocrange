@@ -163,7 +163,7 @@ sudo xoc update --source "$PWD/$V"     # 실패하면 이전 상태로 자동 �
 
 - `sha256sum -c`가 `FAILED`를 출력하면 받은 파일이 손상된 것이다. 지우고 다시 받는다. 확인에 실패한 파일로 업데이트하지 않는다.
 - `--source`에는 압축을 푼 폴더의 절대 경로를 준다(`$PWD/$V`).
-- 업데이트가 끝나면 `readlink /opt/xocrange/current`의 마지막 부분이 폴더 안 `RELEASE.json`의 `source_digest`와 같은지 본다(`python3 -c 'import json;print(json.load(open("'$V'/RELEASE.json"))["source_digest"])'`). 같으면 그 릴리스가 설치된 것이다.
+- 업데이트가 끝나면 `sudo xoc --version`이 `xoc 0.1.0 (release <릴리스 이름>)`을 출력한다. 화면 왼쪽 위에도 `릴리스 core-<날짜>-<커밋>`이 보인다. 이 표시는 이름 표시가 들어간 릴리스부터 나온다. 그 전 릴리스(`xocrange-core-20261205-6625b74`)는 `readlink /opt/xocrange/current`의 마지막 부분이 폴더 안 `RELEASE.json`의 `source_digest`와 같은지로 확인한다(모듈을 따로 추가한 Core에서는 다르다).
 - 내려받은 폴더(`~/xoc-release`)는 업데이트 뒤 지워도 된다. 설치본은 `/opt/xocrange/releases/`에 따로 복사된다.
 
 릴리스 파일을 만드는 방법(관리자용)은 [docs/development/RELEASE-FILES.md](development/RELEASE-FILES.md)에 있다.

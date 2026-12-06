@@ -35,10 +35,34 @@ def learner_targets(root, selected, public_host, domain=None):
                     "/etc/xocrange/ca.crt. Traffic passes fw -> IPS -> WAF and is recorded in the SIEM."}
 
 
+def release_label(root):
+    """Which release file an installed release came from: the installer keeps the file's RELEASE.json
+    when it describes the installed files (docs/development/CORE-STANDARD.md). Nothing for a checkout."""
+    from .operations import PREFIX
+    if root is None or Path(root).parent != PREFIX / "releases":
+        return ""
+    try:
+        return f" (release {json.loads((Path(root) / 'RELEASE.json').read_text())['name']})"
+    except PermissionError:
+        return " (release name: run with sudo)"
+    except (OSError, ValueError, KeyError, TypeError):
+        return " (installed from a source checkout, not from a release file)"
+
+
+class Version(argparse.Action):
+    """`xoc --version`. The installed wrapper passes --root first, so the release is known here."""
+    def __init__(self, option_strings, dest, **_):
+        super().__init__(option_strings, dest, nargs=0, default=argparse.SUPPRESS, help="show the version and the installed release, then exit")
+
+    def __call__(self, cli, namespace, values, option_string=None):
+        print(f"xoc {__version__}{release_label(getattr(namespace, 'root', None))}")
+        cli.exit()
+
+
 def parser():
     cli = argparse.ArgumentParser(prog="xoc", description="xOC Range Core bootstrap CLI")
-    cli.add_argument("--version", action="version", version=f"xoc {__version__}")
     cli.add_argument("--root", type=Path, default=Path.cwd(), help="checkout containing components/ and presets/")
+    cli.add_argument("--version", action=Version)
     commands = cli.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("catalog", help="show ready/planned components")
     listing.add_argument("--allow-fixtures", action="store_true")
