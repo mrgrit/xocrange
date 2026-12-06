@@ -52,19 +52,20 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 
 | 릴리스 | 커밋 | 직전 릴리스 뒤 달라진 것 | 공개 | 설치 확인 |
 |---|---|---|---|---|
+| `xocrange-core-20261206-3f0692a` | `3f0692a` | 아카데미 강좌 `windows-intrusion-detection` 0.2.0: 2권 2장 4차시 추가(41~72쪽, 미션 8개, 원고 `76a3fd1`). 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `dist/`, 24829813바이트, SHA-256 `37604f6c4d7ca3d47c6da4839c18df477833f3645bb19c4168970ff9eea9160c`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261206-dcfb9f6` | `dcfb9f6` | 공격 단말에 FreeRDP 3(`xfreerdp3`)·Xvfb·xauth(2권 2장 RDP 로그온, ADR 0013). 2권 강좌의 1.2 제목 수정. 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `dist/`, 23,472,469바이트, SHA-256 `3f031f6140731599248260c1d4f42f429ae738f1dea979ecbfb0cf6176a3e63c`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261206-ba83da1` | `ba83da1` | 아카데미 강좌 `windows-intrusion-detection`(2권 1장, 4차시·40쪽·7미션), 강좌별 머리 그림(`course.json` `banner`), 공방전이 없는 강좌는 7F 칸 숨김. 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `dist/`, 23,472,533바이트, SHA-256 `0007b7f96e376723e2f35c5cdcd5227d61f9f2676c8c1900c8ad52b00acc9a61`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261206-1cfe155` | `1cfe155` | `main`의 모든 변경을 처음으로 함께 담는다: 터미널 기록 교차 확인(ADR 0019), Windows 시계 수정, 릴리스 이름 표시 | **아니오 — 소유자가 올릴 차례** (개발 VM `dist/`, SHA-256 `12463cf901706d5d55ad7d6e037c01bd420918fbefb7dde6d86ddf88e2d5f2a8`) | 미니 PC 2대에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261205-6625b74` | `6625b74` | 독자용 릴리스 파일 첫 배포. Windows 실습 PC(ADR 0021), Windows 시계 수정. **터미널 기록 교차 확인(`1255571`)과 릴리스 이름 표시는 들어 있지 않다** | 예 (2026-12-06) | 소유자 시험 Core에서 업데이트 통과([RELEASE-FILES.md](RELEASE-FILES.md)) |
 | `v0.1.0`(태그, 릴리스 파일 아님) | `v0.1.0` | 첫 Community 공개(2026-11-15, [RELEASE-NOTES.md](../../RELEASE-NOTES.md)) | 저장소 태그 | [RC-FINAL-2026-11-15.md](RC-FINAL-2026-11-15.md) |
 
-## 설치 현황 (2026-12-06 확인, 소유자 시험 Core는 dcfb9f6 설치 뒤)
+## 설치 현황 (2026-12-06 확인, 소유자 시험 Core는 3f0692a 설치 뒤)
 
 | 설치본 | 상태 | 표준과의 차이 |
 |---|---|---|
 | 수업용 미니 PC 1호 | 릴리스 `xocrange-core-20261206-1cfe155` | 없음 |
 | 시험용 미니 PC 2호 | 릴리스 `xocrange-core-20261206-1cfe155` | 없음 |
-| 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261206-dcfb9f6` | 없음 |
+| 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261206-3f0692a` | 없음 |
 | 개발 VM의 Core | 2026-11-21 설치본(소유자 결정으로 더 올리지 않음) | 그 뒤의 모든 변경 없음 |
 
 이 표는 확인한 날의 기록이다. 지금 상태는 각 설치본의 `sudo xoc --version`으로 본다.
@@ -84,6 +85,8 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 - 같은 날 소유자 시험 Core(192.168.0.37, 아카데미 변경을 더한 비표준 릴리스 920d1212 설치본, Windows 실습 PC 포함): Windows 작업 PC에서 `main` `ba83da1`로 만든 릴리스 파일 `xocrange-core-20261206-ba83da1`을 복사해 `sha256sum -c` → `OK`, `sudo xoc update --source` → `status: installed`. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-ba83da1)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 000·001·002 Active(office-win01 포함), 아카데미 강좌 폴더 2개. 업데이트 뒤 화면 로그인 세션이 끊겨 다시 로그인해야 했다.
 
 - 같은 날 소유자 시험 Core(192.168.0.37, 릴리스 ba83da1): `dcfb9f6` 릴리스 파일 → `sha256sum -c` `OK`, `sudo xoc update --source` → `status: installed`. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-dcfb9f6)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 3개 Active. 공격 단말에 `xfreerdp3`(FreeRDP 3.33.1)·`xvfb-run`·`hydra`.
+
+- 같은 날 소유자 시험 Core(192.168.0.37, 릴리스 dcfb9f6): `3f0692a` 릴리스 파일 → `sha256sum -c` `OK`, `sudo xoc update --source` → `status: installed`. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-3f0692a)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 000·001·002 Active. 설치본 `course.json` `public_pages` 72. 브라우저로 2장 4차시 32쪽을 모두 넘겨 깨진 그림 0, 왼쪽 위 `릴리스 core-20261206-3f0692a`.
 
 ### 확인하지 않은 것
 
