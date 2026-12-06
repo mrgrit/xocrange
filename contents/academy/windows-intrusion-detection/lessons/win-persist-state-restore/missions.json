@@ -1,0 +1,37 @@
+[
+  {
+    "id": "win-persist-state",
+    "title": "현재 상태 표",
+    "instruction": "C04-17 · C04-18 · C04-19의 출력을 붙이고, 세 항목의 등록 기록 · 실행 기록 · 현재 상태를 표로 적으세요. Q04-06 결과의 규칙 번호를 표의 어느 칸에 넣을지 함께 적으세요.",
+    "source_pages": [
+      114,
+      115,
+      116
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "조사 메모"
+  },
+  {
+    "id": "win-persist-restore-check",
+    "title": "원상복구",
+    "instruction": "원상복구 점검표의 여섯 항목을 채우고 C04-22 · C04-25의 출력을 4.1 기준값과 비교해 다른 점이 없는지 적으세요.",
+    "source_pages": [
+      117,
+      118
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "원상복구 점검표"
+  }
+]

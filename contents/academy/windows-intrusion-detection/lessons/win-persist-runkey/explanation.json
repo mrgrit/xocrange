@@ -1,0 +1,205 @@
+{
+  "title": "4.4  Run 값",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "레지스트리는 Windows와 프로그램의 설정 저장소이다. 키는 폴더, 값은 그 안의 항목, 데이터는 값에 저장된 내용이다. HKCU는 지금 PowerShell을 실행한 계정의 HKEY_CURRENT_USER이다."
+    },
+    {
+      "type": "p",
+      "text": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run 아래의 값은 그 사용자가 로그온할 때 실행할 명령이다. 이 PC에도 OneDrive와 Edge가 이 자리에 있다(C04-03). 정상 프로그램이 쓰는 자리이므로 침입자의 프로그램도 섞여 들어가기 쉽다."
+    },
+    {
+      "type": "command",
+      "id": "C04-13",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "reg.exe add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v book2_ch04_run /t REG_SZ /d C:\\Windows\\Temp\\book2_ch04_missing.exe",
+      "purpose": "Run 키에 없는 파일을 가리키는 값을 추가한다.",
+      "syntax": "add는 값 추가, /v는 값 이름, /t REG_SZ는 문자열 형식, /d는 저장할 데이터이다. /f를 쓰지 않으므로 같은 이름의 값이 있으면 덮어쓸지 묻는다. 한 줄로 입력한다.",
+      "result": "The operation completed successfully.가 나온다."
+    },
+    {
+      "type": "command",
+      "id": "C04-14",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "reg.exe query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v book2_ch04_run",
+      "purpose": "추가한 값을 다시 읽는다.",
+      "syntax": "/v로 값 하나만 출력한다.",
+      "result": "book2_ch04_run    REG_SZ    C:\\Windows\\Temp\\book2_ch04_missing.exe가 나온다."
+    },
+    {
+      "type": "p",
+      "text": "이 값은 Docker가 다음에 로그온할 때 실행된다. 이 실습에서는 로그오프하지 않으므로 실행되지 않는다. 파일도 없다."
+    },
+    {
+      "type": "h",
+      "text": "이벤트 뷰어에서 Sysmon 13 읽기"
+    },
+    {
+      "type": "p",
+      "text": "Sysmon Operational의 필터에서 Event IDs를 13으로 바꾼다. C04-13 시각의 기록을 선택한다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter04/ev-sysmon13-run.png",
+      "caption": "화면 4-11. Sysmon 13 · Run 값 설정.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "e3ef85bee3e7fcd99e0c2f3723885b84a17873aa2c957dc638fa862d18d86f6d.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "값",
+        "읽는 법"
+      ],
+      "rows": [
+        [
+          "EventType",
+          "SetValue",
+          "값을 썼다"
+        ],
+        [
+          "Image",
+          "C:\\WINDOWS\\system32\\reg.exe",
+          "값을 쓴 프로세스"
+        ],
+        [
+          "TargetObject",
+          "HKU\\S-1-5-21-…-1000\\…\\Run\\book2_ch04_run",
+          "바뀐 위치. HKCU 대신 사용자 SID로 적힌다"
+        ],
+        [
+          "Details",
+          "C:\\Windows\\Temp\\book2_ch04_missing.exe",
+          "저장된 데이터. 로그온 때 실행할 명령"
+        ],
+        [
+          "User",
+          "OFFICE-WIN01\\Docker",
+          "reg.exe를 실행한 계정"
+        ]
+      ],
+      "widths": [
+        26,
+        52,
+        49
+      ]
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter04/registry.png",
+      "caption": "도식 4-2. Sysmon 13의 세 필드.",
+      "width_mm": 127,
+      "asset": "a9ca9df0b05d762dbea225af918d8b1e0d221dce598e0bdcf3d32e437362c056.png"
+    },
+    {
+      "type": "p",
+      "text": "HKCU로 입력했지만 기록에는 HKU\\<사용자 SID>로 남는다. 다른 위치가 아니다. SID 끝의 1000은 Docker의 RID이다. 다른 사용자의 Run 키였다면 다른 SID가 나온다. Details에 파일 경로가 있어도 그 파일이 실행되었다는 뜻은 아니다."
+    },
+    {
+      "type": "command",
+      "id": "C04-15",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Sysmon/Operational';\n  Id=13; StartTime=$start } | Where-Object Message -like '*book2_ch04_run*' |\n  Format-List TimeCreated,RecordId,Message",
+      "purpose": "Run 값 설정 기록을 PowerShell로 찾는다.",
+      "syntax": "Where-Object Message -like는 메시지에 지정한 글자가 있는 기록만 남긴다. 별표(*)는 앞뒤의 다른 글자를 허용한다.",
+      "result": "한 건이 나온다. 책의 실행에서는 22502였다."
+    },
+    {
+      "type": "h",
+      "text": "Discover에서 확인"
+    },
+    {
+      "type": "command",
+      "id": "Q04-05",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and rule.id:(\"92302\" or \"92041\")",
+      "purpose": "Run 값 추가 때 난 경보 두 가지를 찾는다.",
+      "syntax": "괄호 안의 or로 규칙 ID 두 개를 고른다.",
+      "result": "같은 초에 두 건이 나온다. 92302(수준 6)와 92041(수준 10)이다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter04/discover-run.png",
+      "caption": "화면 4-12. Run 값 추가 때의 두 경보.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "14c14c1dde5648951a9ab663d3011a15f723f5059a47e817f500f5de864d441c.png"
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter04/discover-92302-fields.png",
+      "caption": "화면 4-13. 92302 · Sysmon 13의 필드.",
+      "width_mm": 110,
+      "role": "screenshot",
+      "asset": "87e893f5c60c432dec66c239f3c0384dab7ea27700670b288416de2384235dc8.png"
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter04/discover-92041-fields.png",
+      "caption": "화면 4-14. 92041 · Sysmon 1의 필드.",
+      "width_mm": 110,
+      "role": "screenshot",
+      "asset": "e62d5a4fc051e0d2b59e9423da01ce94761ee080fdc31386353fa57c5b60a53e.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "규칙",
+        "수준",
+        "원본",
+        "설명"
+      ],
+      "rows": [
+        [
+          "92302",
+          "6",
+          "Sysmon 13 · 22502",
+          "reg.exe로 다음 로그온 때 실행할 값을 바꿨다"
+        ],
+        [
+          "92041",
+          "10",
+          "Sysmon 1 · 22500",
+          "레지스트리에 Base64 같은 값을 넣었다"
+        ]
+      ],
+      "widths": [
+        18,
+        14,
+        34,
+        61
+      ]
+    },
+    {
+      "type": "p",
+      "text": "92041이 더 높다. 그런데 넣은 값은 평범한 파일 경로이다. 규칙은 reg.exe add 명령 줄의 글자 모양만 보고 Base64 같다고 판단했다. 92302는 무엇을 했는지 정확히 설명하지만 수준은 6이다. 3.5와 같이 수준보다 필드를 본다."
+    },
+    {
+      "type": "p",
+      "text": "Sysmon 13의 ProcessGuid는 값을 쓴 reg.exe의 것이다. 같은 ProcessGuid의 Sysmon 1을 찾으면 부모 프로세스와 전체 명령 줄이 나온다. 이번에는 부모가 관리자 PowerShell이었다. 등록된 book2_ch04_missing.exe의 실행 기록은 아니다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "Sysmon 13이 없으면 Sysmon 설정의 RegistryEvent 조건을 확인한다. 이 PC의 설정(C:\\OEM\\sysmon.xml)은 TargetObject에 \\CurrentVersion\\Run이 들어 있으면 기록한다."
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter04.json",
+    "section_index": 4,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "4.4"
+    ]
+  }
+}

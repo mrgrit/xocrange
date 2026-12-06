@@ -2,11 +2,11 @@
   "schema_version": "xoc.content-source/0.1.0",
   "approved_slide_range": [
     1,
-    98
+    119
   ],
   "slides_source": "manuscript REV02에서 줄여 쓴 강의 페이지(contents/scripts/book2_chapterNN.py)",
   "manuscript_repository": "https://github.com/mrgrit/hack_ir_with_wazuh_book_2",
-  "manuscript_commit": "9a4c46099f5088a3a34326241a843a286832366d",
+  "manuscript_commit": "4a48a90d1afd940584b642802ffe2393459340f0",
   "manuscript_directory": "manuscript/REV02",
   "lessons": [
     {
@@ -219,6 +219,74 @@
           "3.7",
           "3.8",
           "3장 정리"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-persist-service",
+      "slides": [
+        99,
+        104
+      ],
+      "explanation": {
+        "file": "volume02-chapter04.json",
+        "section_index": 0,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "4장",
+          "4.1",
+          "4.2"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-persist-task",
+      "slides": [
+        105,
+        109
+      ],
+      "explanation": {
+        "file": "volume02-chapter04.json",
+        "section_index": 3,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "4.3"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-persist-runkey",
+      "slides": [
+        110,
+        113
+      ],
+      "explanation": {
+        "file": "volume02-chapter04.json",
+        "section_index": 4,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "4.4"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-persist-state-restore",
+      "slides": [
+        114,
+        119
+      ],
+      "explanation": {
+        "file": "volume02-chapter04.json",
+        "section_index": 5,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "4.5",
+          "4.6",
+          "4장 정리"
         ]
       }
     }

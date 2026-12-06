@@ -1,0 +1,296 @@
+{
+  "id": "win-persist-service",
+  "title": "서비스 등록과 7045 · 4697",
+  "source_pages": [
+    99,
+    104
+  ],
+  "slides": [
+    {
+      "page": 99,
+      "title": "4장에서 하는 일",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "4장에서 하는 일"
+        },
+        {
+          "type": "p",
+          "text": "침입자는 PC가 다시 켜지거나 사용자가 다시 로그온해도 자기 프로그램이 실행되기를 바란다. 이것을 지속화라고 한다. Windows에서 흔한 자리는 서비스, 예약 작업, 레지스트리 Run 값이다."
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "세 자리에 실습용 항목을 하나씩 등록한다.",
+            "등록 기록, 실행 기록, 현재 상태를 나눠서 본다.",
+            "등록한 항목과 감사 정책을 원래대로 되돌린다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter04/roadmap.png",
+          "caption": "도식 4-1. 4장 학습 순서.",
+          "asset": "5ef9b1fdf9e0578e8d58877c119fe06cce7cb04a68cf0e3583abbab52860cfc4.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "내용"
+          ],
+          "rows": [
+            [
+              "실행 위치",
+              "Windows 실습 PC의 관리자 PowerShell과 이벤트 뷰어, siem 컨테이너 셸, 독자 PC의 Discover"
+            ],
+            [
+              "선행 조건",
+              "3장 완료. Core가 xocrange-core-20261206-36d6347 이상"
+            ],
+            [
+              "소요 시간",
+              "약 50분"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "이 장의 서비스와 Run 값은 없는 파일을 가리킨다. 서비스를 시작하거나 그 파일을 만들지 않는다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 100,
+      "title": "기준값과 감사 정책",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "기준값과 감사 정책"
+        },
+        {
+          "type": "command",
+          "id": "C04-01",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "컴퓨터 이름, 실행 계정, 이 장에서 쓰는 세 서비스의 상태를 확인한다.",
+          "text": "hostname\nwhoami.exe\nGet-Service WazuhSvc,Sysmon64,Schedule |\n  Format-Table Name,Status,StartType",
+          "result": "OFFICE-WIN01, office-win01\\docker가 나오고 세 서비스가 Running, Automatic이다."
+        },
+        {
+          "type": "command",
+          "id": "C04-02",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "서비스 설치와 예약 작업 기록에 필요한 감사 하위 범주를 확인한다.",
+          "text": "auditpol.exe /get /subcategory:'{0CCE9211-69AE-11D9-BED3-505054503030}',\n  '{0CCE9227-69AE-11D9-BED3-505054503030}'",
+          "result": "둘 다 No Auditing이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "감사 하위 범주",
+            "남기는 이벤트",
+            "이 PC의 기본값"
+          ],
+          "rows": [
+            [
+              "Security System Extension",
+              "4697 서비스 설치",
+              "감사 안 함"
+            ],
+            [
+              "Other Object Access Events",
+              "4698 작업 생성 · 4699 작업 삭제",
+              "감사 안 함"
+            ],
+            [
+              "(감사 정책과 무관)",
+              "System 7045 서비스 설치",
+              "항상 남음"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 101,
+      "title": "이름 확인과 감사 켜기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "이름 확인과 감사 켜기"
+        },
+        {
+          "type": "command",
+          "id": "C04-03",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "이 장에서 쓸 이름과 경로가 비어 있는지 확인한다.",
+          "text": "sc.exe query book2_ch04_svc\nschtasks.exe /query /tn book2_ch04_task\nreg.exe query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\nTest-Path C:\\Windows\\Temp\\book2_ch04_missing.exe",
+          "result": "서비스는 1060(없음), 작업은 ERROR: The system cannot find the file specified.이다. Run 키에는 OneDrive와 MicrosoftEdgeAutoLaunch_… 두 값만 있다. Test-Path는 False이다."
+        },
+        {
+          "type": "p",
+          "text": "이미 같은 이름이 있으면 지우지 않는다. 그 내용을 사건 노트에 적고 다른 이름으로 진행한다."
+        },
+        {
+          "type": "command",
+          "id": "C04-04",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "실습 시작 시각을 변수에 넣고 두 하위 범주의 성공 감사를 켠다.",
+          "text": "$start = Get-Date\nauditpol.exe /set /subcategory:'{0CCE9211-69AE-11D9-BED3-505054503030}' /success:enable\nauditpol.exe /set /subcategory:'{0CCE9227-69AE-11D9-BED3-505054503030}' /success:enable",
+          "result": "The command was successfully executed.가 두 번 나온다. C04-02를 다시 실행하면 둘 다 Success이다."
+        },
+        {
+          "type": "p",
+          "text": "감사 정책을 바꿨으므로 4719 두 건과 경보 60112(수준 8) 두 건이 남는다. 이 장 실습이 남긴 기록이다."
+        }
+      ]
+    },
+    {
+      "page": 102,
+      "title": "서비스 등록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "서비스 등록"
+        },
+        {
+          "type": "box",
+          "kind": "predict",
+          "text": [
+            "LocalSystem으로 등록한 서비스이다. 등록만 하고 시작하지 않으면 SYSTEM 권한으로 실행된 것일까?"
+          ],
+          "title": "먼저 예측하기"
+        },
+        {
+          "type": "command",
+          "id": "C04-05",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "없는 파일을 가리키는 수동 시작 서비스를 등록한다.",
+          "text": "sc.exe create book2_ch04_svc binPath= C:\\Windows\\Temp\\book2_ch04_missing.exe start= demand",
+          "result": "[SC] CreateService SUCCESS가 나온다. 파일이 없어도 등록은 성공한다."
+        },
+        {
+          "type": "command",
+          "id": "C04-06",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "저장된 구성과 현재 상태를 확인한다.",
+          "text": "sc.exe qc book2_ch04_svc\nsc.exe query book2_ch04_svc",
+          "result": "아래와 같다."
+        },
+        {
+          "type": "code",
+          "text": "START_TYPE         : 3   DEMAND_START\nBINARY_PATH_NAME   : C:\\Windows\\Temp\\book2_ch04_missing.exe\nSERVICE_START_NAME : LocalSystem\nSTATE              : 1  STOPPED\nWIN32_EXIT_CODE    : 1077  (0x435)"
+        },
+        {
+          "type": "p",
+          "text": "LocalSystem은 시작되면 쓸 계정이다. 1077은 등록 뒤 한 번도 시작한 적이 없다는 뜻이다. 실행 근거는 따로 있어야 한다."
+        }
+      ]
+    },
+    {
+      "page": 103,
+      "title": "7045 · 4697 읽기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "7045 · 4697 읽기"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter04/ev-7045.png",
+          "caption": "화면 4-1. 7045 · 서비스 설치(System 로그).",
+          "asset": "66f072e52d897cdb2755d7f4a126b390fd108057e49d8668415e6fb88f109672.png"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter04/ev-4697.png",
+          "caption": "화면 4-2. 4697 · 서비스 설치(Security 로그).",
+          "asset": "b9c01aea6ddcafc914376d09aaa261660faf5fdfad396484829284172ee17e7c.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "기록",
+            "감사 정책",
+            "등록한 계정",
+            "경보"
+          ],
+          "rows": [
+            [
+              "System 7045",
+              "무관",
+              "머리글 User 칸",
+              "61138 · 수준 5"
+            ],
+            [
+              "Security 4697",
+              "필요",
+              "Subject · Logon ID 0x38EB0",
+              "없음"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "C04-07",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "두 기록의 시각과 기록 번호를 PowerShell로 확인한다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='System'; Id=7045; StartTime=$start } |\n  Format-Table TimeCreated,Id,RecordId -AutoSize\nGet-WinEvent -FilterHashtable @{ LogName='Security'; Id=4697; StartTime=$start } |\n  Format-Table TimeCreated,Id,RecordId -AutoSize",
+          "result": "같은 초에 System 7045와 Security 4697이 하나씩 나온다. 책의 실행에서는 7045가 630, 4697이 2867이었다."
+        }
+      ]
+    },
+    {
+      "page": 104,
+      "title": "Discover와 archives",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Discover와 archives"
+        },
+        {
+          "type": "command",
+          "id": "Q04-01",
+          "where": "독자 PC · Discover",
+          "purpose": "서비스 설치 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"7045\"",
+          "result": "규칙 61138(New Windows Service Created, 수준 5) 한 건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter04/discover-7045-fields.png",
+          "caption": "화면 4-4. 7045 경보의 필드.",
+          "asset": "4a831cc251d8afc23a9f455886cfb64bc626f4e4c8f70a497d1177e7c76818ab.png"
+        },
+        {
+          "type": "command",
+          "id": "Q04-02",
+          "where": "독자 PC · Discover",
+          "purpose": "4697 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"4697\"",
+          "result": "No Results가 나온다."
+        },
+        {
+          "type": "p",
+          "text": "4697은 규칙이 없어 경보가 되지 않는다. C01-02로 siem 컨테이너에 들어가 archives에서 찾는다."
+        },
+        {
+          "type": "command",
+          "id": "C04-08",
+          "where": "siem 컨테이너 · 셸",
+          "purpose": "Manager가 받은 4697 기록을 archives에서 찾는다.",
+          "text": "grep -rh '\"eventRecordID\":\"2867\"' /var/ossec/logs/archives/ \\\n  | grep office-win01 | grep '\"eventID\":\"4697\"' \\\n  | head -n 1 | python3 -m json.tool\nexit",
+          "result": "eventdata에 아래 값이 있고 rule 항목이 없다."
+        },
+        {
+          "type": "p",
+          "text": "clientProcessId 1768은 서비스를 등록한 프로세스이다. Sysmon 1에서 ProcessId 1768을 찾으면 sc.exe create 명령 줄이 나온다."
+        }
+      ]
+    }
+  ]
+}

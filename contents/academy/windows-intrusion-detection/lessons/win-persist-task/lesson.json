@@ -1,0 +1,202 @@
+{
+  "id": "win-persist-task",
+  "title": "예약 작업과 4698 · Sysmon 1",
+  "source_pages": [
+    105,
+    109
+  ],
+  "slides": [
+    {
+      "page": 105,
+      "title": "예약 작업 등록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "예약 작업 등록"
+        },
+        {
+          "type": "p",
+          "text": "작업 하나는 이름, 트리거, 실행 계정, 실행할 명령과 인자로 이루어진다. 이름이 같아도 트리거와 명령이 다르면 다른 작업이다."
+        },
+        {
+          "type": "command",
+          "id": "C04-09",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "로그온 때 SYSTEM으로 실행되는 작업을 등록한다.",
+          "text": "schtasks.exe /create /tn book2_ch04_task /tr \"powershell.exe -NoProfile -Command Write-Output book2-ch04-task\" /sc ONLOGON /ru SYSTEM",
+          "result": "SUCCESS: The scheduled task \"book2_ch04_task\" has successfully been created.가 나온다."
+        },
+        {
+          "type": "command",
+          "id": "C04-10",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "저장된 작업 정의를 XML로 본다.",
+          "text": "schtasks.exe /query /tn book2_ch04_task /xml",
+          "result": "아래 부분을 찾는다."
+        },
+        {
+          "type": "code",
+          "text": "<Author>OFFICE-WIN01\\Docker</Author>\n<UserId>S-1-5-18</UserId>\n<LogonTrigger> … </LogonTrigger>\n<Command>powershell.exe</Command>\n<Arguments>-NoProfile -Command Write-Output book2-ch04-task</Arguments>"
+        },
+        {
+          "type": "p",
+          "text": "Author는 등록한 계정, UserId S-1-5-18은 실행할 계정(SYSTEM)이다."
+        }
+      ]
+    },
+    {
+      "page": 106,
+      "title": "지금 실행하기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "지금 실행하기"
+        },
+        {
+          "type": "command",
+          "id": "C04-11",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "작업을 한 번 실행하고 결과 값을 확인한다.",
+          "text": "schtasks.exe /run /tn book2_ch04_task\nGet-ScheduledTaskInfo -TaskName book2_ch04_task |\n  Format-List LastRunTime,LastTaskResult",
+          "result": "처음에는 LastTaskResult가 267009, 다시 보면 0이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "LastTaskResult",
+            "뜻"
+          ],
+          "rows": [
+            [
+              "267009 (0x41301)",
+              "작업이 실행 중"
+            ],
+            [
+              "0",
+              "정상 종료"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "작업은 SYSTEM 세션 0에서 실행되므로 출력이 지금 PowerShell 창에 보이지 않는다. 창에 아무것도 없다고 실행되지 않은 것이 아니다."
+        }
+      ]
+    },
+    {
+      "page": 107,
+      "title": "4698과 실행 기록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "4698과 실행 기록"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter04/ev-4698.png",
+          "caption": "화면 4-6. 4698 · 예약 작업 생성.",
+          "asset": "4ccc779cc17d8b4488486b64c3684649f4fb3c1ad24502a7605942b0bc0d0a08.png"
+        },
+        {
+          "type": "p",
+          "text": "4698은 등록 기록이다. 실행은 Sysmon 1로 확인한다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter04/ev-sysmon1-task.png",
+          "caption": "화면 4-7. Sysmon 1 · 작업이 실행한 PowerShell.",
+          "asset": "f30587a0580a9b04c79e850c2d64348158cca7513a440a26adf5e9a40d38be8c.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "필드",
+            "값"
+          ],
+          "rows": [
+            [
+              "User",
+              "NT AUTHORITY\\SYSTEM"
+            ],
+            [
+              "ParentCommandLine",
+              "svchost.exe -k netsvcs -p -s Schedule"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "C04-12",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "4698의 기록 번호를 확인한다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='Security'; Id=4698; StartTime=$start } |\n  Format-Table TimeCreated,Id,RecordId -AutoSize",
+          "result": "한 줄이 나온다. 책의 실행에서는 2868이었다."
+        }
+      ]
+    },
+    {
+      "page": 108,
+      "title": "Discover의 4698",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Discover의 4698"
+        },
+        {
+          "type": "command",
+          "id": "Q04-03",
+          "where": "독자 PC · Discover",
+          "purpose": "예약 작업 생성 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"4698\"",
+          "result": "규칙 60228(A scheduled task was created, 수준 4) 한 건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter04/discover-4698-fields.png",
+          "caption": "화면 4-9. 4698 경보의 필드.",
+          "asset": "303c4196fdf7576807e43ea67de716c11af5057ed69e274ed319b0effe660285.png"
+        },
+        {
+          "type": "p",
+          "text": "규칙은 60228(수준 4)이다. taskContent에 작업 XML 전체가 있다. &lt;는 화면 표시용으로 바뀐 < 기호이다."
+        }
+      ]
+    },
+    {
+      "page": 109,
+      "title": "같은 시각의 92205",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "같은 시각의 92205"
+        },
+        {
+          "type": "command",
+          "id": "Q04-04",
+          "where": "독자 PC · Discover",
+          "purpose": "수준 9 경보 92205를 찾는다.",
+          "text": "agent.name:\"office-win01\" and rule.id:\"92205\"",
+          "result": "최근 24시간에 여러 건이 나온다. C04-11 시각의 한 건을 펼친다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter04/discover-92205-fields.png",
+          "caption": "화면 4-10. C04-11 직후의 92205 · SYSTEM PowerShell이 만든 임시 스크립트.",
+          "asset": "2bfc79a2f5347978a6a25031f85e466ac5e889945db8f92c7e4e7aebe04a4963.png"
+        },
+        {
+          "type": "p",
+          "text": "92205(수준 9)는 3.5의 92213과 원인이 같다. PowerShell이 시작할 때 실행 정책 확인용 임시 스크립트를 만든다. SYSTEM의 임시 폴더는 C:\\Windows\\SystemTemp라서 \"Windows 루트 폴더\" 규칙에 걸렸다."
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "이 PC에서는 하루 30건쯤 난다. 작업이 실제로 무엇을 했는지는 이 경보로 알 수 없다. Sysmon 1의 CommandLine을 본다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    }
+  ]
+}

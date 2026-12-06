@@ -1,0 +1,36 @@
+[
+  {
+    "id": "win-persist-run-fields",
+    "title": "Sysmon 13 세 필드",
+    "instruction": "C04-14 출력과 C04-15로 찾은 Sysmon 13의 Image · TargetObject · Details를 적으세요. TargetObject의 SID 끝 번호가 어느 계정의 것인지 적으세요.",
+    "source_pages": [
+      110,
+      111
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "Run 값 기록"
+  },
+  {
+    "id": "win-persist-run-alerts",
+    "title": "92302와 92041",
+    "instruction": "Q04-05 결과의 두 경보에서 rule.id · rule.level · 근거 이벤트를 적으세요. 어느 경보가 실제로 일어난 일을 설명하는지, 수준이 높은 쪽을 어떻게 판단했는지 근거를 쓰세요.",
+    "source_pages": [
+      112,
+      113
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "경보 판단"
+  }
+]

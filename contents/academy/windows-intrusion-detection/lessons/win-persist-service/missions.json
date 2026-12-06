@@ -1,0 +1,37 @@
+[
+  {
+    "id": "win-persist-baseline",
+    "title": "기준값",
+    "instruction": "C04-01 · C04-02 · C04-03의 출력에서 세 서비스 상태, 두 감사 하위 범주의 값, Run 키의 값 목록을 노트에 적으세요. 4.6 원상복구에서 이 값과 비교합니다.",
+    "source_pages": [
+      100,
+      101
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "기준값"
+  },
+  {
+    "id": "win-persist-service-events",
+    "title": "7045와 4697",
+    "instruction": "C04-06의 START_TYPE · SERVICE_START_NAME · STATE와 C04-07의 RecordId 두 줄을 붙이세요. 실행할 계정과 등록한 계정을 각각 어느 기록의 어느 칸에서 읽었는지 적고, 4697이 Discover에 없는 이유를 적으세요.",
+    "source_pages": [
+      102,
+      103,
+      104
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "서비스 기록과 판단"
+  }
+]

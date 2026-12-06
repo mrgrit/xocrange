@@ -1,0 +1,37 @@
+[
+  {
+    "id": "win-persist-task-xml",
+    "title": "작업 XML",
+    "instruction": "C04-10 출력에서 Author · UserId · 트리거 · Command · Arguments를 표로 적으세요. C04-11의 LastTaskResult 두 값과 그 뜻을 적으세요.",
+    "source_pages": [
+      105,
+      106
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "작업 정의와 실행 결과"
+  },
+  {
+    "id": "win-persist-task-run",
+    "title": "등록과 실행 구분",
+    "instruction": "4698의 RecordId와 작업이 실행한 PowerShell의 Sysmon 1 RecordId · User · ParentCommandLine을 적으세요. 등록 근거와 실행 근거가 각각 무엇인지, 92205가 실행 근거가 될 수 없는 이유를 적으세요.",
+    "source_pages": [
+      107,
+      108,
+      109
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "등록 · 실행 판단"
+  }
+]

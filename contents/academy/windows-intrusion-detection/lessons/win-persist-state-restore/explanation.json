@@ -1,0 +1,365 @@
+{
+  "title": "4.5  현재 상태 확인 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "이벤트는 바뀐 순간의 기록이다. 지금 그 항목이 남아 있는지는 따로 조회해야 한다. 등록 뒤에 누가 지웠거나 바꿨을 수 있다."
+    },
+    {
+      "type": "p",
+      "text": "REV01은 osquery로 현재 상태를 조회했다. osquery는 운영체제 정보를 SQL 표처럼 읽는 도구이다. Core의 Windows 실습 PC에는 osquery가 설치되어 있지 않다."
+    },
+    {
+      "type": "command",
+      "id": "C04-16",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Test-Path 'C:\\Program Files\\osquery'\nSelect-String -Path 'C:\\Program Files (x86)\\ossec-agent\\ossec.log' `\n  -SimpleMatch 'osquery' | Select-Object -Last 1",
+      "purpose": "osquery 설치 여부와 Wazuh 에이전트의 osquery 모듈 상태를 확인한다.",
+      "syntax": "Select-String -SimpleMatch는 글자 그대로 찾는다. 에이전트 로그에서 osquery가 들어간 마지막 줄을 본다. 줄 끝의 백틱(`)은 다음 줄까지 한 명령이라는 뜻이다.",
+      "result": "False와 wazuh-modulesd:osquery: INFO: Module disabled. Exiting...이 나온다."
+    },
+    {
+      "type": "p",
+      "text": "에이전트 설정에는 osquery 모듈 항목이 있지만 disabled이고, 실행 파일도 없다. 그래서 Discover에 osquery 결과가 오지 않는다. 이 장에서는 PowerShell로 현재 상태를 조회한다."
+    },
+    {
+      "type": "command",
+      "id": "C04-17",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-CimInstance Win32_Service -Filter \"Name='book2_ch04_svc'\" |\n  Format-List Name,PathName,StartMode,StartName,State",
+      "purpose": "서비스의 현재 구성과 상태를 조회한다.",
+      "syntax": "Get-CimInstance는 WMI 클래스의 객체를 읽는다. Win32_Service는 서비스 목록이다. -Filter의 조건은 WMI 질의 문법이며 값은 작은따옴표로 묶는다.",
+      "result": "PathName 경로, StartMode Manual, StartName LocalSystem, State Stopped이다."
+    },
+    {
+      "type": "command",
+      "id": "C04-18",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-ScheduledTask -TaskName book2_ch04_task |\n  Format-List TaskName,State,@{n='Execute';e={$_.Actions.Execute}},\n  @{n='UserId';e={$_.Principal.UserId}}",
+      "purpose": "예약 작업의 현재 상태, 실행할 프로그램, 실행 계정을 조회한다.",
+      "syntax": "@{n=…;e={…}}는 계산 속성이다. n은 열 이름, e는 값을 만드는 식이다. $_는 지금 처리하는 작업 객체이다.",
+      "result": "State Ready, Execute powershell.exe, UserId SYSTEM이다."
+    },
+    {
+      "type": "command",
+      "id": "C04-19",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run |\n  Format-List book2_ch04_run",
+      "purpose": "Run 값의 현재 데이터를 조회한다.",
+      "syntax": "Get-ItemProperty는 레지스트리 키의 값을 읽는다. PowerShell에서는 HKCU 뒤에 콜론(:)을 붙인다.",
+      "result": "book2_ch04_run : C:\\Windows\\Temp\\book2_ch04_missing.exe가 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter04/layers.png",
+      "caption": "도식 4-3. 세 항목의 등록 기록, 실행 기록, 현재 상태.",
+      "width_mm": 127,
+      "asset": "b3502b4a9a14ad609bd920bb353912063c3cd549c7f1c2eb0e616d0f8ed6168c.png"
+    },
+    {
+      "type": "p",
+      "text": "도식 4-3은 이 장에서 본 기록을 한 표로 모은 것이다. 서비스는 등록만 되었고 실행 기록이 없다. 예약 작업은 등록과 실행이 모두 있다. Run 값은 등록만 있고 실행은 다음 로그온 때이다. 조사 메모에는 세 열을 따로 쓴다."
+    },
+    {
+      "type": "h",
+      "text": "이번 실습의 경보 한눈에 보기"
+    },
+    {
+      "type": "p",
+      "text": "Discover의 시간 범위를 실습한 10분으로 좁히고 이 장의 규칙 여섯 개를 한 번에 찾는다. 시간 범위는 오른쪽 위 날짜를 눌러 Absolute로 바꾼다."
+    },
+    {
+      "type": "command",
+      "id": "Q04-06",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and rule.id:(\"61138\" or \"92307\"\n  or \"60228\" or \"92205\" or \"92302\" or \"92041\")",
+      "purpose": "이 장의 실습이 만든 경보를 모두 본다.",
+      "syntax": "괄호 안의 or로 규칙 ID 여섯 개를 고른다.",
+      "result": "여섯 건이 나온다. 24시간 범위로 두면 92205가 섞여 수십 건이 된다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter04/discover-ch4-alerts.png",
+      "caption": "화면 4-15. 4장 실습의 경보 여섯 건(시간 범위 22:50~23:00).",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "c1f53e5e91c40253543d32071a0a1fcc5523ebfa763c6740e96a7c02a17c94ec.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "동작",
+        "경보가 된 기록",
+        "경보가 없는 기록"
+      ],
+      "rows": [
+        [
+          "서비스 등록",
+          "7045 → 61138(5) · Sysmon 13 ImagePath → 92307(3)",
+          "4697 · Sysmon 1 sc.exe"
+        ],
+        [
+          "예약 작업 등록 · 실행",
+          "4698 → 60228(4) · Sysmon 11 → 92205(9)",
+          "Sysmon 1 schtasks.exe · powershell.exe"
+        ],
+        [
+          "Run 값 추가",
+          "Sysmon 13 → 92302(6) · Sysmon 1 → 92041(10)",
+          "Sysmon 12 CreateKey"
+        ]
+      ],
+      "widths": [
+        30,
+        56,
+        41
+      ]
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "상태 조회는 조회한 순간만 본다. 두 조회 사이에 만들어졌다 지워진 항목은 보이지 않는다. 반대로 이벤트만 보면 지금 남아 있는지 알 수 없다. 둘을 함께 쓴다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "4.6  원상복구"
+    },
+    {
+      "type": "p",
+      "text": "이 장에서 만든 서비스, 예약 작업, Run 값을 지우고 감사 정책을 4.1의 값으로 되돌린다. 지우기 전에 대상이 이 장에서 만든 그대로인지 다시 확인한다. 이벤트 로그는 지우지 않는다."
+    },
+    {
+      "type": "command",
+      "id": "C04-20",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "sc.exe qc book2_ch04_svc\nschtasks.exe /query /tn book2_ch04_task /fo LIST\nreg.exe query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v book2_ch04_run",
+      "purpose": "지울 대상 세 개를 다시 확인한다.",
+      "syntax": "/fo LIST는 목록 형식으로 출력한다.",
+      "result": "서비스 경로가 C04-06과 같고, 작업이 Ready이고, Run 값의 데이터가 C04-14와 같다. 다르면 지우지 말고 바뀐 원인부터 조사한다."
+    },
+    {
+      "type": "command",
+      "id": "C04-21",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "sc.exe delete book2_ch04_svc\nschtasks.exe /delete /tn book2_ch04_task /f\nreg.exe delete HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v book2_ch04_run /f",
+      "purpose": "서비스, 작업, Run 값을 지운다.",
+      "syntax": "/f는 확인 질문 없이 지운다. reg.exe delete에 /v를 꼭 넣는다. 빠뜨리면 Run 키 전체를 지운다.",
+      "result": "[SC] DeleteService SUCCESS, SUCCESS: The scheduled task \"book2_ch04_task\" was successfully deleted., The operation completed successfully.가 차례로 나온다."
+    },
+    {
+      "type": "command",
+      "id": "C04-22",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "sc.exe query book2_ch04_svc\nschtasks.exe /query /tn book2_ch04_task\nreg.exe query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v book2_ch04_run",
+      "purpose": "세 항목이 없는지 확인한다.",
+      "syntax": "C04-03과 같은 조회이다.",
+      "result": "서비스는 1060, 작업은 ERROR: The system cannot find the file specified., 값은 ERROR: The system was unable to find the specified registry key or value.이다."
+    },
+    {
+      "type": "command",
+      "id": "C04-23",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-WinEvent -FilterHashtable @{ LogName='Security'; Id=4699; StartTime=$start } |\n  Format-Table TimeCreated,Id,RecordId -AutoSize\nGet-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Sysmon/Operational';\n  Id=12; StartTime=$start } | Where-Object Message -like '*book2_ch04*' |\n  Format-Table TimeCreated,Id,RecordId -AutoSize",
+      "purpose": "삭제가 남긴 기록을 확인한다.",
+      "syntax": "4699는 예약 작업 삭제이다. Sysmon 12는 레지스트리 키나 값의 생성 · 삭제이다.",
+      "result": "4699 한 건과 Sysmon 12 여러 건이 나온다. 아래 표와 같다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "기록",
+        "내용",
+        "Wazuh"
+      ],
+      "rows": [
+        [
+          "Security 4699",
+          "\\book2_ch04_task 삭제 · Docker 0x38EB0",
+          "경보 없음 · archives에만"
+        ],
+        [
+          "Sysmon 12 DeleteKey",
+          "services.exe · …\\Services\\book2_ch04_svc",
+          "경보 없음"
+        ],
+        [
+          "Sysmon 12 DeleteKey",
+          "svchost.exe · …\\TaskCache\\Tree\\book2_ch04_task",
+          "경보 없음"
+        ],
+        [
+          "Sysmon 12 DeleteValue",
+          "reg.exe · …\\Run\\book2_ch04_run",
+          "경보 없음"
+        ]
+      ],
+      "widths": [
+        34,
+        57,
+        36
+      ]
+    },
+    {
+      "type": "p",
+      "text": "서비스 삭제는 System과 Security 로그에 기록을 남기지 않았다. Sysmon 12의 DeleteKey가 유일한 근거이다. 삭제는 등록보다 기록이 적다. 침입자가 흔적을 지운 뒤라면 등록 기록과 지금 없다는 사실을 함께 적는다."
+    },
+    {
+      "type": "command",
+      "id": "C04-24",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "auditpol.exe /set /subcategory:'{0CCE9211-69AE-11D9-BED3-505054503030}' /success:disable\nauditpol.exe /set /subcategory:'{0CCE9227-69AE-11D9-BED3-505054503030}' /success:disable",
+      "purpose": "C04-04에서 켠 성공 감사를 끈다.",
+      "syntax": "/success:disable은 성공 감사를 끈다.",
+      "result": "The command was successfully executed.가 두 번 나온다. 4719 두 건과 60112 경보 두 건이 남는다."
+    },
+    {
+      "type": "command",
+      "id": "C04-25",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "auditpol.exe /get /subcategory:'{0CCE9211-69AE-11D9-BED3-505054503030}',\n  '{0CCE9227-69AE-11D9-BED3-505054503030}'\nGet-Service WazuhSvc,Sysmon64 | Format-Table Name,Status\nGet-MpComputerStatus | Format-List RealTimeProtectionEnabled,IsTamperProtected",
+      "purpose": "감사 정책, 센서, Defender가 기준값과 같은지 확인한다.",
+      "syntax": "첫 명령은 C04-02와 같다. Get-MpComputerStatus는 Defender의 상태를 출력한다.",
+      "result": "두 하위 범주가 No Auditing, 두 서비스가 Running, Defender 두 값이 True이다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "점검 항목",
+        "확인"
+      ],
+      "rows": [
+        [
+          "book2_ch04_svc 서비스 없음(1060)",
+          ""
+        ],
+        [
+          "book2_ch04_task 작업 없음",
+          ""
+        ],
+        [
+          "Run 값 book2_ch04_run 없음 · OneDrive · Edge 값은 그대로",
+          ""
+        ],
+        [
+          "감사 정책 두 하위 범주 = No Auditing",
+          ""
+        ],
+        [
+          "WazuhSvc · Sysmon64 Running",
+          ""
+        ],
+        [
+          "Defender 실시간 보호 · 변조 방지 True",
+          ""
+        ]
+      ],
+      "widths": [
+        90,
+        37
+      ]
+    },
+    {
+      "type": "h",
+      "text": "4장 정리"
+    },
+    {
+      "type": "h",
+      "text": "핵심 정리"
+    },
+    {
+      "type": "list",
+      "items": [
+        "서비스 등록은 System 7045와 Security 4697로 남는다. 7045는 항상 남고 61138(수준 5) 경보가 된다. 4697은 감사 정책이 켜져 있어야 남고, 등록한 계정과 Logon ID가 있지만 경보가 되지 않는다.",
+        "7045의 Service Account와 4698의 UserId는 실행할 계정이다. 등록한 계정은 4697 · 4698의 Subject에 있다.",
+        "예약 작업은 4698의 작업 XML에서 트리거, 실행 계정, 명령을 함께 읽는다. 실행은 4698이 아니라 Sysmon 1(부모 Schedule 서비스)로 확인한다.",
+        "Run 값의 Sysmon 13은 누가(Image) 어디에(TargetObject) 무엇을(Details) 썼는지 보여 준다. Details의 프로그램이 실행되었다는 뜻이 아니다.",
+        "92205(수준 9)와 92041(수준 10)은 실습의 정상 동작에도 났다. 수준이 아니라 필드로 판단한다.",
+        "등록 기록, 실행 기록, 현재 상태는 다른 사실이다. Core의 실습 PC에는 osquery가 없으므로 현재 상태는 PowerShell로 조회한다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "7045의 Service Account가 LocalSystem이다. 이 서비스가 SYSTEM 권한으로 실행되었다고 할 수 있는가?",
+        "Discover에서 4697이 검색되지 않는다. 이 PC에서 서비스 등록이 없었다고 할 수 있는가?",
+        "4698의 작업 XML에서 Author가 Docker, UserId가 S-1-5-18이다. 작업은 어느 계정으로 실행되는가?",
+        "Sysmon 13의 Image가 reg.exe이고 Details가 C:\\Users\\Public\\a.exe이다. a.exe가 실행되었는가?",
+        "92041(수준 10)이 92302(수준 6)보다 높다. 어느 경보가 이번 동작을 더 정확히 설명하는가?",
+        "서비스를 지운 뒤 Security와 System 로그에 아무 기록이 없다. 삭제를 무엇으로 확인하는가?"
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제 해설"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "할 수 없다. LocalSystem은 시작될 때 쓸 계정이다. 이번 서비스는 STOPPED, 1077(시작한 적 없음)이었다. 실행은 서비스 시작 기록과 Sysmon 1로 확인한다.",
+        "할 수 없다. 4697은 기본 규칙이 없어 경보가 되지 않는다. archives에서 찾고, 7045와 61138도 본다. 감사 정책이 꺼져 있으면 4697은 Windows에도 남지 않는다.",
+        "S-1-5-18, 즉 SYSTEM으로 실행된다. Author는 등록한 계정이다.",
+        "알 수 없다. Sysmon 13은 값을 쓴 기록이다. a.exe의 실행은 그 사용자의 다음 로그온 뒤 Sysmon 1에서 Image가 a.exe인 기록으로 확인한다.",
+        "92302이다. reg.exe로 다음 로그온 때 실행할 값을 바꿨다는 설명이 동작과 맞다. 92041은 명령 줄의 글자 모양으로 판단한 오탐이었다.",
+        "Sysmon 12 DeleteKey(services.exe, …\\Services\\<이름>)와 sc.exe query의 1060으로 확인한다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "더 읽을거리"
+    },
+    {
+      "type": "p",
+      "text": "4697과 4698 필드 설명이다. Subject와 서비스 · 작업의 실행 계정을 구분한다."
+    },
+    {
+      "type": "p",
+      "text": "[Microsoft Learn · 4697(S): A service was installed in the system](https://learn.microsoft.com/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4697)"
+    },
+    {
+      "type": "p",
+      "text": "[Microsoft Learn · 4698(S): A scheduled task was created](https://learn.microsoft.com/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4698)"
+    },
+    {
+      "type": "p",
+      "text": "sc.exe create의 옵션이다. binPath=와 start=의 값 앞 공백 규칙을 확인한다."
+    },
+    {
+      "type": "p",
+      "text": "[Microsoft Learn · sc.exe create](https://learn.microsoft.com/windows-server/administration/windows-commands/sc-create)"
+    },
+    {
+      "type": "p",
+      "text": "Sysmon 이벤트 12 · 13의 필드 설명이다."
+    },
+    {
+      "type": "p",
+      "text": "[Microsoft Learn · Sysmon](https://learn.microsoft.com/sysinternals/downloads/sysmon)"
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter04.json",
+    "section_index": 5,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "4.5",
+      "4.6",
+      "4장 정리"
+    ]
+  }
+}

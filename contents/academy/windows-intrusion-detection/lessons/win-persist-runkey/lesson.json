@@ -1,0 +1,166 @@
+{
+  "id": "win-persist-runkey",
+  "title": "Run 값과 Sysmon 13",
+  "source_pages": [
+    110,
+    113
+  ],
+  "slides": [
+    {
+      "page": 110,
+      "title": "Run 값 추가",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Run 값 추가"
+        },
+        {
+          "type": "p",
+          "text": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run 아래의 값은 그 사용자가 로그온할 때 실행할 명령이다. OneDrive와 Edge도 이 자리를 쓰므로 침입자의 값이 섞여도 눈에 잘 띄지 않는다."
+        },
+        {
+          "type": "command",
+          "id": "C04-13",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Run 키에 없는 파일을 가리키는 값을 추가한다.",
+          "text": "reg.exe add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v book2_ch04_run /t REG_SZ /d C:\\Windows\\Temp\\book2_ch04_missing.exe",
+          "result": "The operation completed successfully.가 나온다."
+        },
+        {
+          "type": "command",
+          "id": "C04-14",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "추가한 값을 다시 읽는다.",
+          "text": "reg.exe query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v book2_ch04_run",
+          "result": "book2_ch04_run    REG_SZ    C:\\Windows\\Temp\\book2_ch04_missing.exe가 나온다."
+        },
+        {
+          "type": "p",
+          "text": "이 값은 Docker가 다음에 로그온할 때 실행된다. 이 실습에서는 로그오프하지 않으므로 실행되지 않는다."
+        }
+      ]
+    },
+    {
+      "page": 111,
+      "title": "Sysmon 13 읽기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Sysmon 13 읽기"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter04/ev-sysmon13-run.png",
+          "caption": "화면 4-11. Sysmon 13 · Run 값 설정.",
+          "asset": "e3ef85bee3e7fcd99e0c2f3723885b84a17873aa2c957dc638fa862d18d86f6d.png"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter04/registry.png",
+          "caption": "도식 4-2. Sysmon 13의 세 필드.",
+          "asset": "a9ca9df0b05d762dbea225af918d8b1e0d221dce598e0bdcf3d32e437362c056.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "필드",
+            "읽는 법"
+          ],
+          "rows": [
+            [
+              "Image",
+              "값을 쓴 프로세스(reg.exe)"
+            ],
+            [
+              "TargetObject",
+              "HKU\\<사용자 SID>\\…\\Run\\book2_ch04_run. HKCU는 HKU\\SID로 남는다"
+            ],
+            [
+              "Details",
+              "저장된 명령. 실행되었다는 뜻이 아니다"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "C04-15",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Run 값 설정 기록을 PowerShell로 찾는다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Sysmon/Operational';\n  Id=13; StartTime=$start } | Where-Object Message -like '*book2_ch04_run*' |\n  Format-List TimeCreated,RecordId,Message",
+          "result": "한 건이 나온다. 책의 실행에서는 22502였다."
+        }
+      ]
+    },
+    {
+      "page": 112,
+      "title": "Discover의 두 경보",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Discover의 두 경보"
+        },
+        {
+          "type": "command",
+          "id": "Q04-05",
+          "where": "독자 PC · Discover",
+          "purpose": "Run 값 추가 때 난 경보 두 가지를 찾는다.",
+          "text": "agent.name:\"office-win01\" and rule.id:(\"92302\" or \"92041\")",
+          "result": "같은 초에 두 건이 나온다. 92302(수준 6)와 92041(수준 10)이다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter04/discover-run.png",
+          "caption": "화면 4-12. Run 값 추가 때의 두 경보.",
+          "asset": "14c14c1dde5648951a9ab663d3011a15f723f5059a47e817f500f5de864d441c.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "규칙",
+            "수준",
+            "근거 기록",
+            "내용"
+          ],
+          "rows": [
+            [
+              "92302",
+              "6",
+              "Sysmon 13",
+              "reg.exe로 다음 로그온 실행 항목 변경"
+            ],
+            [
+              "92041",
+              "10",
+              "Sysmon 1",
+              "명령 줄에 Base64 비슷한 값"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 113,
+      "title": "수준보다 필드",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "수준보다 필드"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter04/discover-92041-fields.png",
+          "caption": "화면 4-14. 92041 · Sysmon 1의 필드.",
+          "asset": "e62d5a4fc051e0d2b59e9423da01ce94761ee080fdc31386353fa57c5b60a53e.png"
+        },
+        {
+          "type": "p",
+          "text": "92041이 더 높지만 오탐이다. 규칙은 reg.exe add 명령 줄의 경로 모양만 보고 Base64라고 판단했다. 92302가 무엇을 했는지 정확히 설명한다. 3.5와 같이 수준보다 필드를 본다."
+        },
+        {
+          "type": "p",
+          "text": "Sysmon 13의 ProcessGuid로 같은 프로세스의 Sysmon 1을 찾으면 부모 프로세스와 전체 명령 줄이 나온다."
+        }
+      ]
+    }
+  ]
+}
