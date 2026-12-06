@@ -1,0 +1,36 @@
+[
+  {
+    "id": "win-outage-baseline",
+    "title": "연결 · 대응 설정 기록",
+    "instruction": "C10-01~C10-04의 출력을 붙이세요. 프로세스가 죽었을 때 자동으로 다시 시작되는지, 어떤 경보가 나면 자동 차단이 실행되는지 쓰세요.",
+    "source_pages": [
+      204,
+      205
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "기준값"
+  },
+  {
+    "id": "win-outage-gap",
+    "title": "멈춘 동안의 기록 찾기",
+    "instruction": "C10-07의 RecordId, Q10-01의 506 · 503 시각, Q10-02의 결과를 적으세요. 멈춘 동안 생긴 기록이 Wazuh에 있는지, 없다면 어디서 찾는지 쓰세요.",
+    "source_pages": [
+      206,
+      207
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "수집 빈칸"
+  }
+]

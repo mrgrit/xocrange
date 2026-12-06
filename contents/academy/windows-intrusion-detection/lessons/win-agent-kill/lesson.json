@@ -1,0 +1,141 @@
+{
+  "id": "win-agent-kill",
+  "title": "비정상 종료와 504",
+  "source_pages": [
+    208,
+    210
+  ],
+  "slides": [
+    {
+      "page": 208,
+      "title": "프로세스 강제 종료",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "프로세스 강제 종료"
+        },
+        {
+          "type": "command",
+          "id": "C10-10",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "에이전트 프로세스를 강제로 끝내고 서비스 관리자의 기록을 본다.",
+          "text": "$k10 = Get-Date\nStop-Process -Name wazuh-agent -Force\nStart-Sleep 3\nGet-Service WazuhSvc | Format-Table Name,Status\nGet-WinEvent -FilterHashtable @{ LogName='System'; ProviderName='Service Control Manager'; StartTime=$k10 } |\n  Format-Table Id,RecordId,TimeCreated,Message -AutoSize -Wrap",
+          "result": "Stopped와 7034 한 줄이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "WazuhSvc Stopped\n\n7034      637 12/7/2026 5:41:28 AM The Wazuh service terminated unexpectedly.  It has done this 1 time(s)."
+        },
+        {
+          "type": "command",
+          "id": "C10-11",
+          "where": "siem 컨테이너 · 셸",
+          "purpose": "siem 컨테이너 셸에서 상태를 본다. 1분마다 다시 실행한다.",
+          "text": "/var/ossec/bin/agent_control -i 002 | grep -E 'Status|Last keep'",
+          "result": "처음에는 Active가 나온다."
+        },
+        {
+          "type": "code",
+          "text": "   Status:     Active\n   Last keep alive:     1796589683"
+        },
+        {
+          "type": "p",
+          "text": "에이전트가 죽었는데도 Manager는 Active라고 한다. 책의 실행에서는 06:06까지 30초마다 확인한 결과가 모두 Active였다."
+        }
+      ]
+    },
+    {
+      "page": 209,
+      "title": "504 · 약 28분 뒤",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "504 · 약 28분 뒤"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter10/agents-disconnected.png",
+          "caption": "화면 10-3. 에이전트 목록 · office-win01 Disconnected.",
+          "asset": "befae2fd2a191758286280ee13ecdaccce17ce05b025f2880799ec31bc665844.png"
+        },
+        {
+          "type": "command",
+          "id": "Q10-03",
+          "where": "독자 PC · Discover",
+          "purpose": "끊김 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and rule.id:504",
+          "result": "한 건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter10/discover-504.png",
+          "caption": "화면 10-4. 504 · Wazuh agent disconnected.",
+          "asset": "8f56d758a5d780ea80dd424fcfb954a0578287a4985d31b607c399747848e39e.png"
+        },
+        {
+          "type": "p",
+          "text": "504는 06:09:59에 났다. 죽은 지 약 28분 30초이다. 수준 3이라 눈에 띄지 않는다."
+        }
+      ]
+    },
+    {
+      "page": 210,
+      "title": "정상 중지와 비정상 종료",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "정상 중지와 비정상 종료"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter10/outage.png",
+          "caption": "도식 10-2. 정상 중지와 비정상 종료.",
+          "asset": "f846c40b49fb51654f9b33c90360e05096077411f68c49a6fa855b8c4af49008.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "정상 중지",
+            "비정상 종료"
+          ],
+          "rows": [
+            [
+              "방법",
+              "Stop-Service",
+              "Stop-Process -Force"
+            ],
+            [
+              "System 로그",
+              "남지 않음(7036 없음)",
+              "7034"
+            ],
+            [
+              "Wazuh 경보",
+              "506 · 2초 뒤",
+              "504 · 약 28분 뒤"
+            ],
+            [
+              "Manager 상태",
+              "바로 Disconnected",
+              "그동안 Active"
+            ],
+            [
+              "멈춘 동안 기록",
+              "수집 안 됨",
+              "수집 안 됨"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "C10-12",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "에이전트를 다시 시작한다.",
+          "text": "Start-Service WazuhSvc\nGet-Service WazuhSvc | Format-Table Name,Status",
+          "result": "Running이 나온다. 잠시 뒤 503이 난다."
+        }
+      ]
+    }
+  ]
+}

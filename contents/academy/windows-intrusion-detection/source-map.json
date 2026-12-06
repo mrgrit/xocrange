@@ -2,11 +2,11 @@
   "schema_version": "xoc.content-source/0.1.0",
   "approved_slide_range": [
     1,
-    202
+    217
   ],
   "slides_source": "manuscript REV02에서 줄여 쓴 강의 페이지(contents/scripts/book2_chapterNN.py)",
   "manuscript_repository": "https://github.com/mrgrit/hack_ir_with_wazuh_book_2",
-  "manuscript_commit": "a89ef9924cccf06851057963504f2f11258c279d",
+  "manuscript_commit": "07e1e24d761ad6d2227f58ea38f2d7bfc4585184",
   "manuscript_directory": "manuscript/REV02",
   "lessons": [
     {
@@ -572,6 +572,59 @@
           "9.5",
           "9.6",
           "9장 정리"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-agent-stop",
+      "slides": [
+        203,
+        207
+      ],
+      "explanation": {
+        "file": "volume02-chapter10.json",
+        "section_index": 0,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "10장",
+          "10.1",
+          "10.2"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-agent-kill",
+      "slides": [
+        208,
+        210
+      ],
+      "explanation": {
+        "file": "volume02-chapter10.json",
+        "section_index": 3,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "10.3"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-active-response",
+      "slides": [
+        211,
+        217
+      ],
+      "explanation": {
+        "file": "volume02-chapter10.json",
+        "section_index": 4,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "10.4",
+          "10.5",
+          "10.6",
+          "10장 정리"
         ]
       }
     }

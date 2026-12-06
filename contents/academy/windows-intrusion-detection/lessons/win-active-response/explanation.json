@@ -1,0 +1,448 @@
+{
+  "title": "10.4  자동 대응 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "2장에서 연 공격 단말로 office-pc01의 SSH(10.20.30.1:2222)에 없는 계정으로 로그인을 반복한다. 먼저 office-pc01의 방화벽 규칙을 본다. Core VM 터미널에서 office-pc01 컨테이너 셸로 들어간다."
+    },
+    {
+      "type": "command",
+      "id": "C10-13",
+      "where": "Core VM · ccc 터미널",
+      "text": "sudo docker exec -it \\\n  xoc-core-security-path-office-pc-1 /bin/bash",
+      "purpose": "office-pc01 컨테이너의 셸로 들어간다.",
+      "syntax": "C01-02와 같은 형식이다. 컨테이너 이름만 다르다.",
+      "result": "프롬프트가 root@office-pc01로 바뀐다."
+    },
+    {
+      "type": "command",
+      "id": "C10-14",
+      "where": "office-pc01 컨테이너 · 셸",
+      "text": "iptables -S INPUT",
+      "purpose": "들어오는 연결의 방화벽 규칙을 본다.",
+      "syntax": "iptables -S는 규칙을 명령 형식으로 출력한다. INPUT은 이 컴퓨터로 들어오는 패킷이다.",
+      "result": "-P INPUT ACCEPT 한 줄이다."
+    },
+    {
+      "type": "code",
+      "text": "-P INPUT ACCEPT"
+    },
+    {
+      "type": "box",
+      "kind": "predict",
+      "text": [
+        "없는 계정으로 열 번 로그인하면 몇 번째에 차단될까? 차단되면 Hydra는 어떻게 보일까?"
+      ],
+      "title": "먼저 예측하기"
+    },
+    {
+      "type": "command",
+      "id": "C10-15",
+      "where": "공격 단말 · student 셸",
+      "text": "printf '%s\\n' Book2Bad1 Book2Bad2 Book2Bad3 Book2Bad4 Book2Bad5 \\\n  Book2Bad6 Book2Bad7 Book2Bad8 Book2Bad9 Book2Bad10 > pw-ten.txt\ntimeout 120 hydra -l book2_nouser -P pw-ten.txt -t 1 ssh://10.20.30.1:2222",
+      "purpose": "없는 계정 book2_nouser에 틀린 암호 열 개를 넣는다.",
+      "syntax": "2장의 Hydra와 같은 형식이다. ssh://는 SSH 모듈이다. timeout 120은 2분 뒤 끝낸다.",
+      "result": "열 번을 끝내지 못하고 2분 뒤 끝난다."
+    },
+    {
+      "type": "code",
+      "text": "[DATA] attacking ssh://10.20.30.1:2222/\n[STATUS] 6.00 tries/min, 6 tries in 00:01h, 4 to do in 00:01h, 1 active\nThe session file ./hydra.restore was written. Type \"hydra -R\" to resume session."
+    },
+    {
+      "type": "p",
+      "text": "Hydra는 여섯 번을 시도한 뒤 멈췄다. 응답이 오지 않아 기다리다 timeout에 끝났다. 공격 단말에서 office-pc01에 닿는지 본다."
+    },
+    {
+      "type": "command",
+      "id": "C10-16",
+      "where": "공격 단말 · student 셸",
+      "text": "timeout 5 bash -c '</dev/tcp/10.20.30.1/2222'; echo $?",
+      "purpose": "SSH 포트에 TCP 연결이 되는지 본다.",
+      "syntax": "bash의 /dev/tcp/주소/포트는 그 포트로 TCP 연결을 연다. timeout 5는 5초 뒤 끝내고 124를 돌려준다. 0이면 연결됐다는 뜻이다.",
+      "result": "124가 나온다."
+    },
+    {
+      "type": "code",
+      "text": "124"
+    },
+    {
+      "type": "command",
+      "id": "C10-17",
+      "where": "office-pc01 컨테이너 · 셸",
+      "text": "iptables -S INPUT\nsed -n 's/^\\(.\\{19\\}\\).*\"command\":\"\\([a-z_]*\\)\".*/\\1 \\2/p' /var/ossec/logs/active-responses.log",
+      "purpose": "office-pc01 셸에서 방화벽 규칙과 자동 대응 실행 기록을 본다.",
+      "syntax": "active-responses.log는 에이전트가 자동 대응 스크립트를 실행한 기록이다. sed는 각 줄에서 시각과 command 값만 뽑는다.",
+      "result": "DROP 규칙 한 줄과 add · check_keys · continue가 나온다."
+    },
+    {
+      "type": "code",
+      "text": "-P INPUT ACCEPT\n-A INPUT -s 10.20.30.202/32 -j DROP\n2026/12/06 20:42:02 add\n2026/12/06 20:42:02 check_keys\n2026/12/06 20:42:02 continue"
+    },
+    {
+      "type": "p",
+      "text": "공격 단말의 주소 10.20.30.202가 막혔다. 같은 규칙이 FORWARD에도 들어간다. 시각은 UTC로 05:42:02(KST)이다. add는 차단 요청, check_keys는 같은 주소가 이미 막혀 있는지 묻는 단계, continue는 실제로 막으라는 응답이다."
+    },
+    {
+      "type": "command",
+      "id": "Q10-04",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-pc01\" and rule.id:(5710 or 5712 or 5758)",
+      "purpose": "차단을 일으킨 SSH 경보를 찾는다.",
+      "syntax": "5710은 없는 계정 로그인 시도(수준 5), 5712는 2분 안에 5710이 8번(수준 10), 5758은 한 연결에서 인증 횟수 초과(수준 8)이다.",
+      "result": "11건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter10/discover-ssh-ar.png",
+      "caption": "화면 10-5. 5710 × 9 · 5712 · 5758(office-pc01).",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "e53d53eeb6395e667fce7f28f363cbe7414f099a36282bb0bf53cc58ae534529.png"
+    },
+    {
+      "type": "p",
+      "text": "5710이 05:41:48부터 쌓이고 05:42:02에 5712가 났다. 같은 초에 firewall-drop이 실행됐다. data.srcip는 10.20.30.202이다. fw가 주소를 바꾸지 않고 넘기므로 office-pc01은 공격 단말의 주소를 그대로 본다."
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter10/ar.png",
+      "caption": "도식 10-3. 5712에서 차단까지.",
+      "width_mm": 127,
+      "asset": "8412e7b373cc79451be402ac6d5cf888b42bf095fc5c16b7b48e053578a2aee0.png"
+    },
+    {
+      "type": "p",
+      "text": "3분을 기다린 뒤 다시 본다."
+    },
+    {
+      "type": "command",
+      "id": "C10-18",
+      "where": "공격 단말 · student 셸",
+      "text": "timeout 5 bash -c '</dev/tcp/10.20.30.1/2222'; echo $?",
+      "purpose": "차단이 풀렸는지 본다.",
+      "syntax": "C10-16과 같다.",
+      "result": "0이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "0"
+    },
+    {
+      "type": "p",
+      "text": "office-pc01 셸에서 C10-17을 다시 실행하면 DROP 줄이 없고 마지막에 2026/12/06 20:45:03 delete가 있다. add부터 181초이다. 설정의 180초에 스크립트 실행 시간이 더해진다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "자동 대응에는 Wazuh 경보가 없다. Wazuh는 active-responses.log를 읽으면 651 · 652(차단 · 해제) 경보를 낸다. office-pc01은 이 파일을 수집하지 않는다. 그래서 Discover에서는 5712까지만 보인다. 차단이 실제로 됐는지는 대상 PC의 iptables와 실행 기록으로 확인한다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "5712가 없고 5710만 있으면 2분 안에 여덟 번을 채우지 못한 것이다. Hydra를 다시 실행한다. 124가 아니라 0이 나오면 C10-17의 DROP 줄을 본다. 2장의 SSH 터널이 열려 있으면 차단 동안 터널도 끊긴다."
+    },
+    {
+      "type": "h",
+      "text": "10.5  자동 대응의 위험"
+    },
+    {
+      "type": "p",
+      "text": "자동 대응은 사람이 보기 전에 조치한다. 빠른 대신 잘못 막을 수 있다. 이 실습망의 설정을 기준으로 점검 항목을 정리한다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "이 실습망",
+        "위험",
+        "점검"
+      ],
+      "rows": [
+        [
+          "white_list",
+          "없음(ossec.log: No IP in the white list)",
+          "관리 단말 · 감시 서버도 막힐 수 있다",
+          "막으면 안 되는 주소를 넣는다"
+        ],
+        [
+          "location",
+          "local(경보를 낸 에이전트)",
+          "다른 PC는 같은 주소를 계속 받는다",
+          "all · defined-agent와 비교한다"
+        ],
+        [
+          "timeout",
+          "180초",
+          "풀린 뒤 다시 시도할 수 있다",
+          "반복되면 사람이 판단한다"
+        ],
+        [
+          "출발지 주소",
+          "fw가 바꾸지 않음",
+          "NAT 뒤라면 여러 사용자가 한 주소",
+          "주소를 누가 쓰는지 확인한다"
+        ],
+        [
+          "기록",
+          "active-responses.log 수집 안 함",
+          "차단이 경보로 남지 않는다",
+          "localfile을 추가하면 651 · 652"
+        ]
+      ],
+      "widths": [
+        22,
+        36,
+        36,
+        33
+      ]
+    },
+    {
+      "type": "p",
+      "text": "2장에서 공격 단말은 office-pc01을 거쳐 Windows로 SSH 터널을 열었다. 같은 주소에서 무차별 대입이 일어나면 그 터널도 3분 동안 끊긴다. 업무망이라면 관리자의 정상 연결이 끊긴 것이다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "자동 대응은 규칙 하나와 대상 하나부터 시작한다. 차단 기록을 수집해 경보로 남기고, 차단된 주소를 매일 확인한다. 반복 차단되는 주소는 사람이 판단해 영구 조치한다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "10.6  되돌리기와 경보 한눈에"
+    },
+    {
+      "type": "command",
+      "id": "C10-19",
+      "where": "공격 단말 · student 셸",
+      "text": "rm -f pw-ten.txt hydra.restore\nls",
+      "purpose": "공격 단말에서 이 장에서 만든 파일을 지운다.",
+      "syntax": "rm -f는 파일을 지운다. 없으면 조용히 넘어간다.",
+      "result": "pw-ten.txt와 hydra.restore가 목록에 없다."
+    },
+    {
+      "type": "command",
+      "id": "C10-20",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-Service WazuhSvc,Sysmon64,WinDefend | Format-Table Name,Status\nauditpol /get /subcategory:\"Process Creation\"",
+      "purpose": "Windows 실습 PC의 서비스와 감사 정책을 확인한다.",
+      "syntax": "C10-09에서 되돌린 감사 정책이 No Auditing인지 본다.",
+      "result": "세 서비스 Running과 No Auditing이 나온다."
+    },
+    {
+      "type": "p",
+      "text": "Discover의 시간 범위를 05:39~07:54(KST)로 잡고 이 장의 경보를 모은다."
+    },
+    {
+      "type": "command",
+      "id": "Q10-05",
+      "where": "독자 PC · Discover",
+      "text": "(agent.name:\"office-win01\" and rule.id:(506 or 503 or 504)) or (agent.name:\"office-pc01\" and rule.id:(5712 or 5758))",
+      "purpose": "이 장의 수집 장애 · 자동 대응 경보를 모두 본다.",
+      "syntax": "괄호로 두 조건을 묶고 or로 잇는다.",
+      "result": "6건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter10/discover-ch10-alerts.png",
+      "caption": "화면 10-6. 10장 실습의 경보.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "4f13449a388441d47189298ec44c5a0c75cf34dff275852117885207ac4e84d1.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "시각(KST)",
+        "Wazuh",
+        "수준",
+        "내용"
+      ],
+      "rows": [
+        [
+          "05:40:00",
+          "506",
+          "3",
+          "office-win01 정상 중지"
+        ],
+        [
+          "05:40:22",
+          "503",
+          "3",
+          "다시 시작(4046 수집 안 됨)"
+        ],
+        [
+          "05:42:02",
+          "5712",
+          "10",
+          "office-pc01 SSH 무차별 대입 → firewall-drop"
+        ],
+        [
+          "05:42:06",
+          "5758",
+          "8",
+          "인증 횟수 초과"
+        ],
+        [
+          "06:09:59",
+          "504",
+          "3",
+          "office-win01 끊김(약 28분 뒤)"
+        ],
+        [
+          "07:52:42",
+          "503",
+          "3",
+          "다시 시작(C10-12)"
+        ]
+      ],
+      "widths": [
+        24,
+        20,
+        14,
+        69
+      ]
+    },
+    {
+      "type": "p",
+      "text": "책의 실행에서는 504 뒤 바로 C10-12를 실행하지 못해 503이 07:52:42에 났다. 수집이 끊긴 시간은 506 · 504와 다음 503 사이이다. 그 사이의 Windows 기록은 Wazuh에 없다. 차단은 경보가 아니었다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "점검 항목",
+        "확인"
+      ],
+      "rows": [
+        [
+          "506 · 503 · 504의 시각을 사건 노트에 적었다",
+          ""
+        ],
+        [
+          "4046이 Discover에 없음을 확인했다",
+          ""
+        ],
+        [
+          "firewall-drop add · delete 시각과 DROP 규칙을 적었다",
+          ""
+        ],
+        [
+          "공격 단말에서 0(연결됨)이 나온다",
+          ""
+        ],
+        [
+          "WazuhSvc · Sysmon64 · WinDefend Running, 감사 No Auditing",
+          ""
+        ]
+      ],
+      "widths": [
+        90,
+        37
+      ]
+    },
+    {
+      "type": "h",
+      "text": "10장 정리"
+    },
+    {
+      "type": "h",
+      "text": "핵심 정리"
+    },
+    {
+      "type": "list",
+      "items": [
+        "정상 중지는 506이 바로 나고 Manager가 바로 Disconnected로 본다.",
+        "비정상 종료는 기본값 시간이 지나야 504가 난다. 그동안 Manager는 Active라고 한다.",
+        "에이전트가 멈춘 동안의 Windows 기록은 다시 시작해도 수집되지 않았다. 기록 번호의 빈칸으로 찾는다.",
+        "5712는 firewall-drop을 실행해 출발지 주소를 180초 동안 막는다.",
+        "차단은 경보가 아니다. 대상 PC의 iptables와 active-responses.log로 확인한다.",
+        "자동 대응 전에 white_list · location · timeout · 출발지 주소를 점검한다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "office-win01의 경보가 30분째 없다. Manager 상태는 Active이다. 이 PC는 정상인가?",
+        "506과 503이 22초 간격으로 있다. 그 사이에 무엇을 확인해야 하는가?",
+        "504가 났다. Windows에서 무엇을 찾아 원인을 구분하는가?",
+        "5712가 났다. 출발지가 실제로 막혔는지 어떻게 확인하는가?",
+        "firewall-drop이 관리자의 주소를 막았다. 설정에서 무엇을 고치는가?",
+        "Discover에 651 · 652가 없다. 자동 대응이 실행되지 않은 것인가?"
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제 해설"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "알 수 없다. 비정상 종료 뒤 기본값 시간 동안은 Active로 보인다. agent_control의 Last keep alive가 바뀌는지, Windows에서 WazuhSvc와 7034를 본다.",
+        "그 사이 Windows에 생긴 기록이다. Wazuh에는 없으므로 Get-WinEvent로 같은 시간대의 Security · System · Sysmon 기록을 본다.",
+        "System 로그의 7034(예기치 않게 끝남)를 찾는다. 이 PC에서는 Stop-Service로 멈췄을 때 System 로그에 아무 기록도 남지 않았다. 7034가 없으면 그 시각의 네트워크 · 전원 기록을 본다.",
+        "대상 PC에서 iptables -S와 active-responses.log를 본다. 공격 단말에서 연결 시험으로 확인할 수도 있다.",
+        "white_list에 관리자의 주소를 넣는다. 규칙 · 대상 범위(location)와 timeout도 함께 본다.",
+        "아니다. office-pc01은 active-responses.log를 수집하지 않는다. 대상 PC의 기록을 본다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "더 읽을거리"
+    },
+    {
+      "type": "p",
+      "text": "에이전트 연결 상태와 끊김 판정이다."
+    },
+    {
+      "type": "p",
+      "text": "[Wazuh 문서 · Agent connection](https://documentation.wazuh.com/current/user-manual/agent/agent-management/agent-connection.html)"
+    },
+    {
+      "type": "p",
+      "text": "자동 대응의 설정과 기본 스크립트이다."
+    },
+    {
+      "type": "p",
+      "text": "[Wazuh 문서 · Active Response](https://documentation.wazuh.com/current/user-manual/capabilities/active-response/index.html)"
+    },
+    {
+      "type": "p",
+      "text": "Windows 서비스 관리자의 동작이다."
+    },
+    {
+      "type": "p",
+      "text": "[Microsoft Learn · Service Control Manager events](https://learn.microsoft.com/windows/win32/services/service-control-manager)"
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter10.json",
+    "section_index": 4,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "10.4",
+      "10.5",
+      "10.6",
+      "10장 정리"
+    ]
+  }
+}

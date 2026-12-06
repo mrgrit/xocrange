@@ -1,0 +1,20 @@
+[
+  {
+    "id": "win-outage-kill",
+    "title": "504까지의 시간",
+    "instruction": "C10-10의 7034 한 줄, C10-11을 반복한 시각과 상태, Q10-03의 504 시각을 적으세요. 프로세스가 죽은 시각부터 504까지 몇 분인지 계산하고, 그 시간 동안 놓칠 수 있는 것을 쓰세요.",
+    "source_pages": [
+      208,
+      209,
+      210
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "비정상 종료 기록"
+  }
+]

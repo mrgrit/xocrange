@@ -24,6 +24,7 @@ import book2_chapter06
 import book2_chapter07
 import book2_chapter08
 import book2_chapter09
+import book2_chapter10
 
 ROOT = Path(__file__).resolve().parents[1]
 CID = 'windows-intrusion-detection'
@@ -34,12 +35,13 @@ CHAPTERS = [('volume02-chapter01.json', book2_chapter01), ('volume02-chapter02.j
             ('volume02-chapter06.json', book2_chapter06),
             ('volume02-chapter07.json', book2_chapter07),
             ('volume02-chapter08.json', book2_chapter08),
-            ('volume02-chapter09.json', book2_chapter09)]
+            ('volume02-chapter09.json', book2_chapter09),
+            ('volume02-chapter10.json', book2_chapter10)]
 BOX_TITLE = {'field': '현장 메모', 'predict': '먼저 예측하기', 'blind': '보이지 않는 것'}
 COURSE = {
     'schema_version': 'xoc.academy/0.1.0',
     'id': CID,
-    'version': '0.9.0',
+    'version': '0.10.0',
     'title': 'Windows 침해 탐지와 통합 보안관제',
     'subtitle': 'Wazuh · Windows 이벤트 로그와 Sysmon',
     'description': 'Windows 이벤트 로그부터 Wazuh 경보까지. 원본 기록과 경보를 대조하며 Windows 침해를 탐지합니다.',

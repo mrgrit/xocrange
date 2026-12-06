@@ -1,0 +1,39 @@
+[
+  {
+    "id": "win-ar-block",
+    "title": "차단 확인",
+    "instruction": "C10-15의 [STATUS] 줄, C10-16 · C10-18의 결과, C10-17의 DROP 규칙과 add 시각, Q10-04의 5712 시각을 적으세요. 차단이 일어났다는 것을 Wazuh 경보만으로 알 수 없는 이유를 쓰세요.",
+    "source_pages": [
+      211,
+      212,
+      213,
+      214
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "자동 대응 기록"
+  },
+  {
+    "id": "win-ar-risk",
+    "title": "자동 대응 점검",
+    "instruction": "10.5의 표에서 업무망에 바로 적용할 점검 두 가지를 고르고 이유를 쓰세요. Q10-05의 경보 표와 점검표를 채우세요.",
+    "source_pages": [
+      215,
+      216,
+      217
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "자동 대응 판단"
+  }
+]

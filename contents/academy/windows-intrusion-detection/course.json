@@ -1,7 +1,7 @@
 {
   "schema_version": "xoc.academy/0.1.0",
   "id": "windows-intrusion-detection",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "title": "Windows 침해 탐지와 통합 보안관제",
   "subtitle": "Wazuh · Windows 이벤트 로그와 Sysmon",
   "description": "Windows 이벤트 로그부터 Wazuh 경보까지. 원본 기록과 경보를 대조하며 Windows 침해를 탐지합니다.",
@@ -27,7 +27,7 @@
     "mark": "WIN 11",
     "card": "WINDOWS"
   },
-  "public_pages": 202,
+  "public_pages": 217,
   "lessons": [
     {
       "id": "win-practice-pc",
@@ -346,6 +346,36 @@
       "source_pages": [
         199,
         202
+      ],
+      "missions": 2
+    },
+    {
+      "id": "win-agent-stop",
+      "title": "연결 설정과 정상 중지",
+      "section": "10장 수집 장애와 자동 대응",
+      "source_pages": [
+        203,
+        207
+      ],
+      "missions": 2
+    },
+    {
+      "id": "win-agent-kill",
+      "title": "비정상 종료와 504",
+      "section": "10장 수집 장애와 자동 대응",
+      "source_pages": [
+        208,
+        210
+      ],
+      "missions": 1
+    },
+    {
+      "id": "win-active-response",
+      "title": "자동 대응과 그 위험",
+      "section": "10장 수집 장애와 자동 대응",
+      "source_pages": [
+        211,
+        217
       ],
       "missions": 2
     }
@@ -889,6 +919,19 @@
         166
       ]
     },
+    "4f13449a388441d47189298ec44c5a0c75cf34dff275852117885207ac4e84d1.png": {
+      "sha256": "4f13449a388441d47189298ec44c5a0c75cf34dff275852117885207ac4e84d1",
+      "bytes": 232181,
+      "source_pages": [
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217
+      ]
+    },
     "5059cce4c51f7ef9d07f6731cb7e58c832280ad97655b7ccc67e0a3f9af66086.png": {
       "sha256": "5059cce4c51f7ef9d07f6731cb7e58c832280ad97655b7ccc67e0a3f9af66086",
       "bytes": 74491,
@@ -1325,6 +1368,17 @@
         166
       ]
     },
+    "79fffcccd52473dc18c78af38cb2a4c3c770b1bbe608370bdfd38c1f4ccb0822.png": {
+      "sha256": "79fffcccd52473dc18c78af38cb2a4c3c770b1bbe608370bdfd38c1f4ccb0822",
+      "bytes": 47937,
+      "source_pages": [
+        203,
+        204,
+        205,
+        206,
+        207
+      ]
+    },
     "7a71acabcb327d9ee83bdd61f5bf2227bbbad9e8cf1193dfa3b5be62075eb412.png": {
       "sha256": "7a71acabcb327d9ee83bdd61f5bf2227bbbad9e8cf1193dfa3b5be62075eb412",
       "bytes": 160163,
@@ -1478,6 +1532,19 @@
         129
       ]
     },
+    "8412e7b373cc79451be402ac6d5cf888b42bf095fc5c16b7b48e053578a2aee0.png": {
+      "sha256": "8412e7b373cc79451be402ac6d5cf888b42bf095fc5c16b7b48e053578a2aee0",
+      "bytes": 72808,
+      "source_pages": [
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217
+      ]
+    },
     "842c6b854b7696f418ef8c1712e4ca3d84f342b4a472c11c2ceeb2e7ab36ce61.png": {
       "sha256": "842c6b854b7696f418ef8c1712e4ca3d84f342b4a472c11c2ceeb2e7ab36ce61",
       "bytes": 65700,
@@ -1570,6 +1637,15 @@
         154,
         155,
         156
+      ]
+    },
+    "8f56d758a5d780ea80dd424fcfb954a0578287a4985d31b607c399747848e39e.png": {
+      "sha256": "8f56d758a5d780ea80dd424fcfb954a0578287a4985d31b607c399747848e39e",
+      "bytes": 151210,
+      "source_pages": [
+        208,
+        209,
+        210
       ]
     },
     "91c2ca13b10e91525033e11eea63364a6b95a58004c44667907054a02b4704e8.png": {
@@ -1892,6 +1968,17 @@
         156
       ]
     },
+    "b066db55ffa74786b8de662a209230d802c85925ecac81f4d2639fc6265ac5ce.png": {
+      "sha256": "b066db55ffa74786b8de662a209230d802c85925ecac81f4d2639fc6265ac5ce",
+      "bytes": 170042,
+      "source_pages": [
+        203,
+        204,
+        205,
+        206,
+        207
+      ]
+    },
     "b13b343a2348f4ab28571f6f079bcc393a8ae9ee0eb3b9e1952a3a8c9c66f3ea.png": {
       "sha256": "b13b343a2348f4ab28571f6f079bcc393a8ae9ee0eb3b9e1952a3a8c9c66f3ea",
       "bytes": 63504,
@@ -1975,6 +2062,17 @@
         184
       ]
     },
+    "bbd0545cdb8496f3c0bdb865d33b18db48dad9be86118cbc2ae5ea01751d3109.png": {
+      "sha256": "bbd0545cdb8496f3c0bdb865d33b18db48dad9be86118cbc2ae5ea01751d3109",
+      "bytes": 193561,
+      "source_pages": [
+        203,
+        204,
+        205,
+        206,
+        207
+      ]
+    },
     "bc0d5f2f6b2340e8d7c283caa6c59aff27ee8a6f54a81878eac3ce4e71a590e2.png": {
       "sha256": "bc0d5f2f6b2340e8d7c283caa6c59aff27ee8a6f54a81878eac3ce4e71a590e2",
       "bytes": 128804,
@@ -2042,6 +2140,15 @@
         138,
         139,
         140
+      ]
+    },
+    "befae2fd2a191758286280ee13ecdaccce17ce05b025f2880799ec31bc665844.png": {
+      "sha256": "befae2fd2a191758286280ee13ecdaccce17ce05b025f2880799ec31bc665844",
+      "bytes": 140453,
+      "source_pages": [
+        208,
+        209,
+        210
       ]
     },
     "c1f53e5e91c40253543d32071a0a1fcc5523ebfa763c6740e96a7c02a17c94ec.png": {
@@ -2419,6 +2526,19 @@
         80
       ]
     },
+    "e53d53eeb6395e667fce7f28f363cbe7414f099a36282bb0bf53cc58ae534529.png": {
+      "sha256": "e53d53eeb6395e667fce7f28f363cbe7414f099a36282bb0bf53cc58ae534529",
+      "bytes": 281314,
+      "source_pages": [
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217
+      ]
+    },
     "e62d5a4fc051e0d2b59e9423da01ce94761ee080fdc31386353fa57c5b60a53e.png": {
       "sha256": "e62d5a4fc051e0d2b59e9423da01ce94761ee080fdc31386353fa57c5b60a53e",
       "bytes": 70846,
@@ -2539,6 +2659,15 @@
         142,
         143,
         144
+      ]
+    },
+    "f846c40b49fb51654f9b33c90360e05096077411f68c49a6fa855b8c4af49008.png": {
+      "sha256": "f846c40b49fb51654f9b33c90360e05096077411f68c49a6fa855b8c4af49008",
+      "bytes": 65137,
+      "source_pages": [
+        208,
+        209,
+        210
       ]
     },
     "fcfae0672bd0eb9397ae1f9303cd7c69df3de63f8a7444bec3e4d64d7d84d9cc.png": {
