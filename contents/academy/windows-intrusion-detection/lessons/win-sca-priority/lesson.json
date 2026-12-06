@@ -1,0 +1,218 @@
+{
+  "id": "win-sca-priority",
+  "title": "우선순위 · 되돌리기 · 경보",
+  "source_pages": [
+    185,
+    188
+  ],
+  "slides": [
+    {
+      "page": 185,
+      "title": "우선순위",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "우선순위"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "지금 상태",
+            "비용",
+            "순위"
+          ],
+          "rows": [
+            [
+              "보안 업데이트",
+              "9월 13일 이후 없음",
+              "재부팅 · 호환성",
+              "1"
+            ],
+            [
+              "Defender 서명",
+              "445일 지남",
+              "업데이트 경로",
+              "1"
+            ],
+            [
+              "프로세스 감사",
+              "No Auditing",
+              "기록 증가",
+              "2"
+            ],
+            [
+              "Security 로그 크기",
+              "20MB",
+              "디스크",
+              "2"
+            ],
+            [
+              "PowerShell Transcription",
+              "꺼짐",
+              "파일 관리",
+              "3"
+            ],
+            [
+              "LSASS UEFI 잠금",
+              "켬(값 2)",
+              "되돌리기 어려움",
+              "3"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "업데이트와 서명은 SCA 점수에 없지만 가장 먼저이다. 프로세스 감사와 로그 크기는 함께 고친다."
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "업무망에서는 그룹 정책(GPO)으로 배포하고 변경 기록을 남긴다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 186,
+      "title": "되돌리기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "되돌리기"
+        },
+        {
+          "type": "command",
+          "id": "C08-12",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "프로세스 생성 감사를 끄고 명령줄 값을 지운 뒤 에이전트를 다시 시작한다.",
+          "text": "auditpol /set /subcategory:\"Process Creation\" /success:disable\nRemove-ItemProperty -Path $k -Name ProcessCreationIncludeCmdLine_Enabled\nauditpol /get /subcategory:\"Process Creation\"\nRestart-Service WazuhSvc",
+          "result": "No Auditing이 나온다."
+        },
+        {
+          "type": "p",
+          "text": "1분 뒤 26144 · 26222가 Failed로 돌아가고 124 · 349가 된다. SCA 경보는 19011(passed → failed, 수준 9)이다."
+        },
+        {
+          "type": "p",
+          "text": "SCA 경보는 결과가 바뀐 항목에서만 난다. 계속 실패인 항목은 검사마다 경보를 내지 않는다."
+        }
+      ]
+    },
+    {
+      "page": 187,
+      "title": "경보 한눈에",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "경보 한눈에"
+        },
+        {
+          "type": "command",
+          "id": "Q08-03",
+          "where": "독자 PC · Discover",
+          "purpose": "감사 정책 변경과 SCA 결과 변경 경보를 모두 본다.",
+          "text": "agent.name:\"office-win01\" and rule.id:(60112 or 19010 or 19011)",
+          "result": "여섯 건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter08/discover-sca-change.png",
+          "caption": "화면 8-10. 8장 실습의 설정 변경 경보 여섯 건.",
+          "asset": "c4d4e55d77e51fb0a0546c0dfa91a21ef878399ba19377a22aa7383454679a0f.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "시각(KST)",
+            "Wazuh",
+            "수준",
+            "내용"
+          ],
+          "rows": [
+            [
+              "04:11:45",
+              "60112",
+              "8",
+              "Success added"
+            ],
+            [
+              "04:12:19 · 21",
+              "19010",
+              "3",
+              "failed → passed"
+            ],
+            [
+              "04:17:17",
+              "60112",
+              "8",
+              "Success removed"
+            ],
+            [
+              "04:17:45 · 47",
+              "19011",
+              "9",
+              "passed → failed"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "60112 Success removed와 19011이 함께 나오면 누군가 기록을 줄인 것이다."
+        }
+      ]
+    },
+    {
+      "page": 188,
+      "title": "8장 정리",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "8장 정리"
+        },
+        {
+          "type": "table",
+          "head": [
+            "점검 항목",
+            "직접 기록"
+          ],
+          "rows": [
+            [
+              "OS 빌드 · 업데이트 · 서명 날짜를 적음",
+              ""
+            ],
+            [
+              "SCA Passed · Failed · Score를 적음",
+              ""
+            ],
+            [
+              "4719 · 4688 기록 번호를 적음",
+              ""
+            ],
+            [
+              "auditpol Process Creation No Auditing",
+              ""
+            ],
+            [
+              "26144 · 26222 Failed(124 · 349)",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "취약점은 OS 빌드와 업데이트 목록으로 먼저 본다.",
+            "SCA는 설정만 본다. 업데이트와 서명 날짜는 따로 본다.",
+            "앞 장의 조사에 필요한 기록을 남기는 항목부터 고른다.",
+            "고친 결과는 새 기록과 재검사로 확인한다.",
+            "SCA 경보는 결과가 바뀐 항목에서만 난다."
+          ]
+        }
+      ]
+    }
+  ]
+}

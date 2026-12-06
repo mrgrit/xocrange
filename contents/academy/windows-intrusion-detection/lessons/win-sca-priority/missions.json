@@ -1,0 +1,36 @@
+[
+  {
+    "id": "win-sca-rank",
+    "title": "우선순위 정하기",
+    "instruction": "8.5의 표에 없는 실패 항목 하나를 대시보드에서 골라 지금 상태 · 고치면 · 비용 · 순위를 같은 형식으로 쓰세요.",
+    "source_pages": [
+      185
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "우선순위 판단"
+  },
+  {
+    "id": "win-sca-restore",
+    "title": "되돌리기와 경보 확인",
+    "instruction": "C08-12의 출력, 되돌린 뒤 Passed · Failed, Q08-03의 여섯 건(시각 · 규칙 · 수준)을 적고 점검표를 채우세요.",
+    "source_pages": [
+      186,
+      187,
+      188
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "되돌리기와 경보"
+  }
+]

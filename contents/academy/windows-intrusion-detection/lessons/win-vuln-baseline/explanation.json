@@ -1,0 +1,269 @@
+{
+  "title": "8장  취약점과 보안 설정의 우선순위 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "5장부터 7장까지는 침입의 기록을 찾았다. 이 장에서는 반대로 PC의 약한 곳을 먼저 찾는다. 업데이트가 빠졌는지, 보안 설정이 권장값과 다른지 본다."
+    },
+    {
+      "type": "p",
+      "text": "Wazuh에는 두 기능이 있다. 취약점 탐지(Vulnerability Detection)는 설치된 프로그램과 업데이트를 CVE 목록과 비교한다. 보안 설정 점검(SCA, Security Configuration Assessment)은 설정을 CIS 벤치마크와 비교한다. 이 실습망은 인터넷이 없어서 취약점 탐지를 쓰지 않는다. SCA 결과와 PC의 기록으로 무엇을 먼저 고칠지 정한다. 그리고 한 항목을 실제로 고쳐 기록과 재점검으로 확인한 뒤 되돌린다."
+    },
+    {
+      "type": "h",
+      "text": "학습 목표"
+    },
+    {
+      "type": "list",
+      "items": [
+        "Windows의 OS 빌드, 업데이트 목록, Defender 서명 날짜를 확인한다.",
+        "Core에서 취약점 탐지가 꺼진 이유를 설정 파일로 확인한다.",
+        "SCA 결과에서 앞 장의 탐지와 관련된 실패 항목을 고른다.",
+        "설정을 하나 고치고 새 기록(4688)과 SCA 재점검(19010)으로 확인한다.",
+        "항목마다 영향과 비용을 따져 우선순위를 정한다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter08/roadmap.png",
+      "caption": "도식 8-1. 8장 학습 순서.",
+      "width_mm": 127,
+      "asset": "f39d017f83129bdec0d80760abdacd4aea04e40a0e6351b52013d495fec010eb.png"
+    },
+    {
+      "type": "h",
+      "text": "준비와 완료 기준"
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "내용"
+      ],
+      "rows": [
+        [
+          "실행 위치",
+          "Windows 실습 PC의 관리자 PowerShell과 이벤트 뷰어, siem 컨테이너 셸, 독자 PC의 Wazuh 대시보드와 Discover"
+        ],
+        [
+          "선행 조건",
+          "7장을 마쳤다. Core가 xocrange-core-20261206-b295564 이상이다."
+        ],
+        [
+          "소요 시간",
+          "약 40분"
+        ],
+        [
+          "완료 기준",
+          "8.7의 점검표를 모두 확인한다."
+        ],
+        [
+          "결과가 다를 때",
+          "각 절의 \"결과가 다를 때\"와 부록 B를 따른다."
+        ]
+      ],
+      "widths": [
+        29,
+        98
+      ]
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "이 장은 Windows의 감사 정책과 레지스트리 값 하나를 바꾼다. 8.6에서 원래대로 되돌린다. 업무용 PC에서는 변경 관리 절차 없이 바꾸지 않는다. Defender는 켠 채로 둔다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "8.1  기준값"
+    },
+    {
+      "type": "p",
+      "text": "1장 1.6과 같이 관리자 PowerShell을 연다. 먼저 OS와 업데이트 상태를 적는다. 취약점은 대부분 이 두 값으로 정해진다."
+    },
+    {
+      "type": "command",
+      "id": "C08-01",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-ComputerInfo -Property OsName,OSDisplayVersion,OsBuildNumber,OsInstallDate,OsLastBootUpTime | Format-List\nGet-HotFix | Sort-Object InstalledOn | Format-Table HotFixID,Description,InstalledOn -AutoSize",
+      "purpose": "OS 버전과 설치된 업데이트를 확인한다.",
+      "syntax": "Get-ComputerInfo는 OS 정보를 출력한다. Get-HotFix는 설치된 업데이트(KB)의 목록이다. Description의 Security Update는 보안 업데이트이다.",
+      "result": "아래와 같다. 날짜는 PC마다 다르다."
+    },
+    {
+      "type": "code",
+      "text": "OsName           : Microsoft Windows 11 Enterprise Evaluation\nOSDisplayVersion : 26H2\nOsBuildNumber    : 26300\nOsInstallDate    : 12/5/2026 10:35:51 PM\nOsLastBootUpTime : 12/6/2026 9:26:58 PM\n\nHotFixID  Description     InstalledOn\n--------  -----------     -----------\nKB5129195 Security Update 9/13/2026 12:00:00 AM\nKB5124007 Security Update 9/13/2026 12:00:00 AM\nKB5126052 Update          9/13/2026 12:00:00 AM\nKB5121794 Update          9/13/2026 12:00:00 AM"
+    },
+    {
+      "type": "p",
+      "text": "업데이트 네 건이 모두 9월 13일이다. 이 PC는 설치 이미지에 들어 있던 업데이트만 있고 그 뒤로는 받지 않았다. 인터넷이 없는 실습망이기 때문이다. 업무용 PC라면 석 달 동안 보안 업데이트가 없는 것이 첫 번째 발견 사항이다."
+    },
+    {
+      "type": "command",
+      "id": "C08-02",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-MpComputerStatus | Format-List AMProductVersion,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,AntivirusSignatureAge",
+      "purpose": "Defender의 엔진 버전과 서명 날짜를 확인한다.",
+      "syntax": "서명(signature)은 Defender가 악성코드를 알아보는 데 쓰는 정의 파일이다. AntivirusSignatureAge는 서명이 몇 일 지났는지이다.",
+      "result": "아래와 같다."
+    },
+    {
+      "type": "code",
+      "text": "AMProductVersion              : 4.18.25080.5\nAntivirusSignatureVersion     : 1.437.1.0\nAntivirusSignatureLastUpdated : 9/17/2025 11:08:41 AM\nAntivirusSignatureAge         : 445"
+    },
+    {
+      "type": "p",
+      "text": "서명이 445일 지났다. 7장의 EICAR처럼 오래된 시험 파일은 잡지만, 그 뒤에 나온 악성코드는 잡지 못할 수 있다. 실시간 보호가 켜져 있다는 것과 최신 위협을 잡는다는 것은 다른 이야기이다."
+    },
+    {
+      "type": "h",
+      "text": "Core의 취약점 탐지"
+    },
+    {
+      "type": "p",
+      "text": "C01-02로 siem 컨테이너 셸에 들어가 Manager 설정을 본다."
+    },
+    {
+      "type": "command",
+      "id": "C08-03",
+      "where": "siem 컨테이너 · 셸",
+      "text": "grep -n '<vulnerability-detection>' /var/ossec/etc/ossec.conf\nexit",
+      "purpose": "Manager의 취약점 탐지 설정을 확인한다.",
+      "syntax": "vulnerability-detection은 에이전트가 보낸 프로그램 · 업데이트 목록을 CVE 정보와 비교하는 기능이다. CVE 정보는 인터넷에서 내려받는다.",
+      "result": "아래 한 줄이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "23:  <vulnerability-detection><enabled>no</enabled></vulnerability-detection>"
+    },
+    {
+      "type": "p",
+      "text": "Core는 인터넷이 없는 실습망에 설치하므로 취약점 탐지를 끈 상태로 배포한다. 그래서 대시보드의 Vulnerability Detection 화면에는 결과가 없다. 이 장에서는 위의 업데이트 목록을 사람이 보고, 설정은 SCA로 본다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "취약점 탐지를 켜도 CVE 정보를 받을 수 없으면 결과가 비어 있다. 결과가 없다는 것이 취약점이 없다는 뜻은 아니다. 업무망에서는 CVE 정보를 받을 수 있는지부터 확인한다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "Get-HotFix 목록이 더 길면 그 PC는 업데이트를 받은 것이다. 그대로 적는다. AntivirusSignatureAge는 날마다 1씩 늘어난다."
+    },
+    {
+      "type": "h",
+      "text": "8.2  SCA 점검 결과"
+    },
+    {
+      "type": "p",
+      "text": "SCA는 에이전트가 정해진 점검표(정책 파일)를 읽어 PC의 설정을 검사하는 기능이다. 검사 결과는 Manager로 가서 대시보드에 나온다."
+    },
+    {
+      "type": "command",
+      "id": "C08-04",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-Content 'C:\\Program Files (x86)\\ossec-agent\\ossec.conf' | Select-String -Pattern '<sca>' -Context 0,5 |\n  Select-Object -First 1 | ForEach-Object { $_.Line; $_.Context.PostContext }\nGet-ChildItem 'C:\\Program Files (x86)\\ossec-agent\\ruleset\\sca' | Format-Table Name,Length",
+      "purpose": "에이전트의 SCA 설정과 정책 파일을 확인한다.",
+      "syntax": "scan_on_start는 에이전트가 시작할 때 검사한다는 뜻이다. interval은 검사 간격이다. 정책 파일은 ruleset\\sca 폴더에 있다.",
+      "result": "아래와 같다."
+    },
+    {
+      "type": "code",
+      "text": "  <sca>\n    <enabled>yes</enabled>\n    <scan_on_start>yes</scan_on_start>\n    <interval>12h</interval>\n    <skip_nfs>yes</skip_nfs>\n  </sca>\n\nName                      Length\n----                      ------\ncis_win11_enterprise.yml 1160666"
+    },
+    {
+      "type": "p",
+      "text": "정책은 CIS Microsoft Windows 11 Enterprise Benchmark v3.0.0 하나이다. 12시간마다, 그리고 에이전트가 시작할 때마다 검사한다."
+    },
+    {
+      "type": "p",
+      "text": "독자 PC의 Wazuh 대시보드에서 메뉴 → Configuration Assessment를 열고 에이전트 office-win01을 고른다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter08/sca-overview.png",
+      "caption": "화면 8-1. office-win01의 SCA 결과.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "9e34f05a1c64f4b04030fd6711ae1938650a6cfa71b829a3a591387370a137c1.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "값",
+        "책의 실행",
+        "뜻"
+      ],
+      "rows": [
+        [
+          "Passed",
+          "124",
+          "권장값과 같다"
+        ],
+        [
+          "Failed",
+          "349",
+          "권장값과 다르다"
+        ],
+        [
+          "Not applicable",
+          "9",
+          "이 PC에 해당하지 않는다"
+        ],
+        [
+          "Score",
+          "26%",
+          "Passed ÷ (Passed + Failed)"
+        ]
+      ],
+      "widths": [
+        30,
+        25,
+        72
+      ]
+    },
+    {
+      "type": "p",
+      "text": "점검 항목은 482개이고 349개가 실패이다. 점수는 26%이다. CIS 벤치마크는 회사 PC를 단단하게 잠그는 기준이라 기본 설치 상태의 PC는 대부분 실패한다. 349개를 모두 고치는 것은 이 장의 목표가 아니다. 앞 장의 조사에 영향을 주는 항목을 먼저 고른다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "SCA는 설정을 본다. 업데이트가 빠졌는지, Defender 서명이 오래됐는지는 보지 않는다. 8.1의 445일 지난 서명은 SCA 점수에 나타나지 않는다. 점수가 높아도 8.1의 확인은 따로 한다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "Configuration Assessment에 결과가 없으면 에이전트가 아직 검사를 마치지 않았다. 몇 분 뒤 Refresh를 누른다. 숫자는 PC 상태에 따라 몇 개 다를 수 있다."
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter08.json",
+    "section_index": 0,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "8장",
+      "8.1",
+      "8.2"
+    ]
+  }
+}

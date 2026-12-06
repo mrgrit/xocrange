@@ -1,0 +1,347 @@
+{
+  "title": "8.5  우선순위 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "고칠 항목은 영향과 비용으로 고른다. 영향은 고치면 무엇을 막거나 기록하게 되는지이다. 비용은 기록량, 업무 영향, 되돌리기 어려움이다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "지금 상태",
+        "고치면",
+        "비용",
+        "순위"
+      ],
+      "rows": [
+        [
+          "보안 업데이트",
+          "9월 13일 이후 없음",
+          "알려진 취약점 제거",
+          "재부팅 · 호환성 확인",
+          "1"
+        ],
+        [
+          "Defender 서명",
+          "445일 지남",
+          "최신 악성코드 탐지",
+          "없음(업데이트 경로 필요)",
+          "1"
+        ],
+        [
+          "26144 · 26222 프로세스 감사",
+          "No Auditing",
+          "Security 4688로 프로세스 추적",
+          "기록 증가",
+          "2"
+        ],
+        [
+          "26376 Security 로그 크기",
+          "20MB",
+          "기록 보존 기간 증가",
+          "디스크",
+          "2"
+        ],
+        [
+          "26461 PowerShell Transcription",
+          "꺼짐",
+          "명령 입출력 기록",
+          "파일 관리",
+          "3"
+        ],
+        [
+          "26270 LSASS 보호(UEFI 잠금)",
+          "켬(값 2)",
+          "되돌리기 어렵게 잠금",
+          "되돌리기 어려움",
+          "3"
+        ]
+      ],
+      "widths": [
+        34,
+        24,
+        28,
+        28,
+        13
+      ]
+    },
+    {
+      "type": "p",
+      "text": "업데이트와 서명은 SCA 점수에 없지만 가장 먼저이다. 다음은 앞 장의 조사에 필요한 기록을 남기는 설정이다. 프로세스 감사와 로그 크기는 함께 고친다. 하나만 고치면 기록이 늘어 오래된 기록이 더 빨리 사라진다. LSASS는 이미 보호가 켜져 있으므로 뒤로 미룬다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "업무망에서는 SCA 실패 항목을 하나씩 바로 고치지 않는다. 그룹 정책(GPO)으로 한 번에 배포하고 변경 기록을 남긴다. 실습 PC에서 레지스트리를 직접 바꾼 것은 기록이 어떻게 바뀌는지 보기 위해서이다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "8.6  되돌리기"
+    },
+    {
+      "type": "p",
+      "text": "이 장에서 바꾼 두 값을 원래대로 돌린다. 감사 정책 키(Audit)는 처음부터 있었으므로 값만 지운다."
+    },
+    {
+      "type": "command",
+      "id": "C08-12",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "auditpol /set /subcategory:\"Process Creation\" /success:disable\nRemove-ItemProperty -Path $k -Name ProcessCreationIncludeCmdLine_Enabled\nauditpol /get /subcategory:\"Process Creation\"\nRestart-Service WazuhSvc",
+      "purpose": "프로세스 생성 감사를 끄고 명령줄 값을 지운 뒤 에이전트를 다시 시작한다.",
+      "syntax": "/success:disable은 성공 기록을 끈다. Remove-ItemProperty는 값 하나를 지운다.",
+      "result": "No Auditing이 나온다."
+    },
+    {
+      "type": "p",
+      "text": "1분 뒤 Configuration Assessment에서 Process Creation을 검색하면 두 항목이 Failed로 돌아간다. 결과는 Passed 124, Failed 349로 8.2와 같다. 이때 SCA 경보는 19011(passed에서 failed로, 수준 9)이다. Security에는 Success removed의 4719가 남는다. 감사를 켜 둔 6분 동안 남은 4688 97건은 지우지 않으므로 그대로 있다."
+    },
+    {
+      "type": "p",
+      "text": "SCA 경보는 결과가 바뀐 항목에서만 난다. 계속 실패인 349개는 검사할 때마다 경보를 내지 않는다. 검사마다 나는 것은 점수 요약 19005(30% 미만, 수준 9) 한 건이다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "Remove-ItemProperty가 값이 없다는 오류를 내면 이미 지워진 것이다. auditpol /get이 Success이면 C08-12의 /success:disable을 다시 실행한다."
+    },
+    {
+      "type": "h",
+      "text": "8.7  경보 한눈에"
+    },
+    {
+      "type": "p",
+      "text": "Discover의 시간 범위를 04:11~04:19(KST)로 잡고 이 장의 설정 변경 경보를 모은다."
+    },
+    {
+      "type": "command",
+      "id": "Q08-03",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and rule.id:(60112 or 19010 or 19011)",
+      "purpose": "감사 정책 변경과 SCA 결과 변경 경보를 모두 본다.",
+      "syntax": "60112는 4719, 19010은 failed에서 passed, 19011은 passed에서 failed이다.",
+      "result": "여섯 건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter08/discover-sca-change.png",
+      "caption": "화면 8-10. 8장 실습의 설정 변경 경보 여섯 건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "c4d4e55d77e51fb0a0546c0dfa91a21ef878399ba19377a22aa7383454679a0f.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "시각(KST)",
+        "Wazuh",
+        "수준",
+        "내용"
+      ],
+      "rows": [
+        [
+          "04:11:45",
+          "60112",
+          "8",
+          "4719 3809 · Success added"
+        ],
+        [
+          "04:12:19",
+          "19010",
+          "3",
+          "26144 failed → passed"
+        ],
+        [
+          "04:12:21",
+          "19010",
+          "3",
+          "26222 failed → passed"
+        ],
+        [
+          "04:17:17",
+          "60112",
+          "8",
+          "4719 3927 · Success removed"
+        ],
+        [
+          "04:17:45",
+          "19011",
+          "9",
+          "26144 passed → failed"
+        ],
+        [
+          "04:17:47",
+          "19011",
+          "9",
+          "26222 passed → failed"
+        ]
+      ],
+      "widths": [
+        24,
+        20,
+        14,
+        69
+      ]
+    },
+    {
+      "type": "p",
+      "text": "고친 쪽(19010)은 수준 3이고 나빠진 쪽(19011)은 수준 9이다. 감사를 끈 기록(60112 Success removed)과 19011이 함께 나오면 누군가 기록을 줄인 것이다. 7장의 로그 삭제와 같은 의도로 볼 수 있다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "점검 항목",
+        "확인"
+      ],
+      "rows": [
+        [
+          "OS 빌드, 업데이트 목록, Defender 서명 날짜를 사건 노트에 적었다",
+          ""
+        ],
+        [
+          "SCA Passed · Failed · Score를 적었다",
+          ""
+        ],
+        [
+          "4719 · 4688의 기록 번호를 적었다",
+          ""
+        ],
+        [
+          "auditpol Process Creation No Auditing",
+          ""
+        ],
+        [
+          "ProcessCreationIncludeCmdLine_Enabled 값 없음",
+          ""
+        ],
+        [
+          "SCA 26144 · 26222 Failed(124 · 349)",
+          ""
+        ]
+      ],
+      "widths": [
+        90,
+        37
+      ]
+    },
+    {
+      "type": "h",
+      "text": "8장 정리"
+    },
+    {
+      "type": "h",
+      "text": "핵심 정리"
+    },
+    {
+      "type": "list",
+      "items": [
+        "취약점은 OS 빌드와 업데이트 목록으로 먼저 본다. 이 실습망은 인터넷이 없어 Wazuh 취약점 탐지를 끈 상태이다.",
+        "SCA는 설정을 CIS 벤치마크와 비교한다. 업데이트와 Defender 서명 날짜는 보지 않는다.",
+        "실패 항목 중 앞 장의 조사에 필요한 기록을 남기는 것부터 고른다. 실패라도 실제 값을 확인한다(RunAsPPL 2).",
+        "고친 결과는 새 기록(4719 · 4688)과 SCA 재점검(19010)으로 확인한다.",
+        "감사를 켜면 기록과 경보가 늘어난다. SCA 검사 자체도 경보를 만든다. 로그 크기를 함께 고친다.",
+        "SCA 경보는 결과가 바뀐 항목에서만 난다. passed에서 failed로 바뀐 19011은 수준 9이다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "Vulnerability Detection 화면에 결과가 없다. 이 PC에 취약점이 없다고 보고해도 되는가?",
+        "SCA 점수가 26%에서 27%로 올랐다. 무엇을 고쳤는지 어떻게 확인하는가?",
+        "26270(LSASS 보호)이 실패이다. LSASS 보호가 꺼져 있다고 보고해도 되는가?",
+        "프로세스 생성 감사를 켠 뒤 Security 로그가 이틀 만에 가득 찼다. 무엇을 함께 고쳐야 했는가?",
+        "수준 9의 92205 경보가 12시간마다 한 번씩 몰려서 난다. 무엇부터 확인하는가?",
+        "19011 경보와 60112(Success removed)가 같은 분에 났다. 무엇을 의심하는가?"
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제 해설"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "안 된다. 이 실습망은 취약점 탐지가 꺼져 있고 CVE 정보도 받을 수 없다. Get-HotFix로 업데이트 날짜를 보고 판단한다.",
+        "Discover에서 19010을 찾는다. data.sca.check.id와 제목으로 바뀐 항목을 알 수 있다. Windows에서는 4719나 해당 레지스트리 값을 확인한다.",
+        "안 된다. RunAsPPL이 2이면 보호는 켜져 있고 UEFI 잠금만 없다. CIS는 값 1을 요구한다.",
+        "Security 로그 최대 크기(26376)이다. 기록이 늘어나는 만큼 크기를 늘리거나 Core로 보내는 기록을 확인한다.",
+        "부모 프로세스가 wazuh-agent.exe인지, 같은 시각에 SCA 요약 19005가 났는지 본다. 그렇다면 SCA 검사의 동작이다.",
+        "누군가 감사 정책을 끄고 기록을 줄였다. 4719의 계정과 ClientProcessId를 보고, Sysmon 1에서 auditpol 실행을 찾는다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "더 읽을거리"
+    },
+    {
+      "type": "p",
+      "text": "Wazuh SCA의 동작과 정책 파일 형식이다."
+    },
+    {
+      "type": "p",
+      "text": "[Wazuh 문서 · Security Configuration Assessment](https://documentation.wazuh.com/current/user-manual/capabilities/sec-config-assessment/index.html)"
+    },
+    {
+      "type": "p",
+      "text": "Wazuh 취약점 탐지의 동작과 필요한 정보이다."
+    },
+    {
+      "type": "p",
+      "text": "[Wazuh 문서 · Vulnerability detection](https://documentation.wazuh.com/current/user-manual/capabilities/vulnerability-detection/index.html)"
+    },
+    {
+      "type": "p",
+      "text": "4688과 명령줄 기록 설정이다."
+    },
+    {
+      "type": "p",
+      "text": "[Microsoft Learn · Command line process auditing](https://learn.microsoft.com/windows-server/identity/ad-ds/manage/component-updates/command-line-process-auditing)"
+    },
+    {
+      "type": "p",
+      "text": "LSASS 보호(RunAsPPL)의 값과 UEFI 잠금이다."
+    },
+    {
+      "type": "p",
+      "text": "[Microsoft Learn · Configuring additional LSA protection](https://learn.microsoft.com/windows-server/security/credentials-protection-and-management/configuring-additional-lsa-protection)"
+    },
+    {
+      "type": "p",
+      "text": "감사를 줄이는 동작에 해당하는 MITRE ATT&CK 기법이다."
+    },
+    {
+      "type": "p",
+      "text": "[MITRE ATT&CK · T1562.002 Disable Windows Event Logging](https://attack.mitre.org/techniques/T1562/002/)"
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter08.json",
+    "section_index": 5,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "8.5",
+      "8.6",
+      "8.7",
+      "8장 정리"
+    ]
+  }
+}

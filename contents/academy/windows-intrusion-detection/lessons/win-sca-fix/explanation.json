@@ -1,0 +1,349 @@
+{
+  "title": "8.3  실패 항목과 앞 장의 기록 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "Checks 검색창에 낱말을 넣어 항목을 찾는다. 먼저 5장과 6장에서 쓴 프로세스 실행 기록과 관련된 항목이다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter08/sca-pc-failed.png",
+      "caption": "화면 8-2. Process Creation 검색 · 두 항목 실패.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "64f90a1178363eb8b28245b8a50aea3eb0b373b7ef502982f86253864ce83467.png"
+    },
+    {
+      "type": "p",
+      "text": "26144는 프로세스 생성 감사(Audit Process Creation), 26222는 그 기록에 명령줄을 넣는 설정이다. 둘 다 실패이다. Windows에서 확인한다."
+    },
+    {
+      "type": "command",
+      "id": "C08-05",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "auditpol /get /subcategory:\"Process Creation\"\n(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System\\Audit').ProcessCreationIncludeCmdLine_Enabled\nGet-WinEvent -FilterHashtable @{ LogName='Security'; Id=4688 } -ErrorAction SilentlyContinue | Measure-Object | Format-List Count",
+      "purpose": "프로세스 생성 감사 설정, 명령줄 설정, Security 4688의 수를 본다.",
+      "syntax": "auditpol은 감사 정책 명령이다. 4688은 Security 로그의 프로세스 생성 기록이다. 명령줄 설정 값이 없으면 빈 줄이 나온다.",
+      "result": "No Auditing, 빈 줄, Count 0이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "System audit policy\nCategory/Subcategory                      Setting\nDetailed Tracking\n  Process Creation                        No Auditing\n\nCount : 0"
+    },
+    {
+      "type": "p",
+      "text": "이 PC의 Security 로그에는 프로세스 생성 기록이 없다. 5장과 6장에서 프로세스를 찾을 수 있었던 것은 Sysmon 1 덕분이다. Sysmon이 멈추거나 지워지면 프로세스 실행 기록이 하나도 남지 않는다."
+    },
+    {
+      "type": "p",
+      "text": "다음은 6장의 자격 증명과 관련된 LSASS 항목이다. 검색창에 LSASS를 넣는다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter08/sca-lsass.png",
+      "caption": "화면 8-3. LSASS 검색.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "caedff7950650a0e3366272bba771b83abfc924bbc5601975316a80bb5f370d0.png"
+    },
+    {
+      "type": "command",
+      "id": "C08-06",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa' | Format-List RunAsPPL",
+      "purpose": "LSASS 보호 설정을 확인한다.",
+      "syntax": "RunAsPPL은 LSASS를 보호 프로세스로 실행하는 설정이다. 1은 UEFI 잠금과 함께 켬, 2는 UEFI 잠금 없이 켬이다.",
+      "result": "RunAsPPL : 2가 나온다."
+    },
+    {
+      "type": "p",
+      "text": "26270은 실패이지만 LSASS 보호는 이미 켜져 있다. CIS는 UEFI 잠금(값 1)까지 요구하고 이 PC는 2이다. 실패라는 글자만 보면 보호가 없는 것처럼 보인다. 실제 값을 확인하고 판단한다. 26177(WDigest)은 통과이다. 메모리에 평문 비밀번호를 남기지 않는 설정이다."
+    },
+    {
+      "type": "p",
+      "text": "마지막으로 7장의 로그 크기와 관련된 항목이다. 검색창에 maximum log file size를 넣는다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter08/sca-logsize.png",
+      "caption": "화면 8-4. 로그 최대 크기 항목.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "5895b92f11c0be2f921de05c100d86fb05f05df37b090649e128811e0c9a03ef.png"
+    },
+    {
+      "type": "command",
+      "id": "C08-07",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "(Get-WinEvent -ListLog Security).MaximumSizeInBytes / 1KB\nTest-Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\EventLog\\Security'",
+      "purpose": "Security 로그의 최대 크기(KB)와 정책 키가 있는지 본다.",
+      "syntax": "26376은 정책 레지스트리의 MaxSize 값을 본다. 정책 키가 없으면 실패이다.",
+      "result": "20480과 False가 나온다."
+    },
+    {
+      "type": "p",
+      "text": "Security 로그는 20480KB(20MB)이고 CIS 권장값은 196608KB 이상이다. 7장에서 20MB의 Security 로그에는 3776건이 있었다. 8.4에서 프로세스 생성 감사를 켜면 기록이 크게 늘어 오래된 기록이 더 빨리 덮어쓰인다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "SCA",
+        "항목",
+        "결과",
+        "관련 장"
+      ],
+      "rows": [
+        [
+          "26144",
+          "Audit Process Creation",
+          "failed",
+          "5 · 6장 프로세스"
+        ],
+        [
+          "26222",
+          "Include command line",
+          "failed",
+          "5 · 6장 프로세스"
+        ],
+        [
+          "26460",
+          "Script Block Logging",
+          "passed",
+          "5장 4104"
+        ],
+        [
+          "26270",
+          "LSASS 보호(UEFI 잠금)",
+          "failed",
+          "6장 자격 증명"
+        ],
+        [
+          "26177",
+          "WDigest 인증",
+          "passed",
+          "6장 자격 증명"
+        ],
+        [
+          "26376",
+          "Security 로그 크기",
+          "failed",
+          "7장 로그 보존"
+        ],
+        [
+          "26395",
+          "실시간 보호 끄기 금지",
+          "passed",
+          "7장 Defender"
+        ]
+      ],
+      "widths": [
+        17,
+        46,
+        20,
+        44
+      ]
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "검색 결과가 비면 검색창의 낱말을 영어로 다시 넣는다. 항목 제목은 영어이다."
+    },
+    {
+      "type": "h",
+      "text": "8.4  고치고 다시 점검"
+    },
+    {
+      "type": "box",
+      "kind": "predict",
+      "text": [
+        "프로세스 생성 감사를 켜면 Security 로그에 무엇이 새로 남을까? SCA 결과는 언제 바뀔까? Wazuh 경보는 몇 건 늘어날까?"
+      ],
+      "title": "먼저 예측하기"
+    },
+    {
+      "type": "p",
+      "text": "26144와 26222를 고친다. 바꾸기 전에 시각을 변수에 적어 둔다."
+    },
+    {
+      "type": "command",
+      "id": "C08-08",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "$t8 = Get-Date\n$k = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System\\Audit'\nauditpol /set /subcategory:\"Process Creation\" /success:enable\nNew-ItemProperty -Path $k -Name ProcessCreationIncludeCmdLine_Enabled -Value 1 -PropertyType DWord -Force |\n  Format-List ProcessCreationIncludeCmdLine_Enabled\nauditpol /get /subcategory:\"Process Creation\"",
+      "purpose": "프로세스 생성 감사를 켜고 명령줄 값을 1로 만든다.",
+      "syntax": "/success:enable은 성공한 프로세스 생성을 기록한다. New-ItemProperty -Force는 값이 없으면 만들고 있으면 바꾼다. DWord는 32비트 숫자 값이다.",
+      "result": "값 1과 Process Creation Success가 나온다."
+    },
+    {
+      "type": "code",
+      "text": "The command was successfully executed.\n\nProcessCreationIncludeCmdLine_Enabled : 1\n\nSystem audit policy\nCategory/Subcategory                      Setting\nDetailed Tracking\n  Process Creation                        Success"
+    },
+    {
+      "type": "command",
+      "id": "C08-09",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-WinEvent -FilterHashtable @{ LogName='Security'; Id=4719; StartTime=$t8 } | Format-List TimeCreated,RecordId",
+      "purpose": "감사 정책을 바꾼 기록을 본다.",
+      "syntax": "4719는 시스템 감사 정책이 바뀌었을 때 Security 로그에 남는다.",
+      "result": "한 건이 나온다. 책의 실행에서는 04:11:42, 기록 3809였다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter08/ev-4719.png",
+      "caption": "화면 8-5. Security 4719 · 감사 정책 변경(Success Added).",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "24e6b7a19febd7558ba9d8d2bbec23a6950099d0266d23bd2ff677607809ee18.png"
+    },
+    {
+      "type": "p",
+      "text": "4719에는 바꾼 계정(Docker), 하위 범주(Process Creation), 변경 내용(Success Added)이 있다. 침입자가 감사를 끄면 같은 4719에 Success removed가 남는다. Wazuh에서는 60112(Windows Audit Policy changed, 수준 8)이다."
+    },
+    {
+      "type": "command",
+      "id": "C08-10",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "whoami /user\nStart-Sleep -Seconds 2\nGet-WinEvent -FilterHashtable @{ LogName='Security'; Id=4688; StartTime=$t8 } | Where-Object Message -like '*whoami*' |\n  ForEach-Object {\n    $d = @{}\n    ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }\n    '{0} {1} {2} {3}' -f $_.RecordId,$d.NewProcessId,$d.ParentProcessName,$d.CommandLine\n  }",
+      "purpose": "명령 하나를 실행하고 그 4688을 찾는다.",
+      "syntax": "NewProcessId는 새 프로세스의 번호(16진수), ParentProcessName은 부모, CommandLine은 명령줄이다.",
+      "result": "whoami 결과 뒤에 4688 한 줄이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "3811 0x2178 C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe \"C:\\WINDOWS\\system32\\whoami.exe\" /user"
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter08/ev-4688.png",
+      "caption": "화면 8-6. Security 4688 3811 · 이벤트 속성의 Process Information.",
+      "width_mm": 90,
+      "role": "screenshot",
+      "asset": "dcd4d28da6ee062ef338b3a2fcdaa10e3543e78d2fea1b61169812a61991bb03.png"
+    },
+    {
+      "type": "p",
+      "text": "Security 로그에 프로세스 생성 기록이 생겼다. Creator Process ID 0x21f0은 10진수로 8688, 이 창이다. 명령줄도 들어 있다. 이제 Sysmon이 없어도 Security 로그로 프로세스를 따라갈 수 있다."
+    },
+    {
+      "type": "h",
+      "text": "SCA 재점검"
+    },
+    {
+      "type": "p",
+      "text": "SCA는 12시간마다 검사한다. 에이전트를 다시 시작하면 바로 검사한다(scan_on_start)."
+    },
+    {
+      "type": "command",
+      "id": "C08-11",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Restart-Service WazuhSvc\nGet-Service WazuhSvc | Format-Table Name,Status",
+      "purpose": "에이전트를 다시 시작해 SCA 검사를 바로 실행한다.",
+      "syntax": "WazuhSvc는 Wazuh 에이전트 서비스이다. 다시 시작하면 Manager와 다시 연결하고 SCA 검사를 시작한다.",
+      "result": "Running이 나온다. 약 1분 뒤 검사가 끝난다."
+    },
+    {
+      "type": "p",
+      "text": "1분 뒤 대시보드의 Configuration Assessment에서 Refresh를 누르고 Process Creation을 검색한다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter08/sca-after-pc.png",
+      "caption": "화면 8-7. 재점검 뒤 · 두 항목 통과(126 · 347).",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "cdbb19aa4d12a81869ec19852653f88894b51f9b29ba90ed53e9936690ab74d0.png"
+    },
+    {
+      "type": "p",
+      "text": "두 항목이 Passed로 바뀌었다. Passed 126, Failed 347이다. 점수는 26%로 같다. 항목 두 개는 점수를 거의 움직이지 않는다. 점수가 아니라 고친 항목이 무엇을 기록하게 했는지가 중요하다."
+    },
+    {
+      "type": "h",
+      "text": "고친 뒤의 비용"
+    },
+    {
+      "type": "p",
+      "text": "Discover에서 4688 경보(67027)를 찾는다. 시간 범위는 고친 시각부터 8분이다."
+    },
+    {
+      "type": "command",
+      "id": "Q08-01",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and rule.id:67027",
+      "purpose": "프로세스 생성 경보의 양을 본다.",
+      "syntax": "67027은 Security 4688에서 나는 규칙이다(수준 3).",
+      "result": "책의 실행에서는 96건이 나왔다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter08/discover-4688-volume.png",
+      "caption": "화면 8-8. 4688 경보 96건 · 대부분 SCA 검사 중.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "5419a92294445f4990d3707eb7b2d26a76d542e515fc03ca14c23a55ffc9839b.png"
+    },
+    {
+      "type": "p",
+      "text": "96건 중 79건이 04:12 한 분에 몰렸다. 부모가 wazuh-agent.exe인 auditpol.exe가 27건이다. SCA 검사가 점검 명령을 실행할 때마다 4688이 남은 것이다. 감사를 켜면 Security 로그가 빨리 찬다. 8.3의 로그 크기 항목(26376)을 함께 봐야 하는 이유이다."
+    },
+    {
+      "type": "command",
+      "id": "Q08-02",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and rule.id:(92205 or 92066 or 92021 or 92031)",
+      "purpose": "SCA 검사 중에 난 PowerShell 경보를 본다.",
+      "syntax": "시간 범위는 검사가 돈 1분이다. 이 규칙들은 Sysmon 기록에서 난다.",
+      "result": "책의 실행에서는 30건이 나왔다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter08/discover-sca-noise.png",
+      "caption": "화면 8-9. SCA 검사가 만든 경보 30건(04:17).",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "ba4b29dfa68e7f32c3c39c1c2db5b14ce9a24383b58db5f23906727c5fb952f9.png"
+    },
+    {
+      "type": "p",
+      "text": "SCA는 secedit, net user, auditpol 같은 명령을 SYSTEM 권한으로 실행한다. 그래서 92205(수준 9), 92066, 92021, 92031이 났다. 부모는 C:\\Program Files (x86)\\ossec-agent\\wazuh-agent.exe이다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "수준 9 경보라도 부모가 wazuh-agent.exe이고 시각이 SCA 검사 시각(19005 경보)과 같으면 점검 도구의 동작이다. 반대로 침입자가 같은 명령을 쓰면 부모가 다르다. 부모 프로세스와 시각으로 나눈다. 규칙을 끄지 않는다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter08/fix.png",
+      "caption": "도식 8-2. 고치고 확인하기.",
+      "width_mm": 127,
+      "asset": "c254291e0cd24cc718d343ea043253df0b51e54255b2c749f63f7d02526bf3ff.png"
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "SCA 결과가 바뀌지 않으면 1분 더 기다리고 Refresh를 누른다. 4688이 없으면 auditpol /get에서 Success가 나오는지 다시 본다."
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter08.json",
+    "section_index": 3,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "8.3",
+      "8.4"
+    ]
+  }
+}

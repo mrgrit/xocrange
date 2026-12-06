@@ -1,0 +1,211 @@
+{
+  "id": "win-vuln-baseline",
+  "title": "업데이트 · 서명 · SCA 결과",
+  "source_pages": [
+    174,
+    178
+  ],
+  "slides": [
+    {
+      "page": 174,
+      "title": "8장에서 하는 일",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "8장에서 하는 일"
+        },
+        {
+          "type": "p",
+          "text": "5~7장은 침입의 기록을 찾았다. 이 장은 PC의 약한 곳을 먼저 찾는다. 업데이트와 Defender 서명을 보고, 보안 설정은 SCA(CIS 벤치마크)로 본다."
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "OS 빌드 · 업데이트 · 서명 날짜를 적는다.",
+            "SCA 실패 항목 중 앞 장의 조사와 이어지는 것을 고른다.",
+            "한 항목을 고쳐 4719 · 4688과 재검사로 확인하고 되돌린다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter08/roadmap.png",
+          "caption": "도식 8-1. 8장 학습 순서.",
+          "asset": "f39d017f83129bdec0d80760abdacd4aea04e40a0e6351b52013d495fec010eb.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "내용"
+          ],
+          "rows": [
+            [
+              "실행 위치",
+              "Windows 실습 PC의 관리자 PowerShell과 이벤트 뷰어, siem 컨테이너 셸, 독자 PC의 Wazuh 대시보드와 Discover"
+            ],
+            [
+              "선행 조건",
+              "7장 완료. Core가 xocrange-core-20261206-b295564 이상"
+            ],
+            [
+              "소요 시간",
+              "약 40분"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "감사 정책과 레지스트리 값 하나를 바꾸고 8.6에서 되돌린다. Defender는 켠 채로 둔다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 175,
+      "title": "OS와 업데이트",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "OS와 업데이트"
+        },
+        {
+          "type": "command",
+          "id": "C08-01",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "OS 버전과 설치된 업데이트를 확인한다.",
+          "text": "Get-ComputerInfo -Property OsName,OSDisplayVersion,OsBuildNumber,OsInstallDate,OsLastBootUpTime | Format-List\nGet-HotFix | Sort-Object InstalledOn | Format-Table HotFixID,Description,InstalledOn -AutoSize",
+          "result": "아래와 같다. 날짜는 PC마다 다르다."
+        },
+        {
+          "type": "code",
+          "text": "OsBuildNumber    : 26300\n\nKB5129195 Security Update 9/13/2026\nKB5124007 Security Update 9/13/2026\nKB5126052 Update          9/13/2026\nKB5121794 Update          9/13/2026"
+        },
+        {
+          "type": "p",
+          "text": "업데이트 네 건이 모두 9월 13일이다. 인터넷이 없는 실습망이라 그 뒤로 받지 않았다. 업무용 PC라면 첫 번째 발견 사항이다."
+        }
+      ]
+    },
+    {
+      "page": 176,
+      "title": "Defender 서명",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Defender 서명"
+        },
+        {
+          "type": "command",
+          "id": "C08-02",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Defender의 엔진 버전과 서명 날짜를 확인한다.",
+          "text": "Get-MpComputerStatus | Format-List AMProductVersion,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,AntivirusSignatureAge",
+          "result": "아래와 같다."
+        },
+        {
+          "type": "code",
+          "text": "AntivirusSignatureVersion     : 1.437.1.0\nAntivirusSignatureLastUpdated : 9/17/2025 11:08:41 AM\nAntivirusSignatureAge         : 445"
+        },
+        {
+          "type": "p",
+          "text": "실시간 보호가 켜져 있어도 서명이 445일 지나면 그 뒤에 나온 악성코드는 잡지 못할 수 있다."
+        }
+      ]
+    },
+    {
+      "page": 177,
+      "title": "Core의 취약점 탐지",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Core의 취약점 탐지"
+        },
+        {
+          "type": "command",
+          "id": "C08-03",
+          "where": "siem 컨테이너 · 셸",
+          "purpose": "Manager의 취약점 탐지 설정을 확인한다.",
+          "text": "grep -n '<vulnerability-detection>' /var/ossec/etc/ossec.conf\nexit",
+          "result": "아래 한 줄이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "23:  <vulnerability-detection><enabled>no</enabled></vulnerability-detection>"
+        },
+        {
+          "type": "p",
+          "text": "취약점 탐지는 CVE 정보를 인터넷에서 받는다. Core는 실습망용이라 꺼서 배포한다."
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "결과가 없다는 것이 취약점이 없다는 뜻은 아니다. 업무망에서는 CVE 정보를 받을 수 있는지부터 본다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 178,
+      "title": "SCA 결과",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "SCA 결과"
+        },
+        {
+          "type": "command",
+          "id": "C08-04",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "에이전트의 SCA 설정과 정책 파일을 확인한다.",
+          "text": "Get-Content 'C:\\Program Files (x86)\\ossec-agent\\ossec.conf' | Select-String -Pattern '<sca>' -Context 0,5 |\n  Select-Object -First 1 | ForEach-Object { $_.Line; $_.Context.PostContext }\nGet-ChildItem 'C:\\Program Files (x86)\\ossec-agent\\ruleset\\sca' | Format-Table Name,Length",
+          "result": "아래와 같다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter08/sca-overview.png",
+          "caption": "화면 8-1. office-win01의 SCA 결과.",
+          "asset": "9e34f05a1c64f4b04030fd6711ae1938650a6cfa71b829a3a591387370a137c1.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "값",
+            "책의 실행"
+          ],
+          "rows": [
+            [
+              "Passed",
+              "124"
+            ],
+            [
+              "Failed",
+              "349"
+            ],
+            [
+              "Not applicable",
+              "9"
+            ],
+            [
+              "Score",
+              "26%"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "SCA는 설정만 본다. 업데이트와 서명 날짜는 점수에 나타나지 않는다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    }
+  ]
+}

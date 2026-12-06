@@ -1,0 +1,38 @@
+[
+  {
+    "id": "win-sca-select",
+    "title": "실패 항목 확인",
+    "instruction": "C08-05~C08-07의 출력을 붙이고, 26144 · 26270 · 26376이 각각 몇 장의 조사와 이어지는지 쓰세요. 26270이 실패인데도 보호가 켜져 있다고 볼 수 있는 근거를 쓰세요.",
+    "source_pages": [
+      179,
+      180
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "실패 항목 판단"
+  },
+  {
+    "id": "win-sca-fixcheck",
+    "title": "고친 결과 확인",
+    "instruction": "C08-09의 4719 기록 번호, C08-10의 4688 한 줄, 재검사 뒤 Passed · Failed, Q08-01의 건수를 적으세요. 감사를 켠 뒤 함께 고쳐야 할 항목을 쓰세요.",
+    "source_pages": [
+      181,
+      182,
+      183,
+      184
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "고친 결과"
+  }
+]

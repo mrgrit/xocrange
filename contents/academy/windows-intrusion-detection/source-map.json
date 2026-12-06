@@ -2,11 +2,11 @@
   "schema_version": "xoc.content-source/0.1.0",
   "approved_slide_range": [
     1,
-    173
+    188
   ],
   "slides_source": "manuscript REV02에서 줄여 쓴 강의 페이지(contents/scripts/book2_chapterNN.py)",
   "manuscript_repository": "https://github.com/mrgrit/hack_ir_with_wazuh_book_2",
-  "manuscript_commit": "089377ebd4b140ad948ceddc4a5f196230a8f9b0",
+  "manuscript_commit": "c80df6709e90be1798e3e31bbec87f5b942cb671",
   "manuscript_directory": "manuscript/REV02",
   "lessons": [
     {
@@ -465,6 +465,60 @@
           "7.6",
           "7.7",
           "7장 정리"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-vuln-baseline",
+      "slides": [
+        174,
+        178
+      ],
+      "explanation": {
+        "file": "volume02-chapter08.json",
+        "section_index": 0,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "8장",
+          "8.1",
+          "8.2"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-sca-fix",
+      "slides": [
+        179,
+        184
+      ],
+      "explanation": {
+        "file": "volume02-chapter08.json",
+        "section_index": 3,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "8.3",
+          "8.4"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-sca-priority",
+      "slides": [
+        185,
+        188
+      ],
+      "explanation": {
+        "file": "volume02-chapter08.json",
+        "section_index": 5,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "8.5",
+          "8.6",
+          "8.7",
+          "8장 정리"
         ]
       }
     }

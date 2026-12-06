@@ -1,0 +1,36 @@
+[
+  {
+    "id": "win-vuln-inventory",
+    "title": "업데이트와 서명 기록",
+    "instruction": "C08-01의 OS 빌드와 업데이트 목록, C08-02의 서명 날짜 · AntivirusSignatureAge, C08-03의 한 줄을 붙이세요. Vulnerability Detection 화면이 비어 있는 이유를 한 줄로 쓰세요.",
+    "source_pages": [
+      175,
+      176,
+      177
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "기준값"
+  },
+  {
+    "id": "win-sca-score",
+    "title": "SCA 결과 읽기",
+    "instruction": "SCA의 Passed · Failed · Not applicable · Score를 적고, Score가 어떻게 계산되는지 쓰세요. SCA 점수에 나타나지 않는 위험 하나를 8.1에서 찾아 쓰세요.",
+    "source_pages": [
+      178
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "SCA 해석"
+  }
+]
