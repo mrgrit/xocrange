@@ -23,7 +23,7 @@ python3 scripts/build-release.py --commit <커밋|태그> --out dist/
 - 거부 조건: 일반 파일이 아닌 항목(심볼릭 링크 등), 내용에 `-----BEGIN ... PRIVATE KEY-----`가 있는 파일, 설치기 필수 파일 누락, `contents/module.json` 누락.
 - 재현성: 항목 정렬, 소유자 0/0, 모드 0644/0755(실행 비트만 커밋에서), 시각은 커밋 시각, gzip 헤더 시각 0. 같은 커밋·같은 Python(zlib)이면 같은 바이트가 나온다.
 - 결과: `xocrange-core-<날짜>-<커밋7>.tar.gz`, `.tar.gz.sha256`. 압축 안 최상위 폴더 이름이 파일 이름과 같다.
-- `RELEASE.json`의 `source_digest`는 `install-support.py snapshot`과 같은 계산이다. 설치된 릴리스 폴더 이름(`/opt/xocrange/releases/<digest>`)과 비교할 수 있다.
+- `RELEASE.json`의 `source_digest`는 `install-support.py snapshot`과 같은 계산이다. 설치된 릴리스 폴더 이름(`/opt/xocrange/releases/<digest>`)과 비교할 수 있다. 이름 표시가 들어간 릴리스(`26b5034` 이후)부터는 설치본이 `RELEASE.json`을 함께 보관해 폴더 이름이 달라지므로, `sudo xoc --version`으로 확인한다([CORE-STANDARD.md](CORE-STANDARD.md)).
 
 ## 올리기 (소유자)
 

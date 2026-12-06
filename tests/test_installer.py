@@ -32,7 +32,7 @@ def test_snapshot_is_repeatable_and_excludes_local_credentials(tmp_path):
 
 def describe(source, **changes):
     """RELEASE.json as scripts/build-release.py writes it for these files."""
-    files = support.source_files(source)
+    files = support.source_files(source); files.pop("RELEASE.json", None)
     value = {"schema_version": "xoc.release-file/0.1.0", "name": "xocrange-core-20261206-ab12cd3", "version": "0.1.0",
              "commit": "ab12cd3" + "0" * 33, "commit_time": 0, "files": len(files),
              "source_digest": hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()} | changes
@@ -46,13 +46,16 @@ def test_an_installed_release_keeps_the_name_of_the_release_file_it_came_from(tm
     checkout = support.snapshot(source, releases)
     assert not (checkout / "RELEASE.json").exists()                  # a checkout has no name
     describe(source)
-    assert support.snapshot(source, releases) == checkout            # the same files, now from a release file
-    assert json.loads((checkout / "RELEASE.json").read_text())["name"] == "xocrange-core-20261206-ab12cd3"
+    named = support.snapshot(source, releases)                       # the same files from a release file
+    assert named != checkout and not (checkout / "RELEASE.json").exists()
+    assert json.loads((named / "RELEASE.json").read_text())["name"] == "xocrange-core-20261206-ab12cd3"
+    assert support.snapshot(named, tmp_path / "again") .name == named.name     # a copy of the copy is the same release
     module = source / "modules.d/m15-assessor"; module.mkdir(parents=True); (module / "module.yaml").write_text("id: m15-assessor\n")
     with_module = support.snapshot(source, releases)                 # a package added on this machine: still that release
-    assert with_module != checkout and (with_module / "RELEASE.json").is_file()
+    assert with_module != named and (with_module / "RELEASE.json").is_file()
     (source / "README.md").write_text("changed on this machine\n")
-    assert not (support.snapshot(source, releases) / "RELEASE.json").exists()   # other files: not that release
+    assert "RELEASE.json" not in support.source_files(source)        # other files: not that release
+    assert not (support.snapshot(source, releases) / "RELEASE.json").exists()
 
 
 @pytest.mark.parametrize("changes", [{"name": "xocrange-core-20261206-fffffff"}, {"name": "../x"}, {"commit": "HEAD"},

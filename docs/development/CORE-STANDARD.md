@@ -28,10 +28,11 @@ sudo xoc --version
 ```
 
 - 화면: 로그인한 뒤 왼쪽 위 `xOC Range Core` 아래에 `릴리스 core-<날짜>-<커밋7>` 또는 `릴리스 아님 · 소스 설치`.
-- 이름은 릴리스 파일 안의 `RELEASE.json`에서 온다. 설치기는 설치하는 파일들의 해시가 `RELEASE.json`의 `source_digest`와 같을 때만 이름을 남긴다. 릴리스 파일을 푼 뒤 파일을 고쳐 설치하면 이름이 남지 않는다.
+- 이름은 릴리스 파일 안의 `RELEASE.json`에서 온다. 설치기는 설치하는 파일들의 해시가 `RELEASE.json`의 `source_digest`와 같을 때만 그 파일을 설치본에 함께 복사한다. 릴리스 파일을 푼 뒤 파일을 고쳐 설치하면 이름이 남지 않는다.
 - 이 설치본에 따로 추가한 모듈 패키지(`modules.d/<모듈>/`)는 비교에서 뺀다. 유료 모듈을 설치한 Core도 같은 릴리스 이름을 가진다.
+- 이름 표시가 없던 옛 Core에서 올려도 이름이 남는다. 업데이트는 새 릴리스의 파일 목록(`scripts/install-support.py`의 `source_files`)대로 복사하고, 그 목록에 `RELEASE.json`이 들어 있기 때문이다.
 - 이름은 표시일 뿐 서명이 아니다. 그 서버의 root는 `RELEASE.json`을 바꿀 수 있다.
-- `/opt/xocrange/releases/<해시>` 폴더 이름은 모듈 패키지까지 포함한 해시라서, 모듈을 추가한 Core에서는 `source_digest`와 다르다. 릴리스 구분에는 폴더 이름이 아니라 위 표시를 쓴다.
+- `/opt/xocrange/releases/<해시>` 폴더 이름은 `RELEASE.json`과 모듈 패키지까지 포함한 해시다. `source_digest`와 같지 않고, 같은 커밋을 소스 폴더로 설치한 폴더 이름과도 다르다. 릴리스 구분에는 폴더 이름이 아니라 위 표시를 쓴다.
 
 ## 릴리스 만들기와 올리기
 

@@ -142,6 +142,8 @@ def test_upgrade_with_source_updates_core_and_replaces_the_package_in_one_plan(t
 
 
 def test_an_update_from_a_release_file_keeps_its_name(tmp_path):
+    """copy_source copies exactly what the *new* source's install-support.py lists, so an installed
+    Core from before release names existed (same loop) carries RELEASE.json too."""
     root = Path(__file__).resolve().parents[1]
     source = tmp_path / 'source'; (source / 'scripts').mkdir(parents=True)
     shutil.copy(root / 'scripts/install-support.py', source / 'scripts/install-support.py')
