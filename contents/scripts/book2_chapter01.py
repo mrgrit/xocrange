@@ -87,7 +87,7 @@ LESSONS = [
                 'KVM(Kernel-based Virtual Machine)은 Linux 커널의 하드웨어 가상화 기능이다. QEMU는 가상 하드웨어를 만들어 운영체제를 실행한다.',
                 'Core VM도 VMware 위의 가상머신이다. 그 안에서 다시 가상머신을 실행하므로 중첩 가상화(nested virtualization)가 필요하다.')],
             [t('이름과 주소'),
-             table(['계층', '이름·주소', '어디에서 보이는가'], [
+             table(['계층', '이름·주소', '확인하는 곳'], [
                  ['Docker 컨테이너', 'xoc-windows01', 'Core VM의 docker ps'],
                  ['업무망 주소', '10.20.70.10', '방화벽·IPS 로그, 다른 업무망 장비'],
                  ['Windows 컴퓨터 이름', 'OFFICE-WIN01', 'Windows 이벤트의 Computer 필드'],
