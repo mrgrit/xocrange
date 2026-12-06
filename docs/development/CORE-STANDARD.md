@@ -58,6 +58,7 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 | `xocrange-core-20261206-b295564` | `b295564` | 아카데미 강좌 `windows-intrusion-detection` 0.7.0: 2권 7장 3차시 추가(157~173쪽, 미션 6개, 원고 `089377e`). 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 32,783,679바이트, SHA-256 `84ca41415f4767f28b5c0a41fd6ef7c6e00fb0e5114f7a31483dc5b36c947dca`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261206-d88013b` | `d88013b` | 아카데미 강좌 `windows-intrusion-detection` 0.8.0: 2권 8장 3차시 추가(174~188쪽, 미션 6개, 원고 `c80df67`). 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 34,777,842바이트, SHA-256 `20466b3c38fdb07af4616d816440516c18ab04713d3c750189ea066557ee9b07`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261206-e35bea5` | `e35bea5` | 아카데미 강좌 `windows-intrusion-detection` 0.9.0: 2권 9장 3차시 추가(189~202쪽, 미션 6개, 원고 `a89ef99`). 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 35,382,129바이트, SHA-256 `d0dcad9a22fdb0470b04eae9ef12d8abb5876e1e382f3a988f8fd02205f92007`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
+| `xocrange-core-20261206-54bb7b2` | `54bb7b2` | 아카데미 강좌 `windows-intrusion-detection` 0.10.0: 2권 10장 3차시 추가(203~217쪽, 미션 5개, 원고 `07e1e24`). 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 36,677,621바이트, SHA-256 `aa5cb1e4e99ef86db7624f1a2beb9be204248e9b0b97e2b0ae1bb3d26cd1e3ea`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261206-36d6347` | `36d6347` | 아카데미 강좌 `windows-intrusion-detection` 0.3.0: 2권 3장 4차시 추가(73~98쪽, 미션 8개, 원고 `9a4c460`). 문서 커밋 `cb4f194`(kt66 비교 문서)도 들어 있다. 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 26,737,788바이트, SHA-256 `bac45208674857e9a15f0ad71355bfc07c8d359f28afdf15678a364ae7f6185b`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261206-3f0692a` | `3f0692a` | 아카데미 강좌 `windows-intrusion-detection` 0.2.0: 2권 2장 4차시 추가(41~72쪽, 미션 8개, 원고 `76a3fd1`). 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `dist/`, 24829813바이트, SHA-256 `37604f6c4d7ca3d47c6da4839c18df477833f3645bb19c4168970ff9eea9160c`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261206-dcfb9f6` | `dcfb9f6` | 공격 단말에 FreeRDP 3(`xfreerdp3`)·Xvfb·xauth(2권 2장 RDP 로그온, ADR 0013). 2권 강좌의 1.2 제목 수정. 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `dist/`, 23,472,469바이트, SHA-256 `3f031f6140731599248260c1d4f42f429ae738f1dea979ecbfb0cf6176a3e63c`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
@@ -66,13 +67,13 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 | `xocrange-core-20261205-6625b74` | `6625b74` | 독자용 릴리스 파일 첫 배포. Windows 실습 PC(ADR 0021), Windows 시계 수정. **터미널 기록 교차 확인(`1255571`)과 릴리스 이름 표시는 들어 있지 않다** | 예 (2026-12-06) | 소유자 시험 Core에서 업데이트 통과([RELEASE-FILES.md](RELEASE-FILES.md)) |
 | `v0.1.0`(태그, 릴리스 파일 아님) | `v0.1.0` | 첫 Community 공개(2026-11-15, [RELEASE-NOTES.md](../../RELEASE-NOTES.md)) | 저장소 태그 | [RC-FINAL-2026-11-15.md](RC-FINAL-2026-11-15.md) |
 
-## 설치 현황 (2026-12-07 확인, 소유자 시험 Core는 e35bea5 설치 뒤)
+## 설치 현황 (2026-12-07 확인, 소유자 시험 Core는 54bb7b2 설치 뒤)
 
 | 설치본 | 상태 | 표준과의 차이 |
 |---|---|---|
 | 수업용 미니 PC 1호 | 릴리스 `xocrange-core-20261206-1cfe155` | 없음 |
 | 시험용 미니 PC 2호 | 릴리스 `xocrange-core-20261206-1cfe155` | 없음 |
-| 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261206-e35bea5` | 없음 |
+| 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261206-54bb7b2` | 없음 |
 | 개발 VM의 Core | 2026-11-21 설치본(소유자 결정으로 더 올리지 않음) | 그 뒤의 모든 변경 없음 |
 
 이 표는 확인한 날의 기록이다. 지금 상태는 각 설치본의 `sudo xoc --version`으로 본다.
@@ -102,6 +103,7 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 - 2026-12-07 소유자 시험 Core(192.168.0.37, 릴리스 31f7b16): `b295564` 릴리스 파일 → `sha256sum -c` `OK`, `sudo xoc update --source` → `status: installed`. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-b295564)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 3개 Active. 설치본 `course.json` 0.7.0 · `public_pages` 173 · 26차시. 5~7장 차시를 브라우저로 넘기는 확인은 소유자 재로그인 뒤에 한다.
 - 2026-12-07 소유자 시험 Core(192.168.0.37, 릴리스 b295564): `d88013b` 릴리스 파일 → `sha256sum -c` `OK`, `sudo xoc update --source` → `status: installed`. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-d88013b)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 3개 Active. 설치본 `course.json` 0.8.0 · 29차시 · 강의 페이지 188. 5~8장 차시를 브라우저로 넘기는 확인은 소유자 재로그인 뒤에 한다.
 - 2026-12-07 소유자 시험 Core(192.168.0.37, 릴리스 d88013b): `e35bea5` 릴리스 파일 → `sha256sum -c` `OK`, `sudo xoc update --source` → `status: installed`(EXIT 0). `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-e35bea5)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 3개 Active. 설치본 `course.json` 0.9.0 · 32차시 · 강의 페이지 202. 5~9장 차시를 브라우저로 넘기는 확인은 소유자 재로그인 뒤에 한다.
+- 2026-12-07 소유자 시험 Core(192.168.0.37, 릴리스 e35bea5): `54bb7b2` 릴리스 파일 → `sha256sum -c` `OK`, `sudo xoc update --source` → EXIT 0. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-54bb7b2)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 3개 Active. 설치본 `course.json` 0.10.0 · 35차시 · 강의 페이지 217. 5~10장 차시를 브라우저로 넘기는 확인은 소유자 재로그인 뒤에 한다.
 
 ### 확인하지 않은 것
 
