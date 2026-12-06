@@ -1,0 +1,36 @@
+[
+  {
+    "id": "win-cred-lsass-read",
+    "title": "lsass.exe 접근 기록",
+    "instruction": "C06-07의 출력과 C06-08의 RecordId를 붙이고, 이벤트 뷰어에서 SourceProcessGUID · GrantedAccess · CallTrace 첫 두 항목을 적으세요. StartTime은 성공하고 Path · Handle은 빈 이유를 쓰세요.",
+    "source_pages": [
+      146,
+      147
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "Sysmon 10 기록"
+  },
+  {
+    "id": "win-cred-lsass-judge",
+    "title": "경보 없는 접근 판단",
+    "instruction": "Q06-01 · Q06-02의 결과와 C06-09의 네 줄을 붙이세요. 덤프 시도가 막혔을 때 Sysmon 10만으로 찾을 수 없는 이유와, 대신 무엇을 볼지 적으세요.",
+    "source_pages": [
+      148,
+      149
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "LSASS 접근 판단"
+  }
+]

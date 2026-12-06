@@ -1,0 +1,286 @@
+{
+  "id": "win-beacon-dns",
+  "title": "반복 연결과 DNS 질의",
+  "source_pages": [
+    150,
+    156
+  ],
+  "slides": [
+    {
+      "page": 150,
+      "title": "웹 요청 세 번",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "웹 요청 세 번"
+        },
+        {
+          "type": "command",
+          "id": "C06-10",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "web 서버로 2초 간격의 요청을 세 번 보낸다.",
+          "text": "$url = 'http://10.20.32.80:8080/?book=book2-ch06'\n1..3 | ForEach-Object {\n  $sent = (Get-Date).ToUniversalTime().ToString('HH:mm:ss.fff')\n  $r = Invoke-WebRequest -Uri $url -UseBasicParsing -DisableKeepAlive -TimeoutSec 10\n  [pscustomobject]@{ SentUtc=$sent; Status=$r.StatusCode; Bytes=$r.RawContentLength }\n  Start-Sleep -Seconds 2\n} | Format-Table -AutoSize",
+          "result": "아래와 같다. 시각은 실행할 때마다 다르다."
+        },
+        {
+          "type": "code",
+          "text": "SentUtc      Status Bytes\n16:08:28.469    200   331\n16:08:30.532    200   331\n16:08:32.532    200   331"
+        },
+        {
+          "type": "command",
+          "id": "C06-11",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "8080 포트로 나간 연결 기록을 시각, 출발 주소와 포트, GUID로 본다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Sysmon/Operational'; Id=3; StartTime=$start } |\n  Where-Object Message -like '*DestinationPort: 8080*' | Sort-Object RecordId |\n  ForEach-Object {\n    $d = @{}\n    ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }\n    '{0} {1} {2}:{3} {4}' -f $_.RecordId,$d.UtcTime,$d.SourceIp,$d.SourcePort,$d.ProcessGuid\n  }",
+          "result": "세 줄이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "24190 2026-12-06 16:08:28.478 172.30.70.2:50650 {…-2901-…}\n24191 2026-12-06 16:08:30.530 172.30.70.2:50651 {…-2901-…}\n24192 2026-12-06 16:08:32.529 172.30.70.2:50652 {…-2901-…}"
+        }
+      ]
+    },
+    {
+      "page": 151,
+      "title": "비컨 판단 기준",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "비컨 판단 기준"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter06/ev-s3-8080.png",
+          "caption": "화면 6-6. Sysmon 3 · 첫 번째 요청의 연결.",
+          "asset": "49830e291a128b723aa0874450354a717f6f8fb4221c180fe253080e5ba9d443.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "기준",
+            "이번 기록",
+            "비컨이면"
+          ],
+          "rows": [
+            [
+              "간격",
+              "약 2초",
+              "몇 분~몇 시간, 일정하거나 조금씩 흔듦"
+            ],
+            [
+              "목적지",
+              "10.20.32.80:8080 하나",
+              "같은 주소 · 같은 경로"
+            ],
+            [
+              "응답 크기",
+              "331바이트 세 번",
+              "명령이 없을 때 같은 크기"
+            ],
+            [
+              "프로세스",
+              "관리자 PowerShell",
+              "사용자가 열지 않은 프로그램"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 152,
+      "title": "web 서버 쪽 기록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "web 서버 쪽 기록"
+        },
+        {
+          "type": "command",
+          "id": "Q06-03",
+          "where": "독자 PC · Discover",
+          "purpose": "Windows 실습 PC가 보낸 요청의 ModSecurity 경보를 찾는다.",
+          "text": "rule.id:\"119671\" and data.transaction.remote_address:\"10.20.70.10\"",
+          "result": "세 건이 나온다. agent.name은 xoc-manager이다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter06/discover-119671-fields.png",
+          "caption": "화면 6-8. 119671 · 첫 번째 요청의 필드.",
+          "asset": "89e16466c067012e64b6ca63be37e8c3723b5ae5e2234bc284f3fa4616bf5d72.png"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter06/port.png",
+          "caption": "도식 6-3. 같은 연결의 양쪽 주소와 포트.",
+          "asset": "7b3f8bc75a6be2e6467a9aef512e48591771b7f954630c836d9b6d8da87186fd.png"
+        },
+        {
+          "type": "p",
+          "text": "remote_port 50650이 Sysmon 3의 SourcePort와 같다. 주소는 바뀌어도 포트는 그대로다. web 서버 시각은 2초 늦었다."
+        },
+        {
+          "type": "command",
+          "id": "C06-12",
+          "where": "siem 컨테이너 · 셸",
+          "purpose": "archives에서 book2-ch06 요청의 접근 로그 줄을 찾는다.",
+          "text": "grep -rhoa '10.20.70.10 - - [^{]*book2-ch06 HTTP/1.1.. 200 331' /var/ossec/logs/archives/ | sort -u\nexit",
+          "result": "세 줄이 나온다. 책의 실행에서는 앞선 측정의 세 줄(16:03)이 함께 나왔다."
+        }
+      ]
+    },
+    {
+      "page": 153,
+      "title": "DNS 질의",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "DNS 질의"
+        },
+        {
+          "type": "command",
+          "id": "C06-13",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "실습망의 PC 이름과 없는 이름을 묻는다.",
+          "text": "Resolve-DnsName -Name office-pc -Type A -DnsOnly | Format-Table Name,Type,IPAddress\nResolve-DnsName -Name book2-ch06.invalid -Type A -DnsOnly -QuickTimeout",
+          "result": "office-pc는 10.20.70.21이다. 두 번째는 빨간 오류 book2-ch06.invalid : DNS server failure가 나온다."
+        },
+        {
+          "type": "command",
+          "id": "C06-14",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "이 장을 시작한 뒤의 DNS 질의 기록을 본다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Sysmon/Operational'; Id=22; StartTime=$start } | Sort-Object RecordId |\n  ForEach-Object {\n    $d = @{}\n    ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }\n    '{0} {1} {2} {3} {4}' -f $_.RecordId,(Split-Path $d.Image -Leaf),$d.QueryName,$d.QueryStatus,$d.QueryResults\n  }",
+          "result": "powershell.exe의 두 이름이 한 줄씩 나온다. 다른 프로그램의 질의가 섞일 수 있다."
+        },
+        {
+          "type": "code",
+          "text": "24011 powershell.exe book2-ch06.invalid 9002 -\n24038 powershell.exe office-pc 0 10.20.70.21;"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter06/ev-s22-office-pc.png",
+          "caption": "화면 6-9. Sysmon 22 · 성공한 질의(office-pc).",
+          "asset": "4195cbb1327a9c0e96924c6e398198c1e6a08fed5a31ad7437a4ed2536b40979.png"
+        }
+      ]
+    },
+    {
+      "page": 154,
+      "title": "Sysmon 22의 한계",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Sysmon 22의 한계"
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "같은 PowerShell이 같은 이름을 다시 물으면 캐시를 비워도 Sysmon 22가 다시 남지 않았다. 새 PowerShell은 다시 남았다. Get-DnsClientCache는 WmiPrvSE.exe의 Sysmon 22(9701)를 만든다."
+          ],
+          "title": "보이지 않는 것"
+        },
+        {
+          "type": "p",
+          "text": "실패한 질의(9002)도 남는다. 실패 자체보다 어떤 프로세스가 어떤 이름을 물었는지를 본다."
+        },
+        {
+          "type": "command",
+          "id": "C06-15",
+          "where": "siem 컨테이너 · 셸",
+          "purpose": "Manager가 받은 office-pc 질의 기록을 찾는다.",
+          "text": "grep -rh '\"queryName\":\"office-pc\"' /var/ossec/logs/archives/ \\\n  | grep office-win01 | tail -n 1 | python3 -m json.tool \\\n  | grep -E '\"(eventID|eventRecordID|queryStatus|queryResults)\"'\nexit",
+          "result": "eventID 22와 queryStatus 0, queryResults 10.20.70.21;이 나온다."
+        }
+      ]
+    },
+    {
+      "page": 155,
+      "title": "경보 한눈에",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "경보 한눈에"
+        },
+        {
+          "type": "command",
+          "id": "Q06-04",
+          "where": "독자 PC · Discover",
+          "purpose": "이 장의 실습이 만든 경보를 모두 본다.",
+          "text": "rule.id:(\"91815\" or \"119671\")",
+          "result": "네 건이 나온다. 91815 한 건과 119671 세 건이다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter06/discover-ch6-alerts.png",
+          "caption": "화면 6-11. 6장 실습의 경보 네 건(시간 범위 01:08~01:09).",
+          "asset": "ae623b9150a88ff6580d9e9f55894455d88fd120dfa50a333981725c4ac2ce9f.png"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter06/guid.png",
+          "caption": "도식 6-4. 하나의 PowerShell이 남긴 기록.",
+          "asset": "80a264ea1b0b090421e38a548f08e1208474fd845914ddfd623abbf1e6bf62a4.png"
+        },
+        {
+          "type": "p",
+          "text": "경보는 91815 한 건과 119671 세 건이다. lsass.exe 접근, 연결, 이름 질의는 경보가 아니었다."
+        }
+      ]
+    },
+    {
+      "page": 156,
+      "title": "원상복구와 6장 정리",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "원상복구와 6장 정리"
+        },
+        {
+          "type": "command",
+          "id": "C06-16",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "LSA 보호, 센서, Defender가 기준값과 같은지 확인한다.",
+          "text": "Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa' | Format-List RunAsPPL\nGet-Service WazuhSvc,Sysmon64 | Format-Table Name,Status\nGet-MpComputerStatus | Format-List RealTimeProtectionEnabled,IsTamperProtected",
+          "result": "RunAsPPL 2, 두 서비스 Running, Defender 두 값 True이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "점검 항목",
+            "직접 기록"
+          ],
+          "rows": [
+            [
+              "RunAsPPL 2(바꾸지 않았음)",
+              ""
+            ],
+            [
+              "WazuhSvc · Sysmon64 Running",
+              ""
+            ],
+            [
+              "Defender 실시간 보호 · 변조 방지 True",
+              ""
+            ],
+            [
+              "기록 번호와 remote_port를 사건 노트에 적음",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "보호 여부는 RunAsPPL과 Wininit 12로 본다.",
+            "거부된 lsass.exe 접근은 Sysmon 10에 남지 않는다.",
+            "반복 연결은 GUID · 목적지 · 간격 · 크기로 보고, web 서버와는 출발 포트로 잇는다.",
+            "Sysmon 22는 같은 프로세스의 같은 이름을 다시 남기지 않는다.",
+            "경보가 없다고 기록이 없는 것은 아니다."
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,231 @@
+{
+  "title": "6.3  LSASS 접근 기록",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "Sysmon 10은 한 프로세스가 다른 프로세스를 열 때 남는다. 이 PC는 대상이 lsass.exe인 경우만 남긴다. 먼저 평소에 어떤 프로그램이 lsass.exe를 여는지 본다."
+    },
+    {
+      "type": "command",
+      "id": "C06-06",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Sysmon/Operational'; Id=10 } -MaxEvents 200 |\n  ForEach-Object {\n    $d = @{}\n    ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }\n    '{0} {1}' -f (Split-Path $d.SourceImage -Leaf),$d.GrantedAccess\n  } | Group-Object | Sort-Object Count -Descending | Format-Table Count,Name -AutoSize",
+      "purpose": "최근 Sysmon 10 200건을 연 프로그램과 권한별로 센다.",
+      "syntax": "([xml]$_.ToXml()).Event.EventData.Data는 이벤트의 필드 목록이다. $d에 필드 이름과 값을 넣는다. Split-Path -Leaf는 경로에서 파일 이름만 남긴다. Group-Object는 같은 줄을 묶어 센다.",
+      "result": "책의 실행 결과는 아래와 같다. 숫자는 PC마다 다르다."
+    },
+    {
+      "type": "code",
+      "text": "Count Name\n----- ----\n  167 svchost.exe 0x1000\n   17 svchost.exe 0x2000\n    8 MsMpEng.exe 0x1000\n    6 MicrosoftEdgeUpdate.exe 0x1000\n    2 MsMpEng.exe 0x101000"
+    },
+    {
+      "type": "p",
+      "text": "GrantedAccess는 연 프로세스가 받은 권한을 비트로 합친 값이다. 0x1000은 PROCESS_QUERY_LIMITED_INFORMATION(이름, 시작 시각 같은 제한된 정보 조회)이다. 서비스 호스트(svchost.exe)와 Defender(MsMpEng.exe)가 평소에 lsass.exe를 이 권한으로 연다. lsass.exe에 접근했다는 사실만으로는 침입이 아니다."
+    },
+    {
+      "type": "h",
+      "text": "PowerShell로 lsass.exe 열기"
+    },
+    {
+      "type": "box",
+      "kind": "predict",
+      "text": [
+        "관리자 PowerShell이 lsass.exe의 시작 시각, 경로, 핸들을 읽으려 한다. 보호된 lsass.exe에서 어느 것이 성공할까? Sysmon 10은 몇 건 남을까?"
+      ],
+      "title": "먼저 예측하기"
+    },
+    {
+      "type": "command",
+      "id": "C06-07",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "$l = Get-Process lsass\n$l | Format-List Id,ProcessName,StartTime\n\"Path=[$($l.Path)] Handle=[$($l.Handle)]\"",
+      "purpose": "lsass.exe의 프로세스 정보를 읽는다.",
+      "syntax": "Get-Process는 프로세스 객체를 돌려준다. StartTime은 제한된 정보 조회 권한으로 읽는다. Path는 메모리의 모듈 목록을, Handle은 모든 권한의 핸들을 요구한다. $( )는 문자열 안에서 식을 계산한다.",
+      "result": "아래와 같다. Path와 Handle은 비어 있다."
+    },
+    {
+      "type": "code",
+      "text": "Id          : 868\nProcessName : lsass\nStartTime   : 12/6/2026 9:27:05 PM\n\nPath=[] Handle=[]"
+    },
+    {
+      "type": "p",
+      "text": "StartTime은 C06-05의 Wininit 12 시각과 같다. Path와 Handle은 보호된 lsass.exe가 거부했다. PowerShell은 속성을 읽다가 거부되면 오류 없이 빈 값을 돌려준다."
+    },
+    {
+      "type": "command",
+      "id": "C06-08",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Sysmon/Operational'; Id=10; StartTime=$start } |\n  Where-Object Message -like \"*SourceProcessId: $PID*\" |\n  Format-Table TimeCreated,RecordId -AutoSize",
+      "purpose": "이 창이 lsass.exe를 연 기록을 찾는다.",
+      "syntax": "큰따옴표 안의 $PID는 이 창의 프로세스 번호로 바뀐다. Sysmon 10 메시지의 SourceProcessId 줄과 비교한다.",
+      "result": "한 줄이 나온다. 책의 실행에서는 24189였다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter06/ev-s10-lsass.png",
+      "caption": "화면 6-2. Sysmon 10 · PowerShell이 lsass.exe를 연 기록.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "c94847350f70d40c9624a6da421a048f87ea04a06d764e99c55c1c5bb2a87556.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "값",
+        "읽는 법"
+      ],
+      "rows": [
+        [
+          "SourceImage · SourceProcessId",
+          "…\\powershell.exe · 8688",
+          "연 프로세스. 이 창이다"
+        ],
+        [
+          "SourceProcessGUID",
+          "{1b387ab5-5622-6b15-2901-…}",
+          "이 창의 GUID. 6.4 · 6.5의 기록과 같다"
+        ],
+        [
+          "TargetImage · TargetProcessId",
+          "…\\lsass.exe · 868",
+          "열린 프로세스"
+        ],
+        [
+          "GrantedAccess",
+          "0x1000",
+          "제한된 정보 조회만 받았다"
+        ],
+        [
+          "CallTrace",
+          "ntdll · KERNELBASE · System.ni.dll …",
+          ".NET(System.ni.dll)을 거쳐 열었다"
+        ],
+        [
+          "SourceUser · TargetUser",
+          "OFFICE-WIN01\\Docker · SYSTEM",
+          "연 계정과 lsass.exe의 계정"
+        ]
+      ],
+      "widths": [
+        42,
+        42,
+        43
+      ]
+    },
+    {
+      "type": "p",
+      "text": "기록은 성공한 StartTime 한 건뿐이다. 거부된 Path와 Handle은 남지 않았다. 책의 측정에서 Windows API로 직접 권한을 지정해 열어 보았다. 결과는 도식 6-2와 같다."
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter06/access.png",
+      "caption": "도식 6-2. 보호된 lsass.exe를 권한별로 열었을 때(책의 측정).",
+      "width_mm": 127,
+      "asset": "95f813f7ede03acd0ee53be61569702925f52a2f06d71b6a18a4ae5f587efcee.png"
+    },
+    {
+      "type": "p",
+      "text": "0x1410은 0x1000에 PROCESS_QUERY_INFORMATION(0x400)과 PROCESS_VM_READ(0x10, 메모리 읽기)를 더한 값이다. 덤프 도구는 메모리 읽기 권한이 필요하다. 이 PC에서는 PPL이 이를 거부했고, 거부된 열기는 Sysmon 10을 남기지 않았다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "Sysmon 10은 열기에 성공한 접근만 남긴다. 보호된 lsass.exe를 덤프하려다 막힌 시도는 이 기록에 나타나지 않는다. 보호되지 않은 PC에서는 0x1010, 0x1410, 0x1fffff 같은 넓은 권한이 남는다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "Discover에서 확인"
+    },
+    {
+      "type": "command",
+      "id": "Q06-01",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and rule.id:\"91815\"",
+      "purpose": "Get-Process를 실행한 블록의 경보를 찾는다.",
+      "syntax": "규칙 ID 하나로 고른다.",
+      "result": "C06-07 시각에 한 건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter06/discover-91815.png",
+      "caption": "화면 6-3. 91815 경보 한 건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "a9729fcdae6438f27fa2a17c0127c23a4bbd06cb33bbb0859af6ba78e3c4d53d.png"
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter06/discover-91815-fields.png",
+      "caption": "화면 6-4. 91815 · 4104 1839의 필드.",
+      "width_mm": 110,
+      "role": "screenshot",
+      "asset": "3579e0b69e1b51d9503436ffb4c1bc44c446ab185c1275381fb093bbe07bdc3a.png"
+    },
+    {
+      "type": "p",
+      "text": "91815(Powershell executing process discovery, 수준 4)는 4104의 ScriptBlockText에서 Get-Process를 찾는 규칙이다. Sysmon 10에서 난 경보가 아니다. processID 8688이 이 창이다."
+    },
+    {
+      "type": "command",
+      "id": "Q06-02",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and data.win.system.eventID:(\"3\" or \"10\" or \"22\")",
+      "purpose": "이 장에서 쓰는 Sysmon 3 · 10 · 22의 경보를 찾는다.",
+      "syntax": "괄호 안의 or로 이벤트 ID 세 개를 고른다. 시간 범위는 실습한 15분이다.",
+      "result": "No Results가 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter06/discover-sysmon-none.png",
+      "caption": "화면 6-5. Sysmon 3 · 10 · 22 경보 없음.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "bd1e4af8b78e9e97d97447c553bdc9ff1d98375f21c575eeb818901e802577f5.png"
+    },
+    {
+      "type": "p",
+      "text": "Wazuh에는 lsass.exe 접근 규칙 92900(수준 12)이 있다. GrantedAccess가 0x1010이나 0x40이고 연 프로그램이 C:\\Program Files 아래가 아닐 때 난다. 이번 0x1000은 해당하지 않는다. C01-02로 siem 컨테이너 셸에 들어가 archives에서 찾는다. 기록 번호는 C06-08에서 본 값으로 바꾼다."
+    },
+    {
+      "type": "command",
+      "id": "C06-09",
+      "where": "siem 컨테이너 · 셸",
+      "text": "grep -rh '\"eventRecordID\":\"24189\"' /var/ossec/logs/archives/ \\\n  | grep office-win01 | head -n 1 | python3 -m json.tool \\\n  | grep -E '\"(eventID|grantedAccess|sourceImage|targetImage)\"'\nexit",
+      "purpose": "Manager가 받은 Sysmon 10 24189를 archives에서 찾는다.",
+      "syntax": "5장 C05-14와 같은 형식이다. 마지막 grep -E는 필요한 네 줄만 남긴다.",
+      "result": "아래 네 줄이 나온다. 이 기록에는 rule 항목이 없다."
+    },
+    {
+      "type": "code",
+      "text": "                \"eventID\": \"10\",\n                \"sourceImage\": \"C:\\\\\\\\WINDOWS\\\\\\\\System32\\\\\\\\WindowsPowerShell\\\\\\\\v1.0\\\\\\\\powershell.exe\",\n                \"targetImage\": \"C:\\\\\\\\WINDOWS\\\\\\\\system32\\\\\\\\lsass.exe\",\n                \"grantedAccess\": \"0x1000\","
+    },
+    {
+      "type": "p",
+      "text": "경로의 \\\\\\\\는 원래 경로의 역슬래시 하나이다. 에이전트와 json.tool이 각각 한 번씩 이스케이프했다. 에이전트는 Sysmon 10을 모두 보냈고 Manager는 경보 없이 archives에 남겼다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "C06-08에 아무것도 나오지 않으면 C06-03의 $start를 이 창에서 넣었는지 확인한다. Path와 Handle에 값이 나오면 lsass.exe가 보호되지 않은 것이다. 6.2를 다시 확인한다."
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter06.json",
+    "section_index": 3,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "6.3"
+    ]
+  }
+}

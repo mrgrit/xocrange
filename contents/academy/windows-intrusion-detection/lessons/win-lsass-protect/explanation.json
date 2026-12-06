@@ -1,0 +1,253 @@
+{
+  "title": "6장  자격증명 접근과 외부 통신 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "침입자는 PC에 들어온 뒤 두 가지를 노린다. 하나는 다른 PC에도 쓸 수 있는 자격증명이다. Windows에서 로그온한 사용자의 인증 자료는 lsass.exe(Local Security Authority Subsystem Service) 프로세스의 메모리에 있다. 다른 하나는 밖으로 나가는 통신이다. 명령을 받고 결과를 보내는 연결은 짧은 간격으로 반복된다."
+    },
+    {
+      "type": "p",
+      "text": "이 장에서는 lsass.exe에 접근하는 동작, 같은 웹 주소로 세 번 요청하는 동작, 이름을 묻는 DNS 질의를 실습용으로 재현한다. 그리고 Sysmon 10 · 3 · 22가 각각 무엇을 남기는지, Wazuh 경보가 되는 것과 되지 않는 것을 구분한다."
+    },
+    {
+      "type": "h",
+      "text": "학습 목표"
+    },
+    {
+      "type": "list",
+      "items": [
+        "lsass.exe의 보호 상태를 설정값과 시작 기록으로 확인한다.",
+        "Sysmon 10의 GrantedAccess를 읽고, 보호된 lsass.exe에서 거부된 접근은 기록이 없다는 것을 설명한다.",
+        "반복 HTTP 요청을 Windows의 Sysmon 3과 web 서버의 ModSecurity 기록에서 출발 포트로 잇는다.",
+        "Sysmon 22의 QueryStatus로 성공과 실패를 읽고, 같은 프로세스의 반복 질의는 남지 않는다는 한계를 설명한다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter06/roadmap.png",
+      "caption": "도식 6-1. 6장 학습 순서.",
+      "width_mm": 127,
+      "asset": "f6ecc3cf5a5b88a8af19c4427103c54b5699592dc2054e5d59e1e4e7dcee39c6.png"
+    },
+    {
+      "type": "h",
+      "text": "준비와 완료 기준"
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "내용"
+      ],
+      "rows": [
+        [
+          "실행 위치",
+          "Windows 실습 PC의 관리자 PowerShell과 이벤트 뷰어, siem 컨테이너 셸, 독자 PC의 Discover"
+        ],
+        [
+          "선행 조건",
+          "5장을 마쳤다. Core가 xocrange-core-20261206-983c959 이상이다."
+        ],
+        [
+          "소요 시간",
+          "약 40분"
+        ],
+        [
+          "완료 기준",
+          "6.7의 점검표를 모두 확인한다."
+        ],
+        [
+          "결과가 다를 때",
+          "각 절의 \"결과가 다를 때\"와 부록 B를 따른다."
+        ]
+      ],
+      "widths": [
+        29,
+        98
+      ]
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "이 장은 파일을 만들거나 설정을 바꾸지 않는다. lsass.exe의 메모리는 읽지 않는다. 시작 시각만 읽는다. 웹 요청은 실습망의 web 서버로만 보낸다. Defender는 켠 채로 진행한다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "6.1  실습 전 기준값"
+    },
+    {
+      "type": "p",
+      "text": "1장 1.6과 같이 Windows 화면에서 관리자 PowerShell을 연다. 이 장의 명령은 모두 이 창 하나에서 실행한다. 6.3부터 이 창의 프로세스 번호($PID)와 시작 시각($start)을 쓴다."
+    },
+    {
+      "type": "command",
+      "id": "C06-01",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "hostname\n$PID\nGet-Service WazuhSvc,Sysmon64 | Format-Table Name,Status,StartType",
+      "purpose": "컴퓨터 이름, 이 PowerShell의 프로세스 번호, 두 센서의 상태를 확인한다.",
+      "syntax": "$PID는 지금 PowerShell 자신의 프로세스 번호를 담은 자동 변수이다.",
+      "result": "OFFICE-WIN01과 숫자 하나가 나오고 두 서비스가 Running, Automatic이다. 책의 실행에서 $PID는 8688이었다."
+    },
+    {
+      "type": "p",
+      "text": "$PID 값을 사건 노트에 적는다. 이 장의 Sysmon 기록에서 이 창이 만든 기록을 고를 때 쓴다."
+    },
+    {
+      "type": "command",
+      "id": "C06-02",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "$x = [xml](Get-Content C:\\OEM\\sysmon.xml -Raw)\n$x.Sysmon.EventFiltering.RuleGroup.ChildNodes |\n  Where-Object Name -in 'ProcessAccess','NetworkConnect','DnsQuery' |\n  ForEach-Object { '{0} {1} {2}' -f $_.Name,$_.onmatch,$_.ChildNodes.Count }",
+      "purpose": "Sysmon 설정 파일에서 이 장에 쓰는 세 이벤트의 필터를 확인한다.",
+      "syntax": "[xml]은 파일 내용을 XML 객체로 바꾼다. onmatch는 include(조건에 맞는 것만 기록) 또는 exclude(조건에 맞는 것은 빼고 기록)이다. ChildNodes.Count는 조건의 개수이다.",
+      "result": "아래 세 줄이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "NetworkConnect include 14\nProcessAccess include 1\nDnsQuery exclude 6"
+    },
+    {
+      "type": "table",
+      "head": [
+        "Sysmon 이벤트",
+        "필터",
+        "이 PC에서 남는 것"
+      ],
+      "rows": [
+        [
+          "10 ProcessAccess",
+          "include 1개",
+          "다른 프로세스가 lsass.exe를 연 것만"
+        ],
+        [
+          "3 NetworkConnect",
+          "include 14개",
+          "powershell · cmd · certutil · curl 등 11개 프로그램과 C:\\Users\\ · C:\\ProgramData\\ · C:\\Windows\\Temp\\ 아래 프로그램의 연결"
+        ],
+        [
+          "22 DnsQuery",
+          "exclude 6개",
+          ".microsoft.com · .windowsupdate.com 등 다섯 도메인과 wpad를 뺀 모든 질의"
+        ]
+      ],
+      "widths": [
+        34,
+        26,
+        67
+      ]
+    },
+    {
+      "type": "p",
+      "text": "Sysmon은 모든 동작을 남기지 않는다. 설정 파일이 정한 것만 남긴다. 기록이 없을 때는 먼저 필터에서 빠졌는지 본다."
+    },
+    {
+      "type": "command",
+      "id": "C06-03",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-DnsClientServerAddress -AddressFamily IPv4 -InterfaceAlias Ethernet |\n  Format-Table InterfaceAlias,ServerAddresses\n$start = Get-Date",
+      "purpose": "이 PC가 쓰는 DNS 서버를 확인하고 실습 시작 시각을 변수에 넣는다.",
+      "syntax": "Get-DnsClientServerAddress는 네트워크 연결별 DNS 서버를 출력한다. $start는 이후 Get-WinEvent에서 이 시각 뒤의 기록만 고르는 데 쓴다.",
+      "result": "Ethernet {172.30.70.1}이 나온다."
+    },
+    {
+      "type": "p",
+      "text": "실습망에는 인터넷이 없다. DNS 서버 172.30.70.1은 실습망 안의 이름(office-pc 등)만 답한다. web 서버(10.20.32.80)는 Windows 실습 PC에서 8080 포트로만 닿는다."
+    },
+    {
+      "type": "h",
+      "text": "6.2  LSASS 보호 상태"
+    },
+    {
+      "type": "p",
+      "text": "lsass.exe는 로그온을 처리하고 인증 자료를 메모리에 둔다. 침입자가 관리자 권한을 얻으면 이 메모리를 파일로 저장(덤프)해 해시나 암호를 꺼내려 한다. Windows는 이를 막으려고 lsass.exe를 보호된 프로세스(PPL, Protected Process Light)로 실행할 수 있다. PPL로 실행된 프로세스의 메모리는 관리자도 읽을 수 없다."
+    },
+    {
+      "type": "command",
+      "id": "C06-04",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa' |\n  Format-List RunAsPPL,RunAsPPLBoot",
+      "purpose": "LSA 보호 설정값을 읽는다.",
+      "syntax": "RunAsPPL은 lsass.exe를 보호된 프로세스로 실행할지 정하는 값이다.",
+      "result": "RunAsPPL 2, RunAsPPLBoot 2이다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "RunAsPPL",
+        "뜻"
+      ],
+      "rows": [
+        [
+          "0 또는 없음",
+          "보호하지 않는다"
+        ],
+        [
+          "1",
+          "보호한다. UEFI 변수에 잠가 레지스트리로 끌 수 없다"
+        ],
+        [
+          "2",
+          "보호한다. UEFI 잠금 없음(Windows 11 22H2부터)"
+        ]
+      ],
+      "widths": [
+        30,
+        97
+      ]
+    },
+    {
+      "type": "p",
+      "text": "설정값은 다음 부팅에 적용된다. 지금 실행 중인 lsass.exe가 실제로 보호되었는지는 시작 기록으로 확인한다."
+    },
+    {
+      "type": "command",
+      "id": "C06-05",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-WinEvent -FilterHashtable @{ LogName='System'; ProviderName='Microsoft-Windows-Wininit'; Id=12 } -MaxEvents 1 |\n  Format-List TimeCreated,Id,Message",
+      "purpose": "lsass.exe가 보호된 프로세스로 시작했다는 기록을 찾는다.",
+      "syntax": "Wininit은 부팅 때 lsass.exe를 시작하는 프로세스이다. 이벤트 12가 보호 수준을 남긴다. -MaxEvents 1은 가장 최근 한 건이다. 첫 줄은 한 줄로 입력한다.",
+      "result": "아래와 같다."
+    },
+    {
+      "type": "code",
+      "text": "TimeCreated : 12/6/2026 9:27:05 PM\nId          : 12\nMessage     : LSASS.exe was started as a protected process with level: 4."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter06/ev-wininit12.png",
+      "caption": "화면 6-1. System · Wininit 12. LSASS 보호 시작 기록.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "eada8490e92048adb41db3f0cc766f4f56cdb345607713fedae53e15b4b3af19.png"
+    },
+    {
+      "type": "p",
+      "text": "시각은 이 PC가 마지막으로 부팅한 때이다. 이 기록이 마지막 부팅 시각에 없으면 설정값이 있어도 보호되지 않은 것이다. 이 PC에서 Credential Guard(가상화 기반 보호)는 꺼져 있다. 이 장에서 lsass.exe를 지키는 것은 PPL 하나이다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "RunAsPPL이 없고 Wininit 12도 없으면 lsass.exe가 보호되지 않은 PC이다. 6.3의 Path와 Handle에 값이 나올 수 있다. 이 장의 명령은 메모리를 읽지 않으므로 그대로 진행하고 결과를 사건 노트에 적는다."
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter06.json",
+    "section_index": 0,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "6장",
+      "6.1",
+      "6.2"
+    ]
+  }
+}

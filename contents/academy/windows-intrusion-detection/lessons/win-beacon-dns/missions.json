@@ -1,0 +1,39 @@
+[
+  {
+    "id": "win-cred-beacon",
+    "title": "양쪽 기록 잇기",
+    "instruction": "C06-11의 세 줄과 Q06-03의 remote_port · data.transaction.time을 표로 맞추세요. 두 기록을 무엇으로 이었는지, 이 세 번을 비컨이라고 판정할 수 없는 이유를 쓰세요.",
+    "source_pages": [
+      150,
+      151,
+      152
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "반복 연결 판단"
+  },
+  {
+    "id": "win-cred-dns-restore",
+    "title": "DNS 기록과 원상복구",
+    "instruction": "C06-14의 powershell.exe 두 줄, Q06-04의 건수와 규칙 번호를 적고 원상복구 점검표를 채우세요. 같은 이름을 다시 물으면 어떻게 되는지 직접 확인하고 결과를 적으세요.",
+    "source_pages": [
+      153,
+      154,
+      155,
+      156
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "DNS 기록과 점검표"
+  }
+]

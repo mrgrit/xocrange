@@ -1,0 +1,202 @@
+{
+  "id": "win-lsass-protect",
+  "title": "LSASS 보호와 센서 필터",
+  "source_pages": [
+    141,
+    144
+  ],
+  "slides": [
+    {
+      "page": 141,
+      "title": "6장에서 하는 일",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "6장에서 하는 일"
+        },
+        {
+          "type": "p",
+          "text": "침입자는 다른 PC에도 쓸 수 있는 자격증명과 밖으로 나가는 통신을 노린다. 인증 자료는 lsass.exe의 메모리에 있고, 명령 제어 연결은 짧은 간격으로 반복된다."
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "lsass.exe의 보호 상태를 설정값과 시작 기록으로 확인한다.",
+            "lsass.exe를 읽고 Sysmon 10을 본다. 거부된 접근은 기록이 없다.",
+            "웹 요청 세 번과 DNS 질의 두 번을 Sysmon 3 · 22와 web 서버 기록으로 본다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter06/roadmap.png",
+          "caption": "도식 6-1. 6장 학습 순서.",
+          "asset": "f6ecc3cf5a5b88a8af19c4427103c54b5699592dc2054e5d59e1e4e7dcee39c6.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "내용"
+          ],
+          "rows": [
+            [
+              "실행 위치",
+              "Windows 실습 PC의 관리자 PowerShell과 이벤트 뷰어, siem 컨테이너 셸, 독자 PC의 Discover"
+            ],
+            [
+              "선행 조건",
+              "5장 완료. Core가 xocrange-core-20261206-983c959 이상"
+            ],
+            [
+              "소요 시간",
+              "약 40분"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "파일을 만들거나 설정을 바꾸지 않는다. lsass.exe의 메모리는 읽지 않는다. Defender는 켠 채로 둔다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 142,
+      "title": "기준값과 Sysmon 필터",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "기준값과 Sysmon 필터"
+        },
+        {
+          "type": "command",
+          "id": "C06-01",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "컴퓨터 이름, 이 PowerShell의 프로세스 번호, 두 센서의 상태를 확인한다.",
+          "text": "hostname\n$PID\nGet-Service WazuhSvc,Sysmon64 | Format-Table Name,Status,StartType",
+          "result": "OFFICE-WIN01과 숫자 하나가 나오고 두 서비스가 Running, Automatic이다. 책의 실행에서 $PID는 8688이었다."
+        },
+        {
+          "type": "command",
+          "id": "C06-02",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Sysmon 설정 파일에서 이 장에 쓰는 세 이벤트의 필터를 확인한다.",
+          "text": "$x = [xml](Get-Content C:\\OEM\\sysmon.xml -Raw)\n$x.Sysmon.EventFiltering.RuleGroup.ChildNodes |\n  Where-Object Name -in 'ProcessAccess','NetworkConnect','DnsQuery' |\n  ForEach-Object { '{0} {1} {2}' -f $_.Name,$_.onmatch,$_.ChildNodes.Count }",
+          "result": "아래 세 줄이 나온다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "Sysmon 이벤트",
+            "필터",
+            "남는 것"
+          ],
+          "rows": [
+            [
+              "10 ProcessAccess",
+              "include 1개",
+              "lsass.exe를 연 것만"
+            ],
+            [
+              "3 NetworkConnect",
+              "include 14개",
+              "PowerShell · cmd · certutil 등과 사용자 · 임시 폴더 프로그램의 연결"
+            ],
+            [
+              "22 DnsQuery",
+              "exclude 6개",
+              "Microsoft 업데이트 도메인 등을 뺀 모든 질의"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "기록이 없을 때는 먼저 필터에서 빠졌는지 본다."
+        }
+      ]
+    },
+    {
+      "page": 143,
+      "title": "DNS 서버와 시작 시각",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "DNS 서버와 시작 시각"
+        },
+        {
+          "type": "command",
+          "id": "C06-03",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "이 PC가 쓰는 DNS 서버를 확인하고 실습 시작 시각을 변수에 넣는다.",
+          "text": "Get-DnsClientServerAddress -AddressFamily IPv4 -InterfaceAlias Ethernet |\n  Format-Table InterfaceAlias,ServerAddresses\n$start = Get-Date",
+          "result": "Ethernet {172.30.70.1}이 나온다."
+        },
+        {
+          "type": "p",
+          "text": "실습망에는 인터넷이 없다. DNS 서버 172.30.70.1은 office-pc 같은 실습망 이름만 답한다. web 서버(10.20.32.80)는 8080 포트로만 닿는다."
+        }
+      ]
+    },
+    {
+      "page": 144,
+      "title": "LSASS 보호 상태",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "LSASS 보호 상태"
+        },
+        {
+          "type": "command",
+          "id": "C06-04",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "LSA 보호 설정값을 읽는다.",
+          "text": "Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa' |\n  Format-List RunAsPPL,RunAsPPLBoot",
+          "result": "RunAsPPL 2, RunAsPPLBoot 2이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "RunAsPPL",
+            "뜻"
+          ],
+          "rows": [
+            [
+              "0 또는 없음",
+              "보호하지 않는다"
+            ],
+            [
+              "1",
+              "보호한다. UEFI에 잠근다"
+            ],
+            [
+              "2",
+              "보호한다. UEFI 잠금 없음"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "C06-05",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "lsass.exe가 보호된 프로세스로 시작했다는 기록을 찾는다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='System'; ProviderName='Microsoft-Windows-Wininit'; Id=12 } -MaxEvents 1 |\n  Format-List TimeCreated,Id,Message",
+          "result": "아래와 같다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter06/ev-wininit12.png",
+          "caption": "화면 6-1. System · Wininit 12. LSASS 보호 시작 기록.",
+          "asset": "eada8490e92048adb41db3f0cc766f4f56cdb345607713fedae53e15b4b3af19.png"
+        },
+        {
+          "type": "p",
+          "text": "설정값은 다음 부팅에 적용된다. 지금 보호되는지는 마지막 부팅 시각의 Wininit 12로 확인한다."
+        }
+      ]
+    }
+  ]
+}

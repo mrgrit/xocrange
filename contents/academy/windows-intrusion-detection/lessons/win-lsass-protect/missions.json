@@ -1,0 +1,35 @@
+[
+  {
+    "id": "win-cred-baseline",
+    "title": "기준값과 필터",
+    "instruction": "C06-01의 $PID, C06-02의 세 줄, C06-03의 DNS 서버를 노트에 적으세요. 세 Sysmon 이벤트가 이 PC에서 무엇을 남기고 무엇을 빼는지 한 줄씩 쓰세요.",
+    "source_pages": [
+      142,
+      143
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "기준값"
+  },
+  {
+    "id": "win-cred-ppl",
+    "title": "LSASS 보호 판단",
+    "instruction": "C06-04의 RunAsPPL 값과 C06-05의 TimeCreated · Message를 붙이세요. 설정값만으로 보호 여부를 판단할 수 없는 이유와, 무엇으로 판단했는지 적으세요.",
+    "source_pages": [
+      144
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "보호 상태 판단"
+  }
+]
