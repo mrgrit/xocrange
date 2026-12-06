@@ -52,17 +52,18 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 
 | 릴리스 | 커밋 | 직전 릴리스 뒤 달라진 것 | 공개 | 설치 확인 |
 |---|---|---|---|---|
+| `xocrange-core-20261206-ba83da1` | `ba83da1` | 아카데미 강좌 `windows-intrusion-detection`(2권 1장, 4차시·40쪽·7미션), 강좌별 머리 그림(`course.json` `banner`), 공방전이 없는 강좌는 7F 칸 숨김. 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `dist/`, 23,472,533바이트, SHA-256 `0007b7f96e376723e2f35c5cdcd5227d61f9f2676c8c1900c8ad52b00acc9a61`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261206-1cfe155` | `1cfe155` | `main`의 모든 변경을 처음으로 함께 담는다: 터미널 기록 교차 확인(ADR 0019), Windows 시계 수정, 릴리스 이름 표시 | **아니오 — 소유자가 올릴 차례** (개발 VM `dist/`, SHA-256 `12463cf901706d5d55ad7d6e037c01bd420918fbefb7dde6d86ddf88e2d5f2a8`) | 미니 PC 2대에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261205-6625b74` | `6625b74` | 독자용 릴리스 파일 첫 배포. Windows 실습 PC(ADR 0021), Windows 시계 수정. **터미널 기록 교차 확인(`1255571`)과 릴리스 이름 표시는 들어 있지 않다** | 예 (2026-12-06) | 소유자 시험 Core에서 업데이트 통과([RELEASE-FILES.md](RELEASE-FILES.md)) |
 | `v0.1.0`(태그, 릴리스 파일 아님) | `v0.1.0` | 첫 Community 공개(2026-11-15, [RELEASE-NOTES.md](../../RELEASE-NOTES.md)) | 저장소 태그 | [RC-FINAL-2026-11-15.md](RC-FINAL-2026-11-15.md) |
 
-## 설치 현황 (2026-12-06 확인)
+## 설치 현황 (2026-12-06 확인, 소유자 시험 Core는 ba83da1 설치 뒤)
 
 | 설치본 | 상태 | 표준과의 차이 |
 |---|---|---|
 | 수업용 미니 PC 1호 | 릴리스 `xocrange-core-20261206-1cfe155` | 없음 |
 | 시험용 미니 PC 2호 | 릴리스 `xocrange-core-20261206-1cfe155` | 없음 |
-| 소유자 시험 Core | 릴리스 `xocrange-core-20261205-6625b74`(문서 기록 기준, 이 세션에서 접속해 보지 않음) | 터미널 기록 교차 확인·릴리스 이름 표시 없음 |
+| 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261206-ba83da1` | 없음 |
 | 개발 VM의 Core | 2026-11-21 설치본(소유자 결정으로 더 올리지 않음) | 그 뒤의 모든 변경 없음 |
 
 이 표는 확인한 날의 기록이다. 지금 상태는 각 설치본의 `sudo xoc --version`으로 본다.
@@ -78,6 +79,8 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 - 같은 날 개발 VM: 커밋 `1255571`의 `lifecycle.copy_source`(옛 Core의 복사 단계)로 릴리스 `1cfe155` 폴더를 복사하고 모듈 패키지를 하나 더한 뒤 `install-support.py snapshot` → 설치본 폴더에 `RELEASE.json`이 있고 이름이 `xocrange-core-20261206-1cfe155`.
 - 같은 날 시험용 미니 PC 2호: 릴리스 파일 `xocrange-core-20261206-1cfe155`(17,794,663바이트, SHA-256 `12463cf9…f2a8`)로 업데이트 → 종료 코드 0, 약 7분. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-1cfe155)`. 모듈 `m15-assessor`·`m15-notes`·`m4-facility` 유지, 서비스 3개 active, 컨테이너 18개. 시험 PC의 실제 브라우저에서 임시 계정으로 로그인 → 왼쪽 위에 `릴리스 core-20261206-1cfe155`가 보이고 세션 응답의 `release`가 같다. 임시 계정과 파일은 지웠다.
 - 같은 날 수업용 미니 PC 1호(Core `1255571` 소스 설치 — 이름 표시가 없던 옛 Core, 모듈 3개): 로그인 세션 0·마지막 접속 10시간 전·터미널 세션 0을 확인한 뒤 같은 릴리스 파일로 업데이트 → 종료 코드 0, 약 7분. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-1cfe155)`. 화면 설정의 `release` 값이 같고, 모듈 3개 유지, 서비스 3개 active, 컨테이너 18개(멈춘 것 0), Core 페이지 200, Assessor 모듈 0.2.1 시작 기록. 실패 유닛은 전부터 있던 `systemd-networkd-wait-online` 하나다. 이 장비에서는 계정을 만들지 않아 화면은 브라우저로 보지 않았다.
+
+- 같은 날 소유자 시험 Core(192.168.0.37, 아카데미 변경을 더한 비표준 릴리스 920d1212 설치본, Windows 실습 PC 포함): Windows 작업 PC에서 `main` `ba83da1`로 만든 릴리스 파일 `xocrange-core-20261206-ba83da1`을 복사해 `sha256sum -c` → `OK`, `sudo xoc update --source` → `status: installed`. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-ba83da1)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 000·001·002 Active(office-win01 포함), 아카데미 강좌 폴더 2개. 업데이트 뒤 화면 로그인 세션이 끊겨 다시 로그인해야 했다.
 
 ### 확인하지 않은 것
 
