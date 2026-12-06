@@ -2,11 +2,11 @@
   "schema_version": "xoc.content-source/0.1.0",
   "approved_slide_range": [
     1,
-    40
+    72
   ],
   "slides_source": "manuscript REV02에서 줄여 쓴 강의 페이지(contents/scripts/book2_chapterNN.py)",
   "manuscript_repository": "https://github.com/mrgrit/hack_ir_with_wazuh_book_2",
-  "manuscript_commit": "11c160a8c79e1ac0dd496eb57e075909a4f915da",
+  "manuscript_commit": "76a3fd19114701c6ee66d30a2f6e5b9c4d0045a0",
   "manuscript_directory": "manuscript/REV02",
   "lessons": [
     {
@@ -78,6 +78,77 @@
           "1.9",
           "1.10",
           "1장 정리"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-rdp-path",
+      "slides": [
+        41,
+        48
+      ],
+      "explanation": {
+        "file": "volume02-chapter02.json",
+        "section_index": 0,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "2장",
+          "2.1",
+          "2.2",
+          "2.3"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-logon-failure",
+      "slides": [
+        49,
+        57
+      ],
+      "explanation": {
+        "file": "volume02-chapter02.json",
+        "section_index": 4,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "2.4",
+          "2.5"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-account-lockout",
+      "slides": [
+        58,
+        61
+      ],
+      "explanation": {
+        "file": "volume02-chapter02.json",
+        "section_index": 6,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "2.6"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-remote-logon",
+      "slides": [
+        62,
+        72
+      ],
+      "explanation": {
+        "file": "volume02-chapter02.json",
+        "section_index": 7,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "2.7",
+          "2.8",
+          "2.9",
+          "2장 정리"
         ]
       }
     }

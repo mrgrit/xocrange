@@ -1,0 +1,37 @@
+[
+  {
+    "id": "win-logon-failure-fields",
+    "title": "4625 필드",
+    "instruction": "실습 31의 4625 두 건을 이벤트 뷰어와 C02-09로 찾으세요. RecordId, 시각, SubStatus, LogonType, WorkstationName, IpAddress를 표로 적고 2.1의 예측과 비교하세요.",
+    "source_pages": [
+      51,
+      52,
+      53
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "4625 기록과 필드"
+  },
+  {
+    "id": "win-logon-failure-substatus",
+    "title": "암호 오류와 없는 계정",
+    "instruction": "Q02-02의 결과를 캡처하고, subStatus 값을 0xc000006a로 바꾼 결과의 건수도 적으세요. 두 결과로 이름 추측과 암호 대입을 어떻게 구분하는지 적으세요.",
+    "source_pages": [
+      56,
+      57
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "SubStatus 구분"
+  }
+]

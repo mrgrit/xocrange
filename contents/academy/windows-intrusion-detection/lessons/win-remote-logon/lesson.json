@@ -1,0 +1,440 @@
+{
+  "id": "win-remote-logon",
+  "title": "원격 로그온과 기록 잇기",
+  "source_pages": [
+    62,
+    72
+  ],
+  "slides": [
+    {
+      "page": 62,
+      "title": "실습 34 · RDP 세션",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "실습 34 · RDP 세션"
+        },
+        {
+          "type": "p",
+          "text": "공격 단말에는 화면이 없으므로 가상 X 서버 Xvfb 위에서 FreeRDP 3 클라이언트 xfreerdp3를 실행한다. 1분 이상 지나 잠금이 풀렸는지 C02-13으로 먼저 확인한다."
+        },
+        {
+          "type": "command",
+          "id": "C02-14",
+          "where": "공격 단말 · student 셸",
+          "purpose": "victim으로 RDP 세션을 90초 동안 연다.",
+          "text": "xvfb-run -a timeout --foreground --signal=INT 90s \\\n  xfreerdp3 /v:127.0.0.1:13389 /u:victim \\\n  /from-stdin:force /cert:tofu",
+          "result": "Password: 프롬프트에 victim 암호를 입력한다. 입력한 글자는 보이지 않는다. 키보드 배치 경고 두 줄이 나온 뒤 90초 안에 끝난다."
+        },
+        {
+          "type": "p",
+          "text": "암호를 명령 줄에 /p:로 넣으면 프로세스 목록과 셸 기록에 남는다. FreeRDP 3도 \"Using /p is insecure\" 경고를 낸다."
+        }
+      ]
+    },
+    {
+      "page": 63,
+      "title": "victim의 로그온 찾기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "victim의 로그온 찾기"
+        },
+        {
+          "type": "p",
+          "text": "Filter Current Log...의 XML 탭에서 Edit query manually를 선택하고 질의를 바꾼다."
+        },
+        {
+          "type": "code",
+          "text": "<QueryList><Query Id=\"0\" Path=\"Security\"><Select Path=\"Security\">\n*[System[(EventID=4624 or EventID=4634)]] and\n*[EventData[Data[@Name='TargetUserName']='victim']]\n</Select></Query></QueryList>"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter02/ev-filter-xml-victim.png",
+          "caption": "화면 2-9. XML 필터 · victim의 4624와 4634.",
+          "asset": "c9cb89bc5d72ac3aee66428dd7615d1722750dd41410342767a91b9a47763091.png"
+        }
+      ]
+    },
+    {
+      "page": 64,
+      "title": "4624 유형 10",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "4624 유형 10"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter02/ev-4624-victim.png",
+          "caption": "화면 2-10. 4624 · 로그온 유형 10.",
+          "asset": "9b6c2cc156630a967505cd6fba78e698e5e18b10d09607c5fa9a06133bb88859.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "RecordId",
+            "시각(KST)",
+            "이벤트",
+            "유형",
+            "LogonId"
+          ],
+          "rows": [
+            [
+              "2391",
+              "17:47:19.514",
+              "4624",
+              "3",
+              "0x11e62c9"
+            ],
+            [
+              "2403",
+              "17:47:25.399",
+              "4624",
+              "10",
+              "0x11f1f19"
+            ],
+            [
+              "2406",
+              "17:47:57.336",
+              "4634",
+              "10",
+              "0x11f1f19"
+            ],
+            [
+              "2407",
+              "17:47:57.639",
+              "4634",
+              "3",
+              "0x11e62c9"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 65,
+      "title": "세션 두 개와 세션의 끝",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "세션 두 개와 세션의 끝"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter02/ev-4624-victim-2.png",
+          "caption": "화면 2-11. 4624 · 출발지와 프로세스.",
+          "asset": "e199805df1f8c03c791606845f732fabd8b142f53355fc2af5daf60ae4735129.png"
+        },
+        {
+          "type": "p",
+          "text": "RDP 로그온은 로그온 세션 두 개를 만든다. NLA 인증의 유형 3이 먼저, 원격 대화형 세션의 유형 10이 6초 뒤에 남는다. 유형 10의 WorkstationName은 OFFICE-WIN01이고, attacker는 유형 3 기록에만 있다."
+        },
+        {
+          "type": "p",
+          "text": "4634의 TargetLogonId가 4624의 TargetLogonId와 같으면 같은 세션의 끝이다."
+        }
+      ]
+    },
+    {
+      "page": 66,
+      "title": "세션 관리자 기록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "세션 관리자 기록"
+        },
+        {
+          "type": "command",
+          "id": "C02-15",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "현재 세션과 원격 세션 관리자의 기록을 확인한다.",
+          "text": "quser.exe\nGet-WinEvent -FilterHashtable @{\n  LogName='Microsoft-Windows-TerminalServices-LocalSessionManager/Operational';\n  StartTime=(Get-Date).AddMinutes(-30) } |\n  Format-Table TimeCreated,Id -AutoSize",
+          "result": "quser에는 docker console 세션 하나만 있다. 채널에는 41(Begin session arbitration, 세션 2)과 40(Session 2 has been disconnected, reason code 12)이 있다."
+        },
+        {
+          "type": "p",
+          "text": "책의 실행에서 victim 세션(세션 2)은 로그온 32초 뒤 끝났다. 콘솔의 Docker 세션은 그대로였다. 세션이 남아 있으면 logoff.exe <세션 ID>로 그 세션만 로그오프한다."
+        }
+      ]
+    },
+    {
+      "page": 67,
+      "title": "원격 로그온 경보",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "원격 로그온 경보"
+        },
+        {
+          "type": "table",
+          "head": [
+            "이벤트",
+            "규칙",
+            "수준",
+            "설명(앞부분)"
+          ],
+          "rows": [
+            [
+              "4624 유형 3",
+              "92657",
+              "6",
+              "Successful Remote Logon Detected - NTLM authentication"
+            ],
+            [
+              "4624 유형 10",
+              "92653",
+              "3",
+              "User: WORKGROUP\\victim logged using Remote Desktop Connection"
+            ],
+            [
+              "4634 유형 10",
+              "67023",
+              "3",
+              "Non service account logged off."
+            ],
+            [
+              "4634 유형 3",
+              "60137",
+              "3",
+              "Windows User Logoff"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "Q02-04",
+          "where": "독자 PC · Discover",
+          "purpose": "원격 대화형 로그온 경보만 고른다.",
+          "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"4624\"\n  and data.win.eventdata.logonType:\"10\"",
+          "result": "92653 한 건이 나온다. ipAddress는 10.20.70.21, targetLogonId는 0x11f1f19이다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter02/discover-4624-type10-fields.png",
+          "caption": "화면 2-12. 유형 10 경보의 data.win.eventdata 필드.",
+          "asset": "bcb3071175a43fb2acf2558c6456a86787fa1f7d0f63c4c21d4d2629bb124672.png"
+        }
+      ]
+    },
+    {
+      "page": 68,
+      "title": "두 에이전트의 기록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "두 에이전트의 기록"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter02/sources.png",
+          "caption": "도식 2-3. 기록마다 남는 출발지와 공격 단말의 흔적.",
+          "asset": "03c325f480ce1d485901816c00358bf8f22155606b18ab883f1b404178230d5f.png"
+        },
+        {
+          "type": "command",
+          "id": "Q02-05",
+          "where": "독자 PC · Discover",
+          "purpose": "office-pc01의 SSH 로그인과 Windows의 victim 기록을 한 목록에서 본다.",
+          "text": "(agent.name:\"office-pc01\" and data.srcip:\"10.20.30.202\") or\n(agent.name:\"office-win01\" and data.win.eventdata.targetUserName:\"victim\"\n  and data.win.system.eventID:(\"4625\" or \"4740\" or \"4624\"))",
+          "result": "office-pc01의 5715와 Windows의 victim 경보가 최신순으로 나온다. 실습 32의 없는 계정 기록은 이름 조건에 맞지 않아 빠진다."
+        }
+      ]
+    },
+    {
+      "page": 69,
+      "title": "시간표",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "시간표"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter02/discover-timeline.png",
+          "caption": "화면 2-13. 두 에이전트의 경보 · 최신순.",
+          "asset": "05e9184c7071e91ae5e4a42286dd8dc3d7a1e960c22c02fcb5c1e14c9911927b.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "시각(UTC)",
+            "장비",
+            "기록",
+            "출발지 단서"
+          ],
+          "rows": [
+            [
+              "08:14:02",
+              "office-pc01",
+              "5715 sshd 인증 성공(터널)",
+              "srcip 10.20.30.202"
+            ],
+            [
+              "08:15:28~30",
+              "office-win01",
+              "4625 ×2 (실습 31)",
+              "Ip 10.20.70.21 · Wks attacker"
+            ],
+            [
+              "08:16:12~16",
+              "office-win01",
+              "4625 ×3, 0xc0000064 (실습 32)",
+              "같음"
+            ],
+            [
+              "08:17:27~35",
+              "office-win01",
+              "4625 ×5, 60204, 4740 (실습 33)",
+              "Caller attacker"
+            ],
+            [
+              "08:42:14",
+              "office-pc01",
+              "5715 sshd 인증 성공(터널 다시 열기)",
+              "srcip 10.20.30.202"
+            ],
+            [
+              "08:47:21~27",
+              "office-win01",
+              "4624 유형 3 · 유형 10 (실습 34)",
+              "Ip 10.20.70.21"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "경보 시각은 Manager가 받은 시각이라 Windows 기록 시각보다 1~2초 늦다. 실습 32의 기록은 Q02-05의 이름 조건에 맞지 않아 화면에 없다."
+        }
+      ]
+    },
+    {
+      "page": 70,
+      "title": "연결 고리와 대응",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "연결 고리와 대응"
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "Windows 기록의 IpAddress가 office-pc01(10.20.70.21)이다.",
+            "그 직전에 office-pc01에 10.20.30.202의 SSH 로그인(5715)이 있다.",
+            "Windows 기록의 클라이언트 이름 attacker가 그 출발지의 호스트 이름과 같다."
+          ]
+        },
+        {
+          "type": "p",
+          "text": "셋이 맞으면 office-pc01을 거친 접근으로 판단한다. 보고서에는 확인한 사실과 추정을 나눠 쓴다. 대응은 victim의 암호 변경, office-pc01의 student 계정 점검, SSH 포워딩 제한 순으로 검토한다."
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "SSH 터널 안의 RDP는 암호화되어 IPS가 내용을 볼 수 없다. office-pc01의 auth.log에도 포워딩 목적지는 기본 로그 수준에서 남지 않는다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 71,
+      "title": "원상복구 · 공격 단말",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "원상복구 · 공격 단말"
+        },
+        {
+          "type": "p",
+          "text": "이벤트 로그는 조사 근거이므로 지우지 않는다. victim 계정은 3장에서 다시 쓰므로 남긴다."
+        },
+        {
+          "type": "command",
+          "id": "C02-16",
+          "where": "공격 단말 · student 셸",
+          "purpose": "백그라운드로 보낸 터널의 프로세스 ID를 찾는다.",
+          "text": "pgrep -af \"ssh -f -N\"",
+          "result": "C02-05의 명령 줄과 그 앞의 숫자(PID)가 한 줄 나온다."
+        },
+        {
+          "type": "command",
+          "id": "C02-17",
+          "where": "공격 단말 · student 셸",
+          "purpose": "터널을 닫는다.",
+          "text": "kill <C02-16의_PID>\nss -ltn | grep 13389",
+          "result": "ss 출력이 없다. office-pc01의 auth.log에는 disconnected by user가 남는다."
+        },
+        {
+          "type": "command",
+          "id": "C02-18",
+          "where": "공격 단말 · student 셸",
+          "purpose": "목록 파일과 작업 디렉터리를 지운다.",
+          "text": "cd ~\nrm book2-ch02/pw-two.txt book2-ch02/users-three.txt \\\n  book2-ch02/pw-five.txt\nrmdir book2-ch02",
+          "result": "rmdir가 오류 없이 끝난다. 파일이 남아 있으면 rmdir가 Directory not empty를 출력한다."
+        },
+        {
+          "type": "command",
+          "id": "C02-19",
+          "where": "공격 단말 · student 셸",
+          "purpose": "xfreerdp3가 저장한 인증서와 SSH가 저장한 호스트 키를 지운다.",
+          "text": "ls ~/.config/freerdp/server/\nrm ~/.config/freerdp/server/127.0.0.1_13389.pem\nssh-keygen -R \"[10.20.30.1]:2222\"",
+          "result": "ls에 127.0.0.1_13389.pem이 보이고, ssh-keygen이 found: line 1, line 2와 updated를 출력한다."
+        }
+      ]
+    },
+    {
+      "page": 72,
+      "title": "원상복구 · 잠금 정책과 점검표",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "원상복구 · 잠금 정책과 점검표"
+        },
+        {
+          "type": "command",
+          "id": "C02-20",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "잠금 정책을 C02-01에서 기록한 값으로 되돌린다.",
+          "text": "net.exe accounts /lockoutduration:10\nnet.exe accounts /lockoutwindow:10\nnet.exe accounts /lockoutthreshold:10\nnet.exe accounts",
+          "result": "Lockout threshold 10, duration 10, window 10이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "점검 항목",
+            "직접 기록"
+          ],
+          "rows": [
+            [
+              "13389 LISTEN 없음 · 터널 프로세스 없음",
+              ""
+            ],
+            [
+              "~/book2-ch02 없음 · FreeRDP 인증서 없음",
+              ""
+            ],
+            [
+              "잠금 정책 10·10·10 (C02-01 값과 같음)",
+              ""
+            ],
+            [
+              "quser에 victim 세션 없음",
+              ""
+            ],
+            [
+              "victim 계정 남김(3장에서 사용)",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "점검표는 오른쪽 실습 노트에 옮겨 채운다."
+        }
+      ]
+    }
+  ]
+}

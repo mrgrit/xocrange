@@ -1,0 +1,189 @@
+{
+  "title": "2.6  실습 33 · 계정 잠금",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "잠금 정책은 1분 동안 5번 실패하면 1분 동안 잠근다. 앞 실습의 실패가 관찰 기간에 들지 않도록 1분 이상 기다린 뒤 진행한다."
+    },
+    {
+      "type": "box",
+      "kind": "predict",
+      "text": [
+        "틀린 암호 다섯 개를 넣으면 4625는 몇 건, 4740은 몇 건 남을까? 4740은 몇 번째 실패 뒤에 남을까?"
+      ],
+      "title": "먼저 예측하기"
+    },
+    {
+      "type": "command",
+      "id": "C02-12",
+      "where": "공격 단말 · student 셸",
+      "text": "printf '%s\\n' Book2Wrong1 Book2Wrong2 Book2Wrong3 \\\n  Book2Wrong4 Book2Wrong5 > pw-five.txt\nhydra -l victim -P pw-five.txt -t 1 rdp://127.0.0.1:13389",
+      "purpose": "victim에 틀린 암호 다섯 개를 넣어 잠금 기준에 닿게 한다.",
+      "syntax": "C02-07·C02-08과 같은 형식이다.",
+      "result": "0 valid password found가 출력된다. 약 9초가 걸린다."
+    },
+    {
+      "type": "command",
+      "id": "C02-13",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-CimInstance Win32_UserAccount `\n  -Filter \"Name='victim' AND LocalAccount=True\" |\n  Format-List Name,Disabled,Lockout",
+      "purpose": "victim이 잠겼는지 확인한다.",
+      "syntax": "Win32_UserAccount는 계정의 상태를 돌려주는 CIM 클래스이다. Lockout은 잠긴 상태이면 True이다.",
+      "result": "Lockout : True이다. 1분이 지나면 False로 돌아온다."
+    },
+    {
+      "type": "p",
+      "text": "이벤트 뷰어의 필터 결과(화면 2-2)에서 Event ID가 4740인 줄을 선택한다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter02/ev-4740-general.png",
+      "caption": "화면 2-6. 4740 · General.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "2f616d73360edbabd6643d7dd64112064b317c5334b70d8a18eba99cea10a02f.png"
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter02/ev-4740-details.png",
+      "caption": "화면 2-7. 4740 · Details.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "2b491cfc4030bfeb5193d333439e52ced54dd31487ac6ff208ce036d220b8cc6.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "값",
+        "읽는 법"
+      ],
+      "rows": [
+        [
+          "Subject",
+          "SYSTEM · OFFICE-WIN01$",
+          "잠금을 처리한 주체는 이 컴퓨터의 시스템이다"
+        ],
+        [
+          "Account That Was Locked Out",
+          "OFFICE-WIN01\\victim",
+          "잠긴 계정"
+        ],
+        [
+          "Caller Computer Name",
+          "attacker",
+          "실패를 일으킨 클라이언트의 이름. XML에서는 TargetDomainName 요소"
+        ]
+      ],
+      "widths": [
+        44,
+        36,
+        47
+      ]
+    },
+    {
+      "type": "p",
+      "text": "Caller Computer Name은 XML에서 TargetDomainName 요소에 들어 있다. 요소 이름만 보고 도메인 이름으로 읽지 않는다. 기록 순서는 다음과 같다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "RecordId",
+        "시각(KST)",
+        "이벤트"
+      ],
+      "rows": [
+        [
+          "2374~2377",
+          "17:17:25~17:17:31",
+          "4625 네 건(0xc000006a)"
+        ],
+        [
+          "2378",
+          "17:17:33.390",
+          "4740 victim"
+        ],
+        [
+          "2379",
+          "17:17:33.390",
+          "4625 다섯 번째"
+        ]
+      ],
+      "widths": [
+        30,
+        40,
+        57
+      ]
+    },
+    {
+      "type": "p",
+      "text": "다섯 번째 실패의 4625와 4740은 같은 시각(17:17:33.390)에 기록되었고, 기록 번호는 4740이 하나 앞선다."
+    },
+    {
+      "type": "h",
+      "text": "Wazuh 경보"
+    },
+    {
+      "type": "table",
+      "head": [
+        "시각(UTC)",
+        "규칙",
+        "수준",
+        "설명"
+      ],
+      "rows": [
+        [
+          "08:17:31.067",
+          "60204",
+          "10",
+          "Multiple Windows Logon Failures"
+        ],
+        [
+          "08:17:35.118",
+          "60115",
+          "9",
+          "User account locked out (multiple login errors)"
+        ]
+      ],
+      "widths": [
+        30,
+        18,
+        14,
+        65
+      ]
+    },
+    {
+      "type": "p",
+      "text": "60204는 같은 에이전트에서 60122가 규칙에 정한 횟수(frequency 8)만큼 일어나면 붙는 상위 규칙이다. 책의 실행에서는 실습 31부터 센 60122의 여덟 번째(실습 33의 세 번째 실패)에서 수준 10 경보가 되었다. 계정 이름이 섞여 있어도 같은 에이전트의 60122를 센다."
+    },
+    {
+      "type": "command",
+      "id": "Q02-03",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and rule.id:(\"60204\" or \"60115\")",
+      "purpose": "잠금과 연속 실패 경보만 고른다.",
+      "syntax": "괄호 안의 or는 같은 필드의 여러 값 가운데 하나와 일치하면 고른다.",
+      "result": "60204와 60115가 한 건씩 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter02/discover-60204-60115.png",
+      "caption": "화면 2-8. 잠금과 연속 실패 경보.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "9fde6ba3edf6b473ff8abed9bec8784f71b746a103bff9c6bd16c4a4382f1c8f.png"
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter02.json",
+    "section_index": 6,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "2.6"
+    ]
+  }
+}

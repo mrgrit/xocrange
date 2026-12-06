@@ -1,0 +1,21 @@
+[
+  {
+    "id": "win-account-lockout-record",
+    "title": "잠금 기록",
+    "instruction": "C02-13의 Lockout 값, 4740의 RecordId·시각·Caller Computer Name, Q02-03의 두 경보 시각을 적으세요. 실습 전에 적은 예측과 실제 4625·4740 건수를 비교하세요.",
+    "source_pages": [
+      58,
+      59,
+      60,
+      61
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "잠금 기록과 경보"
+  }
+]

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "win-rdp-path-prep",
+    "title": "정책 기록과 실습 계정",
+    "instruction": "C02-01의 원래 잠금 정책과 감사 설정, C02-02의 그룹 구성원 출력, C02-03의 마지막 출력을 노트에 붙이세요. 원래 값은 원상복구에 쓰므로 따로 표시하세요.",
+    "source_pages": [
+      44,
+      45,
+      46
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "정책 값과 계정 출력"
+  },
+  {
+    "id": "win-rdp-path-tunnel",
+    "title": "터널",
+    "instruction": "C02-05를 실행한 시각(UTC)과 C02-06의 출력을 적으세요. 2.1의 예측(4625의 IpAddress)도 함께 적어 두세요.",
+    "source_pages": [
+      47,
+      48
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "터널 시각과 예측"
+  }
+]

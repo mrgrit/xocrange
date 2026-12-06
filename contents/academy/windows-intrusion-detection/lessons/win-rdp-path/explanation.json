@@ -1,0 +1,270 @@
+{
+  "title": "2장  로그온 실패와 원격 접속 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "이 장에서는 Windows 실습 PC에 원격 데스크톱(RDP) 로그온을 시도한다. 틀린 암호, 없는 계정, 계정 잠금, 원격 로그온 성공을 차례로 만들고, 각각이 남긴 Security 이벤트와 Wazuh 경보를 읽는다."
+    },
+    {
+      "type": "p",
+      "text": "공격 단말은 외부망에 있고 Windows 실습 PC는 업무망에 있다. 방화벽은 외부망에서 Windows의 3389번 포트로 가는 연결을 넘기지 않는다. 그래서 1권에서 장악한 업무용 PC office-pc01을 거쳐 들어간다. 이 경로 때문에 Windows 기록의 출발지 주소는 공격 단말이 아니라 office-pc01이 된다."
+    },
+    {
+      "type": "h",
+      "text": "학습 목표"
+    },
+    {
+      "type": "list",
+      "items": [
+        "SSH 로컬 포트 포워딩으로 업무망의 RDP 포트에 접근하는 경로를 설명한다.",
+        "4625의 Status·SubStatus로 암호 오류와 없는 계정을 구분하고, 4740으로 계정 잠금을 확인한다.",
+        "4624 로그온 유형 10과 같은 LogonId의 4634로 원격 대화형 세션의 시작과 끝을 확인한다.",
+        "출발지 주소(IpAddress)와 클라이언트 이름(WorkstationName)을 office-pc01의 SSH 기록과 이어 실제 공격 위치를 찾는다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter02/roadmap.png",
+      "caption": "도식 2-1. 2장 학습 순서.",
+      "width_mm": 127,
+      "asset": "23a96f1b52affcafad3ef6bb19fb6a126532ef7cd988b69fddfb524bde561129.png"
+    },
+    {
+      "type": "h",
+      "text": "준비와 완료 기준"
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "내용"
+      ],
+      "rows": [
+        [
+          "실행 위치",
+          "Windows 실습 PC의 관리자 PowerShell, 웹 터미널의 공격 단말, 독자 PC의 Discover"
+        ],
+        [
+          "선행 조건",
+          "1장을 마쳤다. Core가 xocrange-core-20261206-dcfb9f6 이상이다(공격 단말에 xfreerdp3가 있다). office-pc01 student 암호를 안다."
+        ],
+        [
+          "소요 시간",
+          "약 60분"
+        ],
+        [
+          "완료 기준",
+          "2.8의 시간표를 채우고 2.9의 원상복구 점검표를 모두 확인한다."
+        ],
+        [
+          "결과가 다를 때",
+          "각 절의 \"결과가 다를 때\"와 부록 B를 따른다."
+        ]
+      ],
+      "widths": [
+        29,
+        98
+      ]
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "이 장의 암호 대입은 독자가 만든 실습 계정과 실습망에만 한다. 같은 명령을 허가받지 않은 시스템에 쓰면 불법이다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "2.1  실습 경로와 조사 위치"
+    },
+    {
+      "type": "p",
+      "text": "공격 단말(10.20.30.202)의 기본 경로는 방화벽(10.20.30.1)이다. 방화벽은 외부망에서 업무망으로 가는 연결 가운데 2222번을 office-pc01의 22번(SSH)으로 넘기는 것만 허용한다. Windows 실습 PC(10.20.70.10)의 3389번으로 가는 규칙은 없다."
+    },
+    {
+      "type": "p",
+      "text": "office-pc01과 Windows 실습 PC는 같은 업무망에 있다. office-pc01에서는 3389번에 바로 닿는다. 그래서 공격 단말에서 office-pc01로 SSH 연결을 열고, 그 연결 안으로 RDP를 보낸다. 이 방법을 SSH 로컬 포트 포워딩이라고 한다."
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter02/tunnel.png",
+      "caption": "도식 2-2. 공격 단말에서 Windows 실습 PC의 RDP 포트로 가는 경로.",
+      "width_mm": 127,
+      "asset": "0987213f7b03129a1eb685c61b324e28bcd1c688a29a3120cdfdffafe7db4fa6.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "구간",
+        "출발지",
+        "목적지",
+        "남는 기록"
+      ],
+      "rows": [
+        [
+          "공격 단말 → 방화벽",
+          "10.20.30.202",
+          "10.20.30.1:2222",
+          "방화벽 수락 기록, IPS 검사"
+        ],
+        [
+          "방화벽 → office-pc01",
+          "10.20.30.202",
+          "10.20.70.21:22",
+          "office-pc01 auth.log, 경보 5715"
+        ],
+        [
+          "office-pc01 → Windows",
+          "10.20.70.21",
+          "10.20.70.10:3389",
+          "Windows Security 4625·4624·4740"
+        ]
+      ],
+      "widths": [
+        34,
+        24,
+        30,
+        39
+      ]
+    },
+    {
+      "type": "p",
+      "text": "Windows는 TCP 연결을 맺은 상대, 즉 터널 출구인 office-pc01의 주소를 기록한다. 공격 단말의 주소는 office-pc01의 SSH 기록에 남는다. 이 장의 마지막에서 두 기록을 시각으로 잇는다."
+    },
+    {
+      "type": "box",
+      "kind": "predict",
+      "text": [
+        "Windows 4625의 IpAddress에는 어느 주소가 남을까? 10.20.30.202, 10.20.70.21, 127.0.0.1 가운데 하나를 고르고 이유를 적는다."
+      ],
+      "title": "먼저 예측하기"
+    },
+    {
+      "type": "h",
+      "text": "2.2  실습 계정과 잠금 정책 준비"
+    },
+    {
+      "type": "p",
+      "text": "Windows 실습 PC에는 RDP로 로그온할 일반 계정이 없다. 실습 계정 victim을 만들고 Remote Desktop Users 그룹에 넣는다. 계정 잠금 정책은 기본값이 10회·10분이다. 실습 시간을 줄이려고 5회·1분으로 바꾸고, 2.9에서 원래 값으로 원상복구한다."
+    },
+    {
+      "type": "p",
+      "text": "1장 1.6과 같이 Core 화면에서 Windows 화면을 열고 관리자 PowerShell을 실행한다. 먼저 현재 값을 기록한다."
+    },
+    {
+      "type": "command",
+      "id": "C02-01",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "net.exe accounts\nauditpol.exe /get /subcategory:\"Logon\",\"Account Lockout\"",
+      "purpose": "잠금 정책과 로그온 감사 정책의 현재 값을 기록한다.",
+      "syntax": "net.exe accounts는 로컬 계정 정책(암호·잠금)을 출력한다. auditpol.exe /get /subcategory는 지정한 감사 하위 범주의 설정을 출력한다.",
+      "result": "Lockout threshold 10, duration 10, window 10. Logon은 Success and Failure, Account Lockout은 Success이다. 이 값을 사건 노트에 적는다."
+    },
+    {
+      "type": "code",
+      "text": "Lockout threshold:                                    10\nLockout duration (minutes):                           10\nLockout observation window (minutes):                 10\n\nCategory/Subcategory                      Setting\nLogon/Logoff\n  Account Lockout                         Success\n  Logon                                   Success and Failure"
+    },
+    {
+      "type": "p",
+      "text": "Logon 실패 감사가 꺼져 있으면 4625가 남지 않는다. Account Lockout 성공 감사가 꺼져 있으면 4740이 남지 않는다. 두 값이 다르면 실습을 진행하기 전에 auditpol.exe /set으로 켠다."
+    },
+    {
+      "type": "command",
+      "id": "C02-02",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "$pw = Read-Host -Prompt \"victim password\" -AsSecureString\nNew-LocalUser -Name victim -Password $pw `\n  -Description \"Book 2 chapter 2 practice account\"\nAdd-LocalGroupMember -SID S-1-5-32-555 -Member victim\nGet-LocalGroupMember -SID S-1-5-32-555",
+      "purpose": "실습 계정 victim을 만들고 원격 데스크톱 사용 권한을 준다.",
+      "syntax": "Read-Host -AsSecureString은 입력한 문자를 화면에 표시하지 않고 보안 문자열로 받는다. New-LocalUser는 로컬 계정을 만든다. S-1-5-32-555는 Remote Desktop Users 그룹의 SID이다. 그룹 이름은 Windows 표시 언어에 따라 다르므로 SID로 지정한다.",
+      "result": "victim password: 프롬프트에 실습 암호를 입력한다. 이 책은 victim-2026을 예로 쓴다. 마지막 줄에 OFFICE-WIN01\\victim이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "Name   Enabled Description\n----   ------- -----------\nvictim True    Book 2 chapter 2 practice account\n\nObjectClass Name                PrincipalSource\n----------- ----                ---------------\nUser        OFFICE-WIN01\\victim Local"
+    },
+    {
+      "type": "command",
+      "id": "C02-03",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "net.exe accounts /lockoutduration:1\nnet.exe accounts /lockoutwindow:1\nnet.exe accounts /lockoutthreshold:5\nnet.exe accounts",
+      "purpose": "계정 잠금 정책을 5회·1분·1분으로 바꾼다.",
+      "syntax": "lockoutthreshold는 잠금까지 허용하는 실패 횟수, lockoutduration은 잠금 유지 시간(분), lockoutwindow는 실패 횟수를 세는 관찰 기간(분)이다. 관찰 기간은 잠금 기간보다 길 수 없다. 그래서 줄일 때는 관찰 기간을 먼저, 늘릴 때는 잠금 기간을 먼저 바꾼다. 여기서는 둘 다 1로 같아서 순서와 무관하다.",
+      "result": "각 줄이 The command completed successfully.를 출력한다. 마지막 출력에서 Lockout threshold 5, duration 1, window 1을 확인한다."
+    },
+    {
+      "type": "p",
+      "text": "계정을 만들고 그룹을 바꾼 기록은 Wazuh 경보로도 남는다. 책의 실행에서 4720(계정 생성)은 규칙 60109(수준 8), 4732(Remote Desktop Users 구성원 추가)는 60179(수준 10)로 경보가 되었다. 잠금 정책 변경은 Security에 4739(Lockout Policy modified)로 남는다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "New-LocalUser가 암호 정책 오류를 내면 net.exe accounts의 Minimum password length를 확인하고 더 긴 암호를 쓴다. 2.7에서 정상 암호로 로그온했는데 4625 SubStatus 0xc000006a가 나오면 계정을 만들 때 입력한 암호가 다르다. Set-LocalUser -Name victim -Password (Read-Host -AsSecureString)으로 다시 지정한다."
+    },
+    {
+      "type": "h",
+      "text": "2.3  공격 단말에서 터널 열기"
+    },
+    {
+      "type": "p",
+      "text": "Core 화면의 웹 터미널에서 공격 단말을 연다. 프롬프트가 student@attacker:~$인지 확인한다. 독자 PC의 PowerShell에서 같은 명령을 실행하면 10.20.30.1에 닿지 않는다."
+    },
+    {
+      "type": "command",
+      "id": "C02-04",
+      "where": "공격 단말 · student 셸",
+      "text": "mkdir ~/book2-ch02\ncd ~/book2-ch02\npwd",
+      "purpose": "이 장의 목록 파일을 둘 작업 디렉터리를 만든다.",
+      "syntax": "mkdir는 디렉터리를 만든다. 물결표(~)는 현재 사용자의 홈 디렉터리이다. pwd는 현재 위치를 출력한다.",
+      "result": "/home/student/book2-ch02가 출력된다."
+    },
+    {
+      "type": "command",
+      "id": "C02-05",
+      "where": "공격 단말 · student 셸",
+      "text": "ssh -f -N -o ExitOnForwardFailure=yes \\\n  -o ServerAliveInterval=30 \\\n  -L 13389:10.20.70.10:3389 \\\n  -p 2222 student@10.20.30.1",
+      "purpose": "office-pc01을 거쳐 Windows 실습 PC의 3389번으로 가는 터널을 연다.",
+      "syntax": "-L 13389:10.20.70.10:3389는 공격 단말의 13389번으로 들어온 연결을 SSH 서버(office-pc01)가 10.20.70.10:3389로 이어 주게 한다. -N은 원격 명령을 실행하지 않고, -f는 인증이 끝나면 터널을 백그라운드로 보낸다. ExitOnForwardFailure=yes는 포워딩을 만들지 못하면 바로 끝낸다. ServerAliveInterval=30은 30초마다 연결 확인 메시지를 보낸다.",
+      "result": "처음 접속하면 호스트 키 확인이 나온다. yes를 입력하고 office-pc01 student 암호를 입력하면 프롬프트가 돌아온다."
+    },
+    {
+      "type": "command",
+      "id": "C02-06",
+      "where": "공격 단말 · student 셸",
+      "text": "ss -ltn | grep 13389",
+      "purpose": "터널의 입구가 열렸는지 확인한다.",
+      "syntax": "ss -ltn은 대기 중인 TCP 포트를 숫자로 출력한다. grep은 13389가 들어간 줄만 남긴다.",
+      "result": "127.0.0.1:13389와 [::1]:13389 두 줄이 LISTEN이다."
+    },
+    {
+      "type": "p",
+      "text": "ServerAliveInterval을 빼면 터널이 소리 없이 끊길 수 있다. 업무망으로 가는 SSH는 IPS(Suricata)를 거친다. 책의 Core에서 IPS는 TCP 연결에 10분 동안 패킷이 없으면 그 연결 정보를 지운다. 그 뒤에 온 패킷은 넘기지 않는다. 책의 측정에서는 실습 33 뒤 17분 동안 쉰 터널로 RDP를 보냈을 때 응답이 없었다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "office-pc01의 SSH 서버는 TCP 포워딩을 허용한다(AllowTcpForwarding yes). 운영 환경의 점프 서버나 업무 PC에서는 이 설정을 끄거나 허용할 목적지를 PermitOpen으로 제한한다. 장악한 내부 PC가 다른 내부 서비스로 가는 통로가 되기 때문이다."
+      ],
+      "title": "현장 메모"
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter02.json",
+    "section_index": 0,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "2장",
+      "2.1",
+      "2.2",
+      "2.3"
+    ]
+  }
+}

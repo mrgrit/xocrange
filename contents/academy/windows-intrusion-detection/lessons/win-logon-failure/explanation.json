@@ -1,0 +1,263 @@
+{
+  "title": "2.4  실습 31 · 잘못된 암호 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "victim 계정에 틀린 암호 두 개로 RDP 인증을 시도한다. Hydra는 목록 파일의 암호를 차례로 넣어 보는 인증 시험 도구이다."
+    },
+    {
+      "type": "command",
+      "id": "C02-07",
+      "where": "공격 단말 · student 셸",
+      "text": "printf '%s\\n' Book2WrongA Book2WrongB > pw-two.txt\ncat pw-two.txt",
+      "purpose": "틀린 암호 두 개를 목록 파일로 만든다.",
+      "syntax": "printf의 %s는 문자열 하나, \\n은 줄바꿈이다. 작은따옴표는 셸이 형식 문자열을 해석하지 않게 묶는다. >는 출력을 파일에 쓴다.",
+      "result": "Book2WrongA와 Book2WrongB 두 줄이 출력된다."
+    },
+    {
+      "type": "command",
+      "id": "C02-08",
+      "where": "공격 단말 · student 셸",
+      "text": "hydra -l victim -P pw-two.txt -t 1 rdp://127.0.0.1:13389",
+      "purpose": "터널을 거쳐 victim 계정에 RDP 인증을 두 번 시도한다.",
+      "syntax": "-l은 계정 하나, -P는 암호 목록 파일, -t 1은 동시 연결 수 1이다. rdp://127.0.0.1:13389는 터널 입구이다.",
+      "result": "1 of 1 target completed, 0 valid password found가 출력된다. [WARNING] the rdp module is experimental 줄은 Hydra의 RDP 모듈 안내이다."
+    },
+    {
+      "type": "code",
+      "text": "[DATA] attacking rdp://127.0.0.1:13389/\n1 of 1 target completed, 0 valid password found\nHydra (https://github.com/vanhauser-thc/thc-hydra) finished at 2026-12-06 08:15:29"
+    },
+    {
+      "type": "h",
+      "text": "이벤트 뷰어에서 4625 찾기"
+    },
+    {
+      "type": "p",
+      "text": "Windows에서 이벤트 뷰어를 열고 Windows Logs → Security를 선택한다. 오른쪽 Actions 창의 Filter Current Log...를 누른다. Event IDs 칸에 4625,4740을 입력하고 OK를 누른다. 2.6의 4740도 같은 필터로 본다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter02/ev-filter-4625.png",
+      "caption": "화면 2-1. Security 로그 필터 · 4625와 4740.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "54b199b057a89d6b56e572d95081a573e9d0887d33cde4741b1c93ff73d3ed04.png"
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter02/ev-4625-list.png",
+      "caption": "화면 2-2. 필터 결과.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "fe466fab01a36166deda7999f052fb1a94da673f4260efe65048bec06c773ba5.png"
+    },
+    {
+      "type": "p",
+      "text": "맨 아래 두 줄(17:15:26, 17:15:28)이 실습 31의 기록이다. 맨 아래 줄을 선택하고 아래 창의 Details 탭에서 Friendly View를 고른다. EventData를 아래로 내려 필드를 읽는다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter02/ev-4625-details.png",
+      "caption": "화면 2-3. 4625 EventData.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "896fa73bf6ffffce2e7c0c0c43ab61856de8ff86edc9a933bd994f6d376c3a55.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "필드",
+        "값",
+        "뜻"
+      ],
+      "rows": [
+        [
+          "Status",
+          "0xc000006d",
+          "로그온 실패(일반)"
+        ],
+        [
+          "SubStatus",
+          "0xc000006a",
+          "계정은 있고 암호가 틀림"
+        ],
+        [
+          "LogonType",
+          "3",
+          "네트워크 로그온"
+        ],
+        [
+          "LogonProcessName / Auth",
+          "NtLmSsp / NTLM",
+          "NTLM 인증"
+        ],
+        [
+          "WorkstationName",
+          "attacker",
+          "클라이언트가 보낸 컴퓨터 이름"
+        ],
+        [
+          "IpAddress",
+          "10.20.70.21",
+          "연결을 맺은 상대(터널 출구)"
+        ]
+      ],
+      "widths": [
+        42,
+        30,
+        55
+      ]
+    },
+    {
+      "type": "p",
+      "text": "RDP 로그온인데 LogonType이 10이 아니라 3이다. Hydra는 RDP 연결을 시작하면서 NLA(네트워크 수준 인증)로 자격 증명을 먼저 확인한다. NLA 인증은 원격 세션을 만들기 전의 네트워크 로그온이므로 유형 3으로 남는다. 이 PC는 NLA를 요구하지 않도록 설정되어 있지만(UserAuthentication 0) 클라이언트가 NLA를 쓰면 받아들인다."
+    },
+    {
+      "type": "p",
+      "text": "IpAddress는 office-pc01이다. 2.1의 예상과 비교한다. WorkstationName의 attacker는 공격 단말의 호스트 이름이다. RDP 클라이언트가 NTLM 인증 메시지에 자기 이름을 넣어 보낸다. 공격자가 바꿀 수 있는 값이므로 단독 증거로 쓰지 않고, 다른 기록과 맞춰 본다."
+    },
+    {
+      "type": "h",
+      "text": "PowerShell로 같은 기록 읽기"
+    },
+    {
+      "type": "command",
+      "id": "C02-09",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "$f = @{ LogName='Security'; Id=4625;\n  StartTime=(Get-Date).AddMinutes(-30) }\nGet-WinEvent -FilterHashtable $f | ForEach-Object {\n  $x = [xml]$_.ToXml(); $d = @{}\n  $x.Event.EventData.Data |\n    ForEach-Object { $d[$_.Name] = $_.'#text' }\n  [pscustomobject]@{ Time=$_.TimeCreated; Rec=$_.RecordId;\n    User=$d.TargetUserName; Sub=$d.SubStatus;\n    Type=$d.LogonType; Wks=$d.WorkstationName;\n    Ip=$d.IpAddress } } | Format-Table -AutoSize",
+      "purpose": "최근 30분의 4625에서 계정·SubStatus·유형·출발지만 표로 뽑는다.",
+      "syntax": "ToXml()은 이벤트를 XML 문자열로 바꾸고, [xml]은 그 문자열을 XML 객체로 읽는다. EventData의 Data 요소는 Name 속성과 값을 가진다. 해시 테이블 $d에 이름과 값을 넣고 필요한 필드만 객체로 만든다.",
+      "result": "실습 31의 두 줄이 Sub 0xc000006a, Type 3, Wks attacker, Ip 10.20.70.21이다."
+    },
+    {
+      "type": "h",
+      "text": "Discover에서 확인"
+    },
+    {
+      "type": "command",
+      "id": "Q02-01",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"4625\"",
+      "purpose": "Windows 실습 PC의 4625 경보를 찾는다.",
+      "syntax": "data.win.system.eventID는 Wazuh가 Windows 이벤트의 System 영역에서 읽은 이벤트 ID이다.",
+      "result": "실습 31의 두 건은 규칙 60122(Logon Failure - Unknown user or bad password, 수준 5)이다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter02/discover-4625-list.png",
+      "caption": "화면 2-4. 4625 경보 목록(2.4~2.7의 실습 전체).",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "ee7e6ecca51ca2cec165f7520a1eae08239ae4652183df7783f0d3a4189ee2ca.png"
+    },
+    {
+      "type": "p",
+      "text": "행 왼쪽의 화살표를 눌러 문서를 펼치면 data.win.eventdata 아래에 이벤트 뷰어와 같은 필드가 있다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter02/discover-4625-fields.png",
+      "caption": "화면 2-5. 펼친 경보의 data.win.eventdata 필드.",
+      "width_mm": 110,
+      "role": "screenshot",
+      "asset": "b13b343a2348f4ab28571f6f079bcc393a8ae9ee0eb3b9e1952a3a8c9c66f3ea.png"
+    },
+    {
+      "type": "p",
+      "text": "필드 이름 옆의 느낌표 표시는 이 필드가 색인 패턴의 필드 목록에 없다는 뜻이다. 값은 검색할 수 있다. 목록에 넣으려면 Dashboard Management의 색인 패턴에서 필드 목록을 새로 고친다."
+    },
+    {
+      "type": "h",
+      "text": "2.5  실습 32 · 존재하지 않는 계정"
+    },
+    {
+      "type": "p",
+      "text": "이번에는 Windows에 없는 계정 이름 세 개로 시도한다. 4625는 같은 이벤트 ID로 남지만 SubStatus가 다르다."
+    },
+    {
+      "type": "command",
+      "id": "C02-10",
+      "where": "공격 단말 · student 셸",
+      "text": "printf '%s\\n' book2_missing_a book2_missing_b \\\n  book2_missing_c > users-three.txt\ncat users-three.txt",
+      "purpose": "없는 계정 이름 세 개를 목록 파일로 만든다.",
+      "syntax": "C02-07과 같은 형식이다. 줄 끝의 역슬래시는 다음 줄까지 한 명령이라는 뜻이다.",
+      "result": "세 이름이 한 줄에 하나씩 출력된다."
+    },
+    {
+      "type": "command",
+      "id": "C02-11",
+      "where": "공격 단말 · student 셸",
+      "text": "hydra -L users-three.txt -p Book2WrongA -t 1 \\\n  rdp://127.0.0.1:13389",
+      "purpose": "계정 이름 목록과 암호 하나로 RDP 인증을 시도한다.",
+      "syntax": "-L은 계정 이름 목록 파일, -p는 암호 하나이다.",
+      "result": "0 valid password found가 출력된다."
+    },
+    {
+      "type": "p",
+      "text": "C02-09를 다시 실행한다. 새로 생긴 세 줄은 다음과 같다."
+    },
+    {
+      "type": "code",
+      "text": "Time     Rec  User            Sub        Type Wks      Ip\n17:16:10 2371 book2_missing_a 0xc0000064 3    attacker 10.20.70.21\n17:16:12 2372 book2_missing_b 0xc0000064 3    attacker 10.20.70.21\n17:16:14 2373 book2_missing_c 0xc0000064 3    attacker 10.20.70.21"
+    },
+    {
+      "type": "table",
+      "head": [
+        "SubStatus",
+        "뜻",
+        "조사에서 읽는 것"
+      ],
+      "rows": [
+        [
+          "0xc000006a",
+          "계정은 있고 암호가 틀림",
+          "실제 계정을 겨냥했다. 암호 대입 또는 사용자의 입력 실수"
+        ],
+        [
+          "0xc0000064",
+          "계정이 없음",
+          "계정 이름을 추측하는 중이다. 이름 목록 대입"
+        ]
+      ],
+      "widths": [
+        28,
+        40,
+        59
+      ]
+    },
+    {
+      "type": "p",
+      "text": "Wazuh는 두 경우를 같은 규칙 60122로 경보한다. 규칙 설명도 \"Unknown user or bad password\"로 같다. 구분하려면 SubStatus 필드로 검색한다."
+    },
+    {
+      "type": "command",
+      "id": "Q02-02",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"4625\"\n  and data.win.eventdata.subStatus:\"0xc0000064\"",
+      "purpose": "없는 계정으로 시도한 4625만 고른다.",
+      "syntax": "and로 조건을 모두 만족하는 문서만 남긴다.",
+      "result": "실습 32의 세 건이 나온다. 0xc000006a로 바꾸면 실습 31·33의 victim 기록이 나온다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "이 실습의 계정 이름은 목록 파일에만 있다. Windows에는 그런 계정이 없으므로 지울 계정도 없다. 4625의 TargetUserName은 공격자가 입력한 문자열 그대로이다."
+      ],
+      "title": "보이지 않는 것"
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter02.json",
+    "section_index": 4,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "2.4",
+      "2.5"
+    ]
+  }
+}
