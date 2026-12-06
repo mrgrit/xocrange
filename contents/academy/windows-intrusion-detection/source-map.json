@@ -2,11 +2,11 @@
   "schema_version": "xoc.content-source/0.1.0",
   "approved_slide_range": [
     1,
-    156
+    173
   ],
   "slides_source": "manuscript REV02에서 줄여 쓴 강의 페이지(contents/scripts/book2_chapterNN.py)",
   "manuscript_repository": "https://github.com/mrgrit/hack_ir_with_wazuh_book_2",
-  "manuscript_commit": "b54e09d9a445d325b482d2cb2e561a25b108c730",
+  "manuscript_commit": "089377ebd4b140ad948ceddc4a5f196230a8f9b0",
   "manuscript_directory": "manuscript/REV02",
   "lessons": [
     {
@@ -411,6 +411,60 @@
           "6.6",
           "6.7",
           "6장 정리"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-log-preserve",
+      "slides": [
+        157,
+        161
+      ],
+      "explanation": {
+        "file": "volume02-chapter07.json",
+        "section_index": 0,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "7장",
+          "7.1",
+          "7.2"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-log-clear",
+      "slides": [
+        162,
+        166
+      ],
+      "explanation": {
+        "file": "volume02-chapter07.json",
+        "section_index": 3,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "7.3"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-defender-response",
+      "slides": [
+        167,
+        173
+      ],
+      "explanation": {
+        "file": "volume02-chapter07.json",
+        "section_index": 4,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "7.4",
+          "7.5",
+          "7.6",
+          "7.7",
+          "7장 정리"
         ]
       }
     }

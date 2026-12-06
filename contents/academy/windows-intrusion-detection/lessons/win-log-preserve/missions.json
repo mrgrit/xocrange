@@ -1,0 +1,36 @@
+[
+  {
+    "id": "win-log-baseline",
+    "title": "기준값 기록",
+    "instruction": "C07-01의 네 로그 RecordCount · MaximumSizeInBytes와 C07-03의 Defender 두 값을 노트에 적으세요. Defender 로그가 다른 로그보다 빨리 사라지는 이유를 한 줄로 쓰세요.",
+    "source_pages": [
+      158,
+      159
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "기준값"
+  },
+  {
+    "id": "win-log-evtx",
+    "title": "EVTX 사본과 해시",
+    "instruction": "C07-05의 SHA-256 두 개와 C07-06의 기록 수 · 최솟값 · 최댓값을 붙이세요. 로그를 지우기 전에 사본과 해시를 남기는 이유를 쓰세요.",
+    "source_pages": [
+      160,
+      161
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "사본과 해시"
+  }
+]

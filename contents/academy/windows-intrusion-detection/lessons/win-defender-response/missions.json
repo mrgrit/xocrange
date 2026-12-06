@@ -1,0 +1,39 @@
+[
+  {
+    "id": "win-defender-action",
+    "title": "탐지와 조치 구분",
+    "instruction": "C07-13의 두 기록 시각 · Action Name, C07-14의 DetectionID · RemediationTime, Q07-02의 두 경보 수준을 표로 맞추세요. 62123만 보고 보고서를 쓰면 무엇이 틀릴 수 있는지 쓰세요.",
+    "source_pages": [
+      167,
+      168,
+      169,
+      170
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "Defender 판단"
+  },
+  {
+    "id": "win-defender-restore",
+    "title": "설정 변경과 원상복구",
+    "instruction": "C07-15의 바뀐 레지스트리 이름, C07-16의 Count · ExclusionPath, Q07-03의 건수를 적고 원상복구 점검표를 채우세요.",
+    "source_pages": [
+      171,
+      172,
+      173
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "설정 변경과 점검표"
+  }
+]

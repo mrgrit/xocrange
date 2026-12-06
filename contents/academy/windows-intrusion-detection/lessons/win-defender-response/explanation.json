@@ -1,0 +1,495 @@
+{
+  "title": "7.4  Defender 탐지와 조치 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "EICAR 파일은 여러 백신 회사가 합의한 시험용 문자열이다. 실행해도 아무 일도 하지 않는다. 백신은 이 문자열을 악성코드처럼 탐지한다. 이 실습은 이 문자열을 파일로 써서 Defender의 탐지와 조치 기록을 만든다."
+    },
+    {
+      "type": "box",
+      "kind": "predict",
+      "text": [
+        "EICAR 파일을 쓰면 Defender는 바로 지울까? 탐지 기록과 조치 기록은 같은 시각에 남을까?"
+      ],
+      "title": "먼저 예측하기"
+    },
+    {
+      "type": "command",
+      "id": "C07-12",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "$t = Get-Date\n$p1 = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EI'\n$p2 = 'CAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'\nSet-Content -LiteralPath \"$dir\\eicar-test.txt\" -Value ($p1 + $p2) -NoNewline -Encoding ASCII\nStart-Sleep -Seconds 8\nTest-Path -LiteralPath \"$dir\\eicar-test.txt\"",
+      "purpose": "EICAR 문자열을 파일로 쓰고 8초 뒤 파일이 있는지 본다.",
+      "syntax": "문자열을 두 변수로 나눈 것은 이 교재와 명령 파일이 백신에 걸리지 않게 하려는 것이다. 작은따옴표 안의 $는 변수가 아니라 글자이다. -NoNewline은 줄바꿈을 붙이지 않는다. Test-Path는 파일이 있으면 True이다.",
+      "result": "오류 없이 써지고 True가 나온다. 파일이 아직 있다."
+    },
+    {
+      "type": "command",
+      "id": "C07-13",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Start-Sleep -Seconds 30\nGet-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Windows Defender/Operational'; Id=1116,1117; StartTime=$t } |\n  Sort-Object RecordId |\n  ForEach-Object {\n    $d = @{}\n    ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }\n    '== {0} {1}' -f $_.Id,$_.TimeCreated\n    [pscustomobject]$d | Format-List 'Threat Name','Path','Process Name','Action Name','Error Code'\n  }\nTest-Path -LiteralPath \"$dir\\eicar-test.txt\"",
+      "purpose": "30초 기다린 뒤 Defender의 1116 · 1117을 읽고 파일을 다시 확인한다.",
+      "syntax": "1116은 탐지, 1117은 조치 결과이다. Defender의 필드 이름에는 빈칸이 있어 작은따옴표로 감싼다.",
+      "result": "두 기록이 나오고 마지막에 False가 나온다."
+    },
+    {
+      "type": "code",
+      "text": "== 1116 12/7/2026 3:23:19 AM\nThreat Name  : Virus:DOS/EICAR_Test_File\nPath         : file:_C:\\Windows\\Temp\\book2_ch07\\eicar-test.txt\nProcess Name : C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\nAction Name  : Not Applicable\nError Code   : 0x00000000\n\n== 1117 12/7/2026 3:23:40 AM\nThreat Name  : Virus:DOS/EICAR_Test_File\nPath         : file:_C:\\Windows\\Temp\\book2_ch07\\eicar-test.txt\nProcess Name : C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\nAction Name  : Quarantine\nError Code   : 0x00000000\n\nFalse"
+    },
+    {
+      "type": "p",
+      "text": "1116은 파일을 쓴 지 1초 안에 남았다. Action Name은 Not Applicable이다. 탐지만 했고 아직 조치하지 않았다는 뜻이다. 8초 뒤에도 파일은 있었다. 1117은 21초 뒤에 남았고 Action Name은 Quarantine(격리)이다. 그 뒤 파일이 사라졌다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter07/ev-1116.png",
+      "caption": "화면 7-5. Defender 1116 · 탐지.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "10477265a27192afc485da5578c72e119541bfb47f04a040b795ae74ca0209bc.png"
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter07/ev-1117.png",
+      "caption": "화면 7-6. Defender 1117 · 격리.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "6b451f85c6a44548ded28290eb2b40c750c96c80480196a5b0d1b86af5966ccf.png"
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter07/defender.png",
+      "caption": "도식 7-4. 탐지에서 격리까지(책의 실행, KST).",
+      "width_mm": 127,
+      "asset": "1cc5eb8a955b53a719c95e1686033183f1fff948452e92eef29a9510cf463313.png"
+    },
+    {
+      "type": "command",
+      "id": "C07-14",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-MpThreatDetection | Sort-Object InitialDetectionTime -Descending | Select-Object -First 1 |\n  Format-List DetectionID,InitialDetectionTime,ActionSuccess,ThreatStatusID,RemediationTime,Resources\nGet-MpThreat | Format-List ThreatName,IsActive,DidThreatExecute",
+      "purpose": "Defender가 보관한 탐지 내역과 위협 상태를 본다.",
+      "syntax": "Get-MpThreatDetection은 탐지 한 건마다 한 항목이다. ThreatStatusID 3은 격리됨이다. IsActive는 위협이 아직 활성 상태인지를 뜻한다.",
+      "result": "아래와 같다."
+    },
+    {
+      "type": "code",
+      "text": "DetectionID          : {24835ECF-E324-44B2-9F53-64D6223D3023}\nInitialDetectionTime : 12/7/2026 3:23:19 AM\nActionSuccess        : True\nThreatStatusID       : 3\nRemediationTime      : 12/7/2026 3:23:40 AM\nResources            : {file:_C:\\Windows\\Temp\\book2_ch07\\eicar-test.txt}\n\nThreatName       : Virus:DOS/EICAR_Test_File\nIsActive         : False\nDidThreatExecute : True"
+    },
+    {
+      "type": "p",
+      "text": "DetectionID가 1116 · 1117의 Detection ID와 같다. 두 기록은 이 값으로 잇는다. DidThreatExecute는 True로 나왔지만 이 파일은 텍스트이고 실행하지 않았다. 실행 여부는 이 값 하나로 판단하지 않고, 그 파일을 실행한 Sysmon 1이 있는지로 본다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "1116만 보고 \"Defender가 막았다\"고 쓰면 안 된다. 1116은 탐지이고 조치는 1117에서 확인한다. 1117이 없거나 Error Code가 0이 아니면 파일이 남아 있을 수 있다. 1118(조치 실패)과 1119(심각한 조치 실패)도 함께 찾는다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "Discover에서 확인"
+    },
+    {
+      "type": "command",
+      "id": "Q07-02",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and rule.id:(\"62123\" or \"62124\")",
+      "purpose": "Defender 탐지와 조치의 경보를 찾는다.",
+      "syntax": "62123은 1116, 62124는 1117에서 나는 규칙이다.",
+      "result": "두 건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter07/discover-defender.png",
+      "caption": "화면 7-7. Defender 경보 두 건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "ce63d2db6ee8fb46889627079382f834581110d6aec25f9dfe7d9b07fe988a3d.png"
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter07/discover-62124-fields.png",
+      "caption": "화면 7-8. 62124 · 1117의 필드.",
+      "width_mm": 110,
+      "role": "screenshot",
+      "asset": "d3777ba16e7c2ea02e0e77ba07d77fd2e7381fa79b0f5472b996200d696150e3.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "기록",
+        "Wazuh",
+        "수준",
+        "뜻"
+      ],
+      "rows": [
+        [
+          "1116 탐지",
+          "62123",
+          "12",
+          "악성으로 판단한 파일이 있다"
+        ],
+        [
+          "1117 조치",
+          "62124",
+          "3",
+          "조치했다(이번에는 Quarantine)"
+        ],
+        [
+          "1118 조치 실패",
+          "62125",
+          "8",
+          "조치하지 못했다"
+        ],
+        [
+          "1119 심각한 오류",
+          "62126",
+          "14",
+          "조치 중 심각한 오류가 났다"
+        ]
+      ],
+      "widths": [
+        26,
+        22,
+        16,
+        63
+      ]
+    },
+    {
+      "type": "p",
+      "text": "탐지 경보는 수준 12, 조치 경보는 수준 3이다. 경보 수준만 보면 조치 결과를 놓친다. 62123을 보면 같은 detection ID의 62124가 있는지 바로 찾는다. 필드 이름에 빈칸이 있어(action Name 등) Discover 검색창에서는 쓰기 어렵다. 경보를 펼쳐 읽는다. 규칙 설명의 빈 괄호 ()도 같은 이유이다. 규칙은 processName 필드를 넣으려 하지만 실제 필드 이름은 process Name이다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "C07-12에서 오류가 나고 파일이 써지지 않으면 Defender가 쓰는 순간 막은 것이다. C07-13에 1116 · 1117이 바로 나온다. 1117이 없으면 30초 더 기다린 뒤 다시 실행한다."
+    },
+    {
+      "type": "h",
+      "text": "7.5  Defender 설정 변경 기록"
+    },
+    {
+      "type": "p",
+      "text": "침입자는 Defender를 끄거나 예외 폴더를 추가하려 한다. 설정이 바뀌면 Defender 로그에 5007이 남는다. 실시간 보호를 끄면 5001이 남는다. 이 장은 Defender를 끄지 않는다. 이미 남아 있는 5007을 읽는다."
+    },
+    {
+      "type": "command",
+      "id": "C07-15",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Windows Defender/Operational'; Id=5007 } -MaxEvents 1 |\n  Format-List TimeCreated,RecordId,Message",
+      "purpose": "가장 최근의 5007을 읽는다.",
+      "syntax": "5007의 Message에 바뀐 레지스트리 값의 이전 값(Old value)과 새 값(New value)이 있다.",
+      "result": "아래와 비슷하다."
+    },
+    {
+      "type": "code",
+      "text": "TimeCreated : 12/7/2026 3:24:11 AM\nRecordId    : 347\nMessage     : Microsoft Defender Antivirus Configuration has changed. If this is an unexpected event you should review the\n              settings as this may be the result of malware.\n               Old value: HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\SpyNet\\LastMAPSFailureTimeString = 2026-12-06T18:23:40Z\n               New value: HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\SpyNet\\LastMAPSFailureTimeString = 2026-12-06T18:24:10Z"
+    },
+    {
+      "type": "p",
+      "text": "바뀐 것은 LastMAPSFailureTimeString이다. MAPS는 Defender의 클라우드 조회이다. 인터넷이 없는 실습망에서 조회가 실패할 때마다 실패 시각이 갱신되고 5007이 남는다. 7.1 직전의 Defender 기록 400건 중 291건이 5007이었다."
+    },
+    {
+      "type": "command",
+      "id": "C07-16",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Windows Defender/Operational'; Id=5000,5001,5004,5010,5012 } -ErrorAction SilentlyContinue |\n  Measure-Object | Format-List Count\nGet-MpPreference | Format-List DisableRealtimeMonitoring,ExclusionPath",
+      "purpose": "보호 기능을 끈 기록이 있는지, 지금 예외 폴더가 있는지 본다.",
+      "syntax": "5001은 실시간 보호 꺼짐, 5004는 실시간 보호 설정 변경, 5010 · 5012는 스파이웨어 · 바이러스 검사 꺼짐이다. 5000은 실시간 보호 켜짐이다. ExclusionPath는 검사하지 않는 경로이다.",
+      "result": "Count 0, DisableRealtimeMonitoring False, ExclusionPath 빈 값이다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "Defender 기록",
+        "뜻",
+        "Wazuh"
+      ],
+      "rows": [
+        [
+          "5000",
+          "실시간 보호 켜짐",
+          "62151(3)"
+        ],
+        [
+          "5001",
+          "실시간 보호 꺼짐",
+          "62152(5)"
+        ],
+        [
+          "5007",
+          "설정 변경",
+          "62154(5)"
+        ]
+      ],
+      "widths": [
+        30,
+        50,
+        47
+      ]
+    },
+    {
+      "type": "p",
+      "text": "Defender 로그는 1MB이고 5007이 계속 쌓인다. 끈 기록(5001)이 며칠 지나면 Windows에서는 사라질 수 있다. 에이전트가 이 로그를 읽으므로 Core의 경보와 archives에서 찾는다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "이 PC의 5007은 대부분 MAPS 실패 시각 갱신이다. 같은 62154 경보가 실습 1분 동안 다섯 번 났다. 62154의 개수가 아니라 Message의 레지스트리 경로를 본다. Exclusions, DisableRealtimeMonitoring, TamperProtection이 들어간 5007이 조사 대상이다. 변조 방지가 켜져 있으면 관리자도 PowerShell로 이 값들을 바꿀 수 없다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "Count가 0이 아니면 이 PC에서 누군가 보호 기능을 바꾼 적이 있다. 해당 기록의 TimeCreated를 사건 노트에 적고 부록 B를 따른다. ExclusionPath에 값이 있으면 그 경로가 검사에서 빠져 있다."
+    },
+    {
+      "type": "h",
+      "text": "7.6  경보 한눈에"
+    },
+    {
+      "type": "p",
+      "text": "Discover의 시간 범위를 실습한 2분으로 좁히고 이 장의 경보를 한 번에 찾는다. 책의 실행은 03:23~03:25(KST)였다."
+    },
+    {
+      "type": "command",
+      "id": "Q07-03",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and rule.id:(\"63103\" or \"63104\" or \"62123\" or \"62124\" or \"62154\")",
+      "purpose": "이 장의 실습이 만든 경보를 모두 본다.",
+      "syntax": "로그 삭제 두 규칙, Defender 탐지 · 조치 · 설정 변경 세 규칙을 고른다.",
+      "result": "아홉 건이 나온다. 62154가 다섯 건이다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter07/discover-ch7-alerts.png",
+      "caption": "화면 7-9. 7장 실습의 경보 아홉 건(시간 범위 03:23~03:25).",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "d99fb539718de553984933c11ab76b6ffb2332e59dc8126ff6806f7b635d7d3b.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "실습",
+        "Windows 기록",
+        "Wazuh"
+      ],
+      "rows": [
+        [
+          "EVTX 내보내기",
+          "Sysmon 1 25133 · 25135",
+          "경보 없음"
+        ],
+        [
+          "Application 지우기",
+          "System 104 634 · Sysmon 1 25137",
+          "63104(5)"
+        ],
+        [
+          "Security 지우기",
+          "Security 1102 3777 · Sysmon 1 25138",
+          "63103(5)"
+        ],
+        [
+          "EICAR 파일 쓰기",
+          "Defender 1116 342",
+          "62123(12)"
+        ],
+        [
+          "Defender 격리",
+          "Defender 1117 345",
+          "62124(3)"
+        ],
+        [
+          "(MAPS 실패)",
+          "Defender 5007",
+          "62154(5) 다섯 건"
+        ]
+      ],
+      "widths": [
+        30,
+        50,
+        47
+      ]
+    },
+    {
+      "type": "p",
+      "text": "wevtutil 실행(Sysmon 1)은 경보가 아니었다. 경보는 지운 결과(1102 · 104)에서 났다. 조사할 때는 63103에서 시각을 잡고, Windows에서 1102의 ClientProcessId와 Sysmon 1로 지운 프로세스를 찾는다."
+    },
+    {
+      "type": "h",
+      "text": "7.7  원상복구"
+    },
+    {
+      "type": "p",
+      "text": "실습 폴더를 지우고 기준값과 비교한다. 지운 로그는 되돌리지 않는다. 사본의 해시를 사건 노트에 적었는지 먼저 확인한다."
+    },
+    {
+      "type": "command",
+      "id": "C07-17",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Remove-Item -LiteralPath $dir -Recurse\nTest-Path -LiteralPath $dir\nGet-Service WazuhSvc,Sysmon64,WinDefend | Format-Table Name,Status\nGet-MpComputerStatus | Format-List RealTimeProtectionEnabled,IsTamperProtected",
+      "purpose": "실습 폴더를 지우고 센서와 Defender 상태를 확인한다.",
+      "syntax": "Remove-Item -Recurse는 폴더와 안의 파일을 지운다. 격리된 EICAR 파일은 Defender가 보관하다가 정리한다.",
+      "result": "False, 세 서비스 Running, 두 값 True이다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "점검 항목",
+        "확인"
+      ],
+      "rows": [
+        [
+          "Security.evtx · Application.evtx의 SHA-256을 사건 노트에 적었다",
+          ""
+        ],
+        [
+          "Security 1102 · System 104의 기록 번호와 ClientProcessId를 적었다",
+          ""
+        ],
+        [
+          "Defender 1116 · 1117의 시각과 Detection ID를 적었다",
+          ""
+        ],
+        [
+          "WazuhSvc · Sysmon64 · WinDefend Running",
+          ""
+        ],
+        [
+          "Defender 실시간 보호 · 변조 방지 True",
+          ""
+        ],
+        [
+          "C:\\Windows\\Temp\\book2_ch07 없음",
+          ""
+        ]
+      ],
+      "widths": [
+        90,
+        37
+      ]
+    },
+    {
+      "type": "h",
+      "text": "7장 정리"
+    },
+    {
+      "type": "h",
+      "text": "핵심 정리"
+    },
+    {
+      "type": "list",
+      "items": [
+        "로그를 지우기 전에 wevtutil epl로 EVTX 사본을 만들고 SHA-256을 남긴다. 사본은 원본을 지워도 그대로이다.",
+        "Security를 지우면 1102가, 다른 로그를 지우면 System 104가 남는다. 기록 번호는 이어진다.",
+        "1102의 ClientProcessId와 Sysmon 1의 ProcessId로 지운 프로세스와 그 부모를 찾는다.",
+        "에이전트가 이미 보낸 기록은 Core archives에 남는다. 원본을 지워도 중앙 수집본으로 조사한다.",
+        "Defender 1116은 탐지, 1117은 조치이다. 이번에는 탐지 21초 뒤 격리했다. Wazuh 수준은 12와 3으로 다르다.",
+        "5007은 평소에도 많다. Message의 레지스트리 경로로 보호 기능 변경인지 판단한다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "Security 로그를 지운 뒤 RecordCount가 1이다. 이 한 건은 무엇이고 기록 번호는 몇부터 시작하는가?",
+        "Application 로그를 지운 기록을 Application 로그에서 찾았는데 없다. 어디서 찾아야 하는가?",
+        "1102에서 누가 지웠는지는 알았다. 어떤 프로그램으로 지웠는지는 무엇으로 확인하는가?",
+        "Windows의 Security 로그를 지웠다. 지우기 전의 4624 로그온 기록을 볼 방법이 있는가?",
+        "Discover에서 62123(수준 12)을 보았다. 파일이 지워졌다고 보고해도 되는가?",
+        "62154 경보가 하루에 수백 건이다. 누군가 Defender를 끈 것인가?"
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제 해설"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "1102(The audit log was cleared)이다. 기록 번호는 1로 돌아가지 않고 지우기 전 마지막 번호 다음부터 이어진다.",
+        "System 로그의 104이다. Security가 아닌 로그를 지운 기록은 System에 남는다.",
+        "1102의 ClientProcessId와 같은 ProcessId의 Sysmon 1을 찾는다. 이 장에서는 wevtutil.exe cl Security(25138)였다.",
+        "있다. 7.2처럼 보존한 EVTX 사본이 있으면 그것을 읽는다. 없으면 Core archives에서 eventRecordID와 channel로 찾는다.",
+        "안 된다. 62123은 탐지이다. 같은 detection ID의 62124(1117)에서 Action Name과 Error Code를 확인하고, Windows에서 파일이 없는지 본다.",
+        "그렇다고 할 수 없다. 이 실습망에서는 MAPS 실패 시각 갱신이 5007을 계속 만든다. Message의 레지스트리 경로를 보고, 5001과 DisableRealtimeMonitoring을 따로 찾는다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "더 읽을거리"
+    },
+    {
+      "type": "p",
+      "text": "wevtutil의 epl · cl 명령과 옵션이다."
+    },
+    {
+      "type": "p",
+      "text": "[Microsoft Learn · wevtutil](https://learn.microsoft.com/windows-server/administration/windows-commands/wevtutil)"
+    },
+    {
+      "type": "p",
+      "text": "Defender 이벤트 ID와 뜻의 목록이다."
+    },
+    {
+      "type": "p",
+      "text": "[Microsoft Learn · Microsoft Defender Antivirus event IDs](https://learn.microsoft.com/defender-endpoint/troubleshoot-microsoft-defender-antivirus)"
+    },
+    {
+      "type": "p",
+      "text": "EICAR 시험 파일의 정의이다."
+    },
+    {
+      "type": "p",
+      "text": "[EICAR · Anti Malware Testfile](https://www.eicar.org/download-anti-malware-testfile/)"
+    },
+    {
+      "type": "p",
+      "text": "이 장의 동작에 해당하는 MITRE ATT&CK 기법이다."
+    },
+    {
+      "type": "p",
+      "text": "[MITRE ATT&CK · T1070.001 Clear Windows Event Logs](https://attack.mitre.org/techniques/T1070/001/)"
+    },
+    {
+      "type": "p",
+      "text": "[MITRE ATT&CK · T1562.001 Disable or Modify Tools](https://attack.mitre.org/techniques/T1562/001/)"
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter07.json",
+    "section_index": 4,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "7.4",
+      "7.5",
+      "7.6",
+      "7.7",
+      "7장 정리"
+    ]
+  }
+}

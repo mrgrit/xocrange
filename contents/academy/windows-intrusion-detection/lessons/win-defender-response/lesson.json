@@ -1,0 +1,311 @@
+{
+  "id": "win-defender-response",
+  "title": "Defender 탐지 · 조치 · 설정 변경",
+  "source_pages": [
+    167,
+    173
+  ],
+  "slides": [
+    {
+      "page": 167,
+      "title": "EICAR 파일 쓰기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "EICAR 파일 쓰기"
+        },
+        {
+          "type": "box",
+          "kind": "predict",
+          "text": [
+            "EICAR 파일을 쓰면 Defender는 바로 지울까? 탐지와 조치 기록은 같은 시각일까?"
+          ],
+          "title": "먼저 예측하기"
+        },
+        {
+          "type": "command",
+          "id": "C07-12",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "EICAR 문자열을 파일로 쓰고 8초 뒤 파일이 있는지 본다.",
+          "text": "$t = Get-Date\n$p1 = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EI'\n$p2 = 'CAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'\nSet-Content -LiteralPath \"$dir\\eicar-test.txt\" -Value ($p1 + $p2) -NoNewline -Encoding ASCII\nStart-Sleep -Seconds 8\nTest-Path -LiteralPath \"$dir\\eicar-test.txt\"",
+          "result": "오류 없이 써지고 True가 나온다. 파일이 아직 있다."
+        },
+        {
+          "type": "p",
+          "text": "문자열을 두 변수로 나눈 것은 교재와 명령 파일이 백신에 걸리지 않게 하려는 것이다. 8초 뒤에도 파일은 있었다."
+        }
+      ]
+    },
+    {
+      "page": 168,
+      "title": "1116 탐지와 1117 조치",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "1116 탐지와 1117 조치"
+        },
+        {
+          "type": "command",
+          "id": "C07-13",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "30초 기다린 뒤 Defender의 1116 · 1117을 읽고 파일을 다시 확인한다.",
+          "text": "Start-Sleep -Seconds 30\nGet-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Windows Defender/Operational'; Id=1116,1117; StartTime=$t } |\n  Sort-Object RecordId |\n  ForEach-Object {\n    $d = @{}\n    ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }\n    '== {0} {1}' -f $_.Id,$_.TimeCreated\n    [pscustomobject]$d | Format-List 'Threat Name','Path','Process Name','Action Name','Error Code'\n  }\nTest-Path -LiteralPath \"$dir\\eicar-test.txt\"",
+          "result": "두 기록이 나오고 마지막에 False가 나온다."
+        },
+        {
+          "type": "code",
+          "text": "== 1116 12/7/2026 3:23:19 AM\nAction Name  : Not Applicable\n\n== 1117 12/7/2026 3:23:40 AM\nAction Name  : Quarantine\n\nFalse"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter07/defender.png",
+          "caption": "도식 7-4. 탐지에서 격리까지(책의 실행, KST).",
+          "asset": "1cc5eb8a955b53a719c95e1686033183f1fff948452e92eef29a9510cf463313.png"
+        }
+      ]
+    },
+    {
+      "page": 169,
+      "title": "이벤트 뷰어와 탐지 내역",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "이벤트 뷰어와 탐지 내역"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter07/ev-1117.png",
+          "caption": "화면 7-6. Defender 1117 · 격리.",
+          "asset": "6b451f85c6a44548ded28290eb2b40c750c96c80480196a5b0d1b86af5966ccf.png"
+        },
+        {
+          "type": "command",
+          "id": "C07-14",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Defender가 보관한 탐지 내역과 위협 상태를 본다.",
+          "text": "Get-MpThreatDetection | Sort-Object InitialDetectionTime -Descending | Select-Object -First 1 |\n  Format-List DetectionID,InitialDetectionTime,ActionSuccess,ThreatStatusID,RemediationTime,Resources\nGet-MpThreat | Format-List ThreatName,IsActive,DidThreatExecute",
+          "result": "아래와 같다."
+        },
+        {
+          "type": "p",
+          "text": "DetectionID로 1116과 1117을 잇는다. DidThreatExecute 값 하나로 실행 여부를 판단하지 않고 Sysmon 1을 본다."
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "1116만 보고 \"막았다\"고 쓰지 않는다. 조치 결과는 1117의 Action Name과 Error Code로 본다. 1118 · 1119도 함께 찾는다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 170,
+      "title": "Discover에서 확인",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Discover에서 확인"
+        },
+        {
+          "type": "command",
+          "id": "Q07-02",
+          "where": "독자 PC · Discover",
+          "purpose": "Defender 탐지와 조치의 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and rule.id:(\"62123\" or \"62124\")",
+          "result": "두 건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter07/discover-62124-fields.png",
+          "caption": "화면 7-8. 62124 · 1117의 필드.",
+          "asset": "d3777ba16e7c2ea02e0e77ba07d77fd2e7381fa79b0f5472b996200d696150e3.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "기록",
+            "Wazuh",
+            "수준"
+          ],
+          "rows": [
+            [
+              "1116 탐지",
+              "62123",
+              "12"
+            ],
+            [
+              "1117 조치",
+              "62124",
+              "3"
+            ],
+            [
+              "1118 조치 실패",
+              "62125",
+              "8"
+            ],
+            [
+              "1119 심각한 오류",
+              "62126",
+              "14"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "조치 경보는 수준 3이다. 62123을 보면 같은 detection ID의 62124를 바로 찾는다."
+        }
+      ]
+    },
+    {
+      "page": 171,
+      "title": "Defender 설정 변경 기록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Defender 설정 변경 기록"
+        },
+        {
+          "type": "command",
+          "id": "C07-15",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "가장 최근의 5007을 읽는다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Windows Defender/Operational'; Id=5007 } -MaxEvents 1 |\n  Format-List TimeCreated,RecordId,Message",
+          "result": "아래와 비슷하다."
+        },
+        {
+          "type": "code",
+          "text": "Old value: …\\SpyNet\\LastMAPSFailureTimeString = 2026-12-06T18:23:40Z\nNew value: …\\SpyNet\\LastMAPSFailureTimeString = 2026-12-06T18:24:10Z"
+        },
+        {
+          "type": "command",
+          "id": "C07-16",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "보호 기능을 끈 기록이 있는지, 지금 예외 폴더가 있는지 본다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Windows Defender/Operational'; Id=5000,5001,5004,5010,5012 } -ErrorAction SilentlyContinue |\n  Measure-Object | Format-List Count\nGet-MpPreference | Format-List DisableRealtimeMonitoring,ExclusionPath",
+          "result": "Count 0, DisableRealtimeMonitoring False, ExclusionPath 빈 값이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "Defender 기록",
+            "뜻",
+            "Wazuh"
+          ],
+          "rows": [
+            [
+              "5000",
+              "실시간 보호 켜짐",
+              "62151(3)"
+            ],
+            [
+              "5001",
+              "실시간 보호 꺼짐",
+              "62152(5)"
+            ],
+            [
+              "5007",
+              "설정 변경",
+              "62154(5)"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "이 실습망의 5007은 대부분 MAPS 실패 시각 갱신이다. 62154의 개수가 아니라 Message의 레지스트리 경로를 본다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 172,
+      "title": "경보 한눈에",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "경보 한눈에"
+        },
+        {
+          "type": "command",
+          "id": "Q07-03",
+          "where": "독자 PC · Discover",
+          "purpose": "이 장의 실습이 만든 경보를 모두 본다.",
+          "text": "agent.name:\"office-win01\" and rule.id:(\"63103\" or \"63104\" or \"62123\" or \"62124\" or \"62154\")",
+          "result": "아홉 건이 나온다. 62154가 다섯 건이다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter07/discover-ch7-alerts.png",
+          "caption": "화면 7-9. 7장 실습의 경보 아홉 건(시간 범위 03:23~03:25).",
+          "asset": "d99fb539718de553984933c11ab76b6ffb2332e59dc8126ff6806f7b635d7d3b.png"
+        },
+        {
+          "type": "p",
+          "text": "wevtutil 실행은 경보가 아니었다. 경보는 지운 결과(1102 · 104)와 Defender 기록에서 났다."
+        }
+      ]
+    },
+    {
+      "page": 173,
+      "title": "원상복구와 7장 정리",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "원상복구와 7장 정리"
+        },
+        {
+          "type": "command",
+          "id": "C07-17",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "실습 폴더를 지우고 센서와 Defender 상태를 확인한다.",
+          "text": "Remove-Item -LiteralPath $dir -Recurse\nTest-Path -LiteralPath $dir\nGet-Service WazuhSvc,Sysmon64,WinDefend | Format-Table Name,Status\nGet-MpComputerStatus | Format-List RealTimeProtectionEnabled,IsTamperProtected",
+          "result": "False, 세 서비스 Running, 두 값 True이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "점검 항목",
+            "직접 기록"
+          ],
+          "rows": [
+            [
+              "사본의 SHA-256을 사건 노트에 적음",
+              ""
+            ],
+            [
+              "1102 · 104 기록 번호와 ClientProcessId를 적음",
+              ""
+            ],
+            [
+              "1116 · 1117 시각과 Detection ID를 적음",
+              ""
+            ],
+            [
+              "세 서비스 Running · Defender 두 값 True",
+              ""
+            ],
+            [
+              "실습 폴더 없음",
+              ""
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "지우기 전에 EVTX 사본과 SHA-256을 남긴다.",
+            "Security 삭제는 1102, 다른 로그 삭제는 System 104로 남는다.",
+            "1102의 ClientProcessId와 Sysmon 1로 지운 프로세스를 찾는다.",
+            "지운 것은 원본 하나다. Core archives에 기록이 남는다.",
+            "1116은 탐지, 1117은 조치이다. 5007은 경로로 판단한다."
+          ]
+        }
+      ]
+    }
+  ]
+}

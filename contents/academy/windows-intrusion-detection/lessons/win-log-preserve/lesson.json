@@ -1,0 +1,215 @@
+{
+  "id": "win-log-preserve",
+  "title": "기준값과 EVTX 보존",
+  "source_pages": [
+    157,
+    161
+  ],
+  "slides": [
+    {
+      "page": 157,
+      "title": "7장에서 하는 일",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "7장에서 하는 일"
+        },
+        {
+          "type": "p",
+          "text": "침입자는 일을 마치면 이벤트 로그를 비우고, 백신이 방해되면 끄거나 예외를 만든다. 이 장은 로그를 실제로 지우고 EICAR 시험 파일로 Defender의 탐지와 조치를 만든다."
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "지우기 전에 EVTX 사본과 SHA-256을 남긴다.",
+            "Application · Security 로그를 지우고 1102 · 104와 지운 프로세스를 찾는다.",
+            "Defender 1116 · 1117 · 5007을 읽고 Wazuh 경보와 맞춘다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter07/roadmap.png",
+          "caption": "도식 7-1. 7장 학습 순서.",
+          "asset": "18e77d82c372c49774696f3d79b943d09f6b96b7e4abec06206d754a7e1fd187.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "내용"
+          ],
+          "rows": [
+            [
+              "실행 위치",
+              "Windows 실습 PC의 관리자 PowerShell과 이벤트 뷰어, siem 컨테이너 셸, 독자 PC의 Discover"
+            ],
+            [
+              "선행 조건",
+              "6장 완료. Core가 xocrange-core-20261206-31f7b16 이상"
+            ],
+            [
+              "소요 시간",
+              "약 40분"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "실습 PC의 Application · Security 로그를 실제로 지운다. 되돌릴 수 없으므로 7.2의 보존을 먼저 한다. EICAR는 백신 시험용 문자열이다. Defender는 끄지 않는다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 158,
+      "title": "로그 크기와 수집 채널",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "로그 크기와 수집 채널"
+        },
+        {
+          "type": "command",
+          "id": "C07-01",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "컴퓨터 이름, 이 창의 프로세스 번호, 네 로그의 크기와 기록 수를 확인한다.",
+          "text": "hostname\n$PID\nGet-WinEvent -ListLog Security,System,Application,'Microsoft-Windows-Windows Defender/Operational' |\n  Format-Table LogName,LogMode,MaximumSizeInBytes,RecordCount -AutoSize",
+          "result": "OFFICE-WIN01, 숫자 하나, 네 줄이 나온다. 책의 실행 결과는 아래 표와 같다. 기록 수는 PC마다 다르다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "LogName",
+            "LogMode",
+            "최대 크기",
+            "기록 수(책)"
+          ],
+          "rows": [
+            [
+              "Security",
+              "Circular",
+              "20MB",
+              "3776"
+            ],
+            [
+              "System",
+              "Circular",
+              "20MB",
+              "633"
+            ],
+            [
+              "Application",
+              "Circular",
+              "20MB",
+              "367"
+            ],
+            [
+              "Defender/Operational",
+              "Circular",
+              "1MB",
+              "340"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "C07-02",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Wazuh 에이전트가 읽는 채널을 확인한다.",
+          "text": "Select-String -Path 'C:\\Program Files (x86)\\ossec-agent\\ossec.conf' -Pattern '<location>' |\n  ForEach-Object { $_.Line.Trim() }",
+          "result": "아래 일곱 줄이 나온다."
+        },
+        {
+          "type": "p",
+          "text": "네 로그를 모두 에이전트가 읽는다. Defender 로그는 1MB라 하루 남짓만 담긴다. 오래된 기록은 Core에서 찾는다."
+        }
+      ]
+    },
+    {
+      "page": 159,
+      "title": "Defender 상태와 실습 폴더",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Defender 상태와 실습 폴더"
+        },
+        {
+          "type": "command",
+          "id": "C07-03",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Defender 상태를 확인하고, 시작 시각과 실습 폴더를 만든다.",
+          "text": "Get-MpComputerStatus | Format-List RealTimeProtectionEnabled,IsTamperProtected,AntivirusSignatureVersion\n$start = Get-Date\n$dir = 'C:\\Windows\\Temp\\book2_ch07'\nNew-Item -ItemType Directory -Path $dir | Format-List FullName",
+          "result": "두 값이 True, 서명 버전 하나, FullName C:\\Windows\\Temp\\book2_ch07이 나온다. 책의 실행에서 서명 버전은 1.437.1.0이었다."
+        },
+        {
+          "type": "p",
+          "text": "실시간 보호와 변조 방지가 True인지 확인한다. $start는 이후 기록을 고를 때, $dir은 사본과 시험 파일을 둘 때 쓴다."
+        }
+      ]
+    },
+    {
+      "page": 160,
+      "title": "EVTX로 내보내고 해시 남기기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "EVTX로 내보내고 해시 남기기"
+        },
+        {
+          "type": "command",
+          "id": "C07-04",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Security와 Application 로그를 EVTX 파일로 내보낸다.",
+          "text": "wevtutil epl Security \"$dir\\Security.evtx\"\nwevtutil epl Application \"$dir\\Application.evtx\"\nGet-ChildItem -LiteralPath $dir | Format-Table Name,Length -AutoSize",
+          "result": "오류 없이 끝나고 두 파일이 나온다. 책의 실행에서 Security.evtx는 3215360바이트였다."
+        },
+        {
+          "type": "command",
+          "id": "C07-05",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "두 파일의 SHA-256 해시를 계산한다.",
+          "text": "Get-FileHash -LiteralPath \"$dir\\Security.evtx\",\"$dir\\Application.evtx\" -Algorithm SHA256 |\n  Format-Table Hash,Path -AutoSize",
+          "result": "64자리 값 두 개가 나온다."
+        },
+        {
+          "type": "code",
+          "text": "D260495440ECC6F6729F08C3C8174CFF1C4573EF1DC6713473ACD228B8D03181 …\\Security.evtx\nB4C98FEACFBDB3900D3ECDDC9A7586605F5F33BE5EA30D15F098E958CE926CE7 …\\Application.evtx"
+        },
+        {
+          "type": "p",
+          "text": "해시 값과 계산 시각을 사건 노트에 적는다. 값은 PC마다 다르다."
+        }
+      ]
+    },
+    {
+      "page": 161,
+      "title": "사본 확인",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "사본 확인"
+        },
+        {
+          "type": "command",
+          "id": "C07-06",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "내보낸 사본을 열어 기록 수와 기록 번호 범위를 확인한다.",
+          "text": "$c = Get-WinEvent -Path \"$dir\\Security.evtx\"\n$c.Count\n$c | Measure-Object RecordId -Minimum -Maximum | Format-List Minimum,Maximum",
+          "result": "C07-01의 Security RecordCount와 같은 수가 나온다. 책의 실행에서는 3776, 1, 3776이었다."
+        },
+        {
+          "type": "code",
+          "text": "3776\n\nMinimum : 1\nMaximum : 3776"
+        },
+        {
+          "type": "p",
+          "text": "사본은 원본과 별개의 파일이다. 원본을 지워도 그대로이고, 이벤트 뷰어의 저장된 로그 열기로도 볼 수 있다."
+        }
+      ]
+    }
+  ]
+}

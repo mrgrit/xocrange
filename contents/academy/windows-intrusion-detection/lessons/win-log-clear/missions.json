@@ -1,0 +1,37 @@
+[
+  {
+    "id": "win-log-who",
+    "title": "지운 프로세스 찾기",
+    "instruction": "C07-08의 1102 · 104 기록 번호, C07-09의 SubjectUserName · ClientProcessId, C07-10의 cl Security 줄을 붙이세요. 세 기록을 무엇으로 이었는지 쓰세요.",
+    "source_pages": [
+      162,
+      163,
+      164
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "삭제 주체 판단"
+  },
+  {
+    "id": "win-log-central",
+    "title": "중앙 수집본 확인",
+    "instruction": "Q07-01의 두 경보 시각과 C07-11의 세 줄을 붙이세요. Windows 원본이 지워졌을 때 지우기 전 기록을 볼 수 있는 곳 두 가지를 쓰세요.",
+    "source_pages": [
+      165,
+      166
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "남은 기록"
+  }
+]

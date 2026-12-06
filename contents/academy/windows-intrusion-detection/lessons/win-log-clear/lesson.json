@@ -1,0 +1,182 @@
+{
+  "id": "win-log-clear",
+  "title": "로그 삭제와 남는 기록",
+  "source_pages": [
+    162,
+    166
+  ],
+  "slides": [
+    {
+      "page": 162,
+      "title": "로그 지우기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "로그 지우기"
+        },
+        {
+          "type": "box",
+          "kind": "predict",
+          "text": [
+            "Security를 지우면 0건이 될까? Application을 지운 기록은 어느 로그에 남을까?"
+          ],
+          "title": "먼저 예측하기"
+        },
+        {
+          "type": "command",
+          "id": "C07-07",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Application 로그와 Security 로그를 지운다.",
+          "text": "wevtutil cl Application\nwevtutil cl Security",
+          "result": "아무것도 출력하지 않고 끝난다."
+        },
+        {
+          "type": "command",
+          "id": "C07-08",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "지운 뒤 Security 로그에 남은 기록과 System 로그의 104를 본다.",
+          "text": "Get-WinEvent -LogName Security | Format-Table TimeCreated,Id,RecordId -AutoSize\nGet-WinEvent -FilterHashtable @{ LogName='System'; Id=104; StartTime=$start } |\n  Format-List TimeCreated,RecordId,Message",
+          "result": "Security에는 1102 한 줄이 나온다. System 104는 The Application log file was cleared.이다."
+        },
+        {
+          "type": "code",
+          "text": "TimeCreated            Id RecordId\n12/7/2026 3:23:15 AM 1102     3777\n\nRecordId    : 634\nMessage     : The Application log file was cleared."
+        }
+      ]
+    },
+    {
+      "page": 163,
+      "title": "1102와 104",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "1102와 104"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter07/ev-1102.png",
+          "caption": "화면 7-1. Security 1102 · 감사 로그 삭제.",
+          "asset": "4cd18c9bd40eed42c34a185abb403bd4c5c837c4d449ebf4428f6fa0a7ec9a7e.png"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter07/ev-104.png",
+          "caption": "화면 7-2. System 104 · Application 로그 삭제.",
+          "asset": "e4a5e0b2221b4731633e63b865d6feefcd025577e2f4c2ee42e09b3ce4e13e7f.png"
+        },
+        {
+          "type": "p",
+          "text": "Security에는 1102 한 건이 새로 남고 기록 번호는 3777로 이어진다. 다른 로그를 지운 기록은 System 104이다."
+        }
+      ]
+    },
+    {
+      "page": 164,
+      "title": "누가 지웠는가",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "누가 지웠는가"
+        },
+        {
+          "type": "command",
+          "id": "C07-09",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "1102의 원본 XML에서 지운 계정과 프로세스를 본다.",
+          "text": "$e = Get-WinEvent -FilterHashtable @{ LogName='Security'; Id=1102 } -MaxEvents 1\n([xml]$e.ToXml()).Event.UserData.InnerXml",
+          "result": "한 줄의 XML이 나온다. 아래는 보기 좋게 줄을 나눈 것이다."
+        },
+        {
+          "type": "code",
+          "text": "<SubjectUserName>Docker</SubjectUserName>\n<SubjectLogonId>0x38eb0</SubjectLogonId>\n<ClientProcessId>4476</ClientProcessId>"
+        },
+        {
+          "type": "command",
+          "id": "C07-10",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "이 장에서 실행한 wevtutil의 Sysmon 1 기록을 본다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Sysmon/Operational'; Id=1; StartTime=$start } |\n  Where-Object Message -like '*wevtutil*' | Sort-Object RecordId |\n  ForEach-Object {\n    $d = @{}\n    ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }\n    '{0} {1} {2} {3}' -f $_.RecordId,$d.ProcessId,$d.ParentProcessId,$d.CommandLine\n  }",
+          "result": "네 줄이 나온다. 책의 실행 결과는 아래와 같다."
+        },
+        {
+          "type": "code",
+          "text": "25137 6328 8688 \"C:\\WINDOWS\\system32\\wevtutil.exe\" cl Application\n25138 4476 8688 \"C:\\WINDOWS\\system32\\wevtutil.exe\" cl Security"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter07/clear.png",
+          "caption": "도식 7-2. Security 로그를 지운 프로세스 찾기.",
+          "asset": "645961cb4c170c168c087eb69c5fde934a46cbdab6c2965fc36d0c79cabc8f40.png"
+        }
+      ]
+    },
+    {
+      "page": 165,
+      "title": "Discover에서 확인",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Discover에서 확인"
+        },
+        {
+          "type": "command",
+          "id": "Q07-01",
+          "where": "독자 PC · Discover",
+          "purpose": "로그 삭제 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and rule.id:(\"63103\" or \"63104\")",
+          "result": "두 건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter07/discover-63103-fields.png",
+          "caption": "화면 7-4. 63103 · 1102 3777의 필드.",
+          "asset": "6404bd3d4cc4d774ee1885109203131babe3c7798adfdda76fe729212c1245dd.png"
+        },
+        {
+          "type": "p",
+          "text": "63103 · 63104는 수준 5, Indicator Removal이다. message에 계정은 있지만 ClientProcessId는 없다."
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "이벤트 뷰어 · Clear-EventLog · API로 지워도 1102 · 104가 남는다. EventLog 서비스를 멈추는 방법은 1102를 남기지 않을 수 있다. 서비스 중지 기록과 기록 번호의 공백을 본다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 166,
+      "title": "Core에 남은 기록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Core에 남은 기록"
+        },
+        {
+          "type": "command",
+          "id": "C07-11",
+          "where": "siem 컨테이너 · 셸",
+          "purpose": "Manager가 받은 Security 3776을 archives에서 찾는다.",
+          "text": "grep -rh '\"eventRecordID\":\"3776\"' /var/ossec/logs/archives/ \\\n  | grep office-win01 | grep '\"channel\":\"Security\"' | head -n 1 \\\n  | python3 -m json.tool | grep -E '\"(eventID|eventRecordID|systemTime)\"'\nexit",
+          "result": "아래 세 줄이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "\"eventID\": \"4672\",\n\"systemTime\": \"2026-12-06T18:13:09.2158575Z\",\n\"eventRecordID\": \"3776\","
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter07/remain.png",
+          "caption": "도식 7-3. 지운 뒤 Security 기록이 남은 곳.",
+          "asset": "798968691a0ab1c03b732a02f1fdbffbfe70cd15bed010079425e884c68d7480.png"
+        },
+        {
+          "type": "p",
+          "text": "에이전트가 이미 보낸 기록은 archives에 남는다. 책의 실행에서 Security 1502건(2144~3776번)이 있었다."
+        }
+      ]
+    }
+  ]
+}
