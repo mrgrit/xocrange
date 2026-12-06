@@ -2,11 +2,11 @@
   "schema_version": "xoc.content-source/0.1.0",
   "approved_slide_range": [
     1,
-    119
+    140
   ],
   "slides_source": "manuscript REV02에서 줄여 쓴 강의 페이지(contents/scripts/book2_chapterNN.py)",
   "manuscript_repository": "https://github.com/mrgrit/hack_ir_with_wazuh_book_2",
-  "manuscript_commit": "4a48a90d1afd940584b642802ffe2393459340f0",
+  "manuscript_commit": "eb87a7f93bd1a1215ecee7859fe1bf4def4fc899",
   "manuscript_directory": "manuscript/REV02",
   "lessons": [
     {
@@ -287,6 +287,76 @@
           "4.5",
           "4.6",
           "4장 정리"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-ps-encoded",
+      "slides": [
+        120,
+        125
+      ],
+      "explanation": {
+        "file": "volume02-chapter05.json",
+        "section_index": 0,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "5장",
+          "5.1",
+          "5.2"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-ps-download",
+      "slides": [
+        126,
+        129
+      ],
+      "explanation": {
+        "file": "volume02-chapter05.json",
+        "section_index": 3,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "5.3"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-ps-scriptblock-certutil",
+      "slides": [
+        130,
+        134
+      ],
+      "explanation": {
+        "file": "volume02-chapter05.json",
+        "section_index": 4,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "5.4",
+          "5.5"
+        ]
+      }
+    },
+    {
+      "lesson_id": "win-ps-masquerade-restore",
+      "slides": [
+        135,
+        140
+      ],
+      "explanation": {
+        "file": "volume02-chapter05.json",
+        "section_index": 6,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "5.6",
+          "5.7",
+          "5.8",
+          "5장 정리"
         ]
       }
     }

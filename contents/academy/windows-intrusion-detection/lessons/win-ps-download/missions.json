@@ -1,0 +1,36 @@
+[
+  {
+    "id": "win-ps-download-host",
+    "title": "Windows 쪽 기록",
+    "instruction": "C05-10의 오류 문장과 종료 코드, Sysmon 1의 ProcessId, C05-11의 SourceIp · DestinationIp · DestinationPort, 91837 경보의 processID를 적으세요. 세 기록이 같은 프로세스라는 근거를 쓰세요.",
+    "source_pages": [
+      126,
+      127,
+      128
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "Windows 쪽 기록"
+  },
+  {
+    "id": "win-ps-download-web",
+    "title": "web 서버와 잇기",
+    "instruction": "Q05-03 결과의 data.srcip · data.url · 응답 코드 · 시각을 적으세요. Sysmon 3의 SourceIp와 주소가 다른 이유와, 두 기록을 무엇으로 이었는지 쓰세요.",
+    "source_pages": [
+      129
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "양쪽 기록 연결"
+  }
+]

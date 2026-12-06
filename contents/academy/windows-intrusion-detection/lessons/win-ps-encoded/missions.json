@@ -1,0 +1,37 @@
+[
+  {
+    "id": "win-ps-baseline",
+    "title": "기준값",
+    "instruction": "C05-01 · C05-02 · C05-03의 출력에서 PowerShell 버전, 스크립트 블록 로깅 값, 실행 정책, Defender 두 값을 노트에 적으세요. 5.8 원상복구에서 이 값과 비교합니다.",
+    "source_pages": [
+      121,
+      122
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "기준값"
+  },
+  {
+    "id": "win-ps-encoded-link",
+    "title": "명령 줄과 4104 잇기",
+    "instruction": "C05-07의 복원 결과와 C05-08 · C05-09의 RecordId · ProcessId를 붙이세요. 어느 4104가 C05-06의 PowerShell이 실행한 블록인지 무엇으로 판단했는지, 92057이 알려 주는 것과 알려 주지 않는 것을 적으세요.",
+    "source_pages": [
+      123,
+      124,
+      125
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "인코딩 명령 판단"
+  }
+]

@@ -1,0 +1,180 @@
+{
+  "id": "win-ps-scriptblock-certutil",
+  "title": "스크립트 블록 Warning과 certutil",
+  "source_pages": [
+    130,
+    134
+  ],
+  "slides": [
+    {
+      "page": 130,
+      "title": "-Command { } 블록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "-Command { } 블록"
+        },
+        {
+          "type": "box",
+          "kind": "predict",
+          "text": [
+            "블록에는 VirtualAlloc이라는 글자만 있고 API를 부르지 않는다. 4104의 수준은? Wazuh 경보는?"
+          ],
+          "title": "먼저 예측하기"
+        },
+        {
+          "type": "command",
+          "id": "C05-12",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "의심 문자열이 든 블록을 새 PowerShell로 실행한다.",
+          "text": "powershell.exe -NoProfile -Command { $api = 'VirtualAlloc'; Write-Output ('book2-ch05-scriptblock ' + $api) }",
+          "result": "book2-ch05-scriptblock VirtualAlloc이 출력된다."
+        },
+        {
+          "type": "command",
+          "id": "C05-13",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "VirtualAlloc이 든 스크립트 블록 기록을 찾는다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-PowerShell/Operational'; Id=4104; StartTime=$start } |\n  Where-Object Message -like '*VirtualAlloc*' |\n  Format-Table TimeCreated,RecordId,ProcessId,LevelDisplayName -AutoSize",
+          "result": "두 줄이 모두 Warning이다."
+        },
+        {
+          "type": "code",
+          "text": "RecordId ProcessId LevelDisplayName\n    1678      6720 Warning\n    1674      8688 Warning"
+        },
+        {
+          "type": "p",
+          "text": "PowerShell은 의심 글자가 든 블록을 스스로 Warning으로 남긴다. 글자만 보므로 C05-13 자신도 Warning으로 남는다."
+        }
+      ]
+    },
+    {
+      "page": 131,
+      "title": "4104와 Sysmon 1 잇기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "4104와 Sysmon 1 잇기"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter05/ev-4104-virtualalloc.png",
+          "caption": "화면 5-8. 4104 · 수준 Warning인 스크립트 블록.",
+          "asset": "346d5b1e07ccc6386e93704f9cd609ed2c27b7a47952e1ec81fc69b48c5bd230.png"
+        },
+        {
+          "type": "p",
+          "text": "ProcessId 6720의 Sysmon 1은 23401이다. 독자는 인코딩하지 않았지만 명령 줄에는 -encodedCommand … -inputFormat xml -outputFormat xml이 있다. PowerShell이 블록을 Base64로 바꿔 넘겼다. 이 Sysmon 1에도 92057이 났다."
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter05/layers.png",
+          "caption": "도식 5-3. 세 실습에서 Sysmon 1, 4104, 경보가 보여 주는 것.",
+          "asset": "64bf8bc226a27bdd9b9dee1ca74b033f96e7c8ae72987e0317e55bfd7568ca1d.png"
+        }
+      ]
+    },
+    {
+      "page": 132,
+      "title": "경보가 없는 4104",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "경보가 없는 4104"
+        },
+        {
+          "type": "command",
+          "id": "Q05-04",
+          "where": "독자 PC · Discover",
+          "purpose": "Warning인 4104 1678의 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"4104\"\n  and data.win.system.eventRecordID:\"1678\"",
+          "result": "No Results가 나온다."
+        },
+        {
+          "type": "p",
+          "text": "No Results이다. Warning이어도 맞는 규칙이 없으면 경보가 아니다. archives에서 찾는다."
+        },
+        {
+          "type": "command",
+          "id": "C05-14",
+          "where": "siem 컨테이너 · 셸",
+          "purpose": "Manager가 받은 4104 1678을 archives에서 찾는다.",
+          "text": "grep -rh '\"eventRecordID\":\"1678\"' /var/ossec/logs/archives/ \\\n  | grep office-win01 | grep '\"eventID\":\"4104\"' \\\n  | head -n 1 | python3 -m json.tool\nexit",
+          "result": "system에 아래 값이 있고 rule 항목이 없다."
+        },
+        {
+          "type": "code",
+          "text": "\"eventRecordID\": \"1678\",\n\"processID\": \"6720\",\n\"severityValue\": \"WARNING\",\n\"scriptBlockText\": \" $api = 'VirtualAlloc'; Write-Output (…)\""
+        }
+      ]
+    },
+    {
+      "page": 133,
+      "title": "certutil -decode",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "certutil -decode"
+        },
+        {
+          "type": "p",
+          "text": "certutil.exe는 인증서 관리 도구이다. -decode는 Base64 파일을 원래 바이트로 되돌린다. 침입자는 이것으로 실행 파일을 만든다."
+        },
+        {
+          "type": "command",
+          "id": "C05-15",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "문구를 Base64로 바꿔 p.b64 파일에 쓴다.",
+          "text": "$plain = [Text.Encoding]::ASCII.GetBytes('book2-ch05-file')\n[Convert]::ToBase64String($plain) |\n  Set-Content -LiteralPath \"$dir\\p.b64\" -Encoding ASCII\nGet-Content -LiteralPath \"$dir\\p.b64\"",
+          "result": "Ym9vazItY2gwNS1maWxl이 나온다."
+        },
+        {
+          "type": "command",
+          "id": "C05-16",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "certutil로 Base64 파일을 풀고 결과와 해시를 확인한다.",
+          "text": "certutil.exe -decode \"$dir\\p.b64\" \"$dir\\p.txt\"\nGet-Content -LiteralPath \"$dir\\p.txt\"\nGet-FileHash -LiteralPath \"$dir\\p.txt\" -Algorithm SHA256 | Format-List Hash",
+          "result": "아래와 같다."
+        },
+        {
+          "type": "code",
+          "text": "Input Length = 22\nOutput Length = 15\nCertUtil: -decode command completed successfully.\nbook2-ch05-file"
+        }
+      ]
+    },
+    {
+      "page": 134,
+      "title": "certutil 기록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "certutil 기록"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter05/ev-s1-certutil.png",
+          "caption": "화면 5-10. Sysmon 1 · certutil -decode.",
+          "asset": "2d28a0b15fcd9b34dfa6a89721e991f83377f553f55d1e7a3d67e18e55047aab.png"
+        },
+        {
+          "type": "command",
+          "id": "Q05-05",
+          "where": "독자 PC · Discover",
+          "purpose": "certutil 복원 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and rule.id:\"92073\"",
+          "result": "한 건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter05/discover-92073-fields.png",
+          "caption": "화면 5-11. 92073 · certutil -decode의 필드.",
+          "asset": "0c2dab4c369fb7c522200f6d74d1d8134dbaa588cb128acb3d10332bd3f6e9a8.png"
+        },
+        {
+          "type": "p",
+          "text": "92073(수준 6). Sysmon 11 23417(p.b64)과 23419(p.txt)가 입력과 출력 파일이다. 결과 파일의 해시를 사건 노트에 적는다."
+        }
+      ]
+    }
+  ]
+}

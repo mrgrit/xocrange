@@ -1,0 +1,286 @@
+{
+  "title": "5.4  스크립트 블록과 프로세스 연결 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "PowerShell 안에서 powershell.exe -Command 뒤에 중괄호 블록을 주면, PowerShell이 그 블록을 스스로 Base64로 바꿔 새 PowerShell에 넘긴다. 독자는 인코딩하지 않았지만 명령 줄에는 Base64가 남는다."
+    },
+    {
+      "type": "p",
+      "text": "VirtualAlloc은 프로세스 메모리를 확보하는 Windows API 이름이다. 메모리에 코드를 올려 실행하는 공격 스크립트에 자주 나온다. 이 실습은 그 글자를 변수에 넣고 출력만 한다."
+    },
+    {
+      "type": "box",
+      "kind": "predict",
+      "text": [
+        "블록에는 VirtualAlloc이라는 글자만 있고 API를 부르지 않는다. 4104의 수준은 무엇일까? Wazuh 경보는 날까?"
+      ],
+      "title": "먼저 예측하기"
+    },
+    {
+      "type": "command",
+      "id": "C05-12",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "powershell.exe -NoProfile -Command { $api = 'VirtualAlloc'; Write-Output ('book2-ch05-scriptblock ' + $api) }",
+      "purpose": "의심 문자열이 든 블록을 새 PowerShell로 실행한다.",
+      "syntax": "중괄호는 스크립트 블록이다. 새 PowerShell은 블록을 실행하고 결과를 돌려준다. 한 줄로 입력한다.",
+      "result": "book2-ch05-scriptblock VirtualAlloc이 출력된다."
+    },
+    {
+      "type": "command",
+      "id": "C05-13",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-PowerShell/Operational'; Id=4104; StartTime=$start } |\n  Where-Object Message -like '*VirtualAlloc*' |\n  Format-Table TimeCreated,RecordId,ProcessId,LevelDisplayName -AutoSize",
+      "purpose": "VirtualAlloc이 든 스크립트 블록 기록을 찾는다.",
+      "syntax": "C05-09와 같은 형식이다.",
+      "result": "두 줄이 모두 Warning이다."
+    },
+    {
+      "type": "code",
+      "text": "TimeCreated           RecordId ProcessId LevelDisplayName\n-----------           -------- --------- ----------------\n12/7/2026 12:08:40 AM     1678      6720 Warning\n12/7/2026 12:08:35 AM     1674      8688 Warning"
+    },
+    {
+      "type": "p",
+      "text": "1674는 관리자 창에서 C05-12를 입력한 블록, 1678은 새 PowerShell(6720)이 실행한 블록이다. 다른 4104는 모두 Verbose였다. PowerShell은 VirtualAlloc 같은 글자가 든 블록을 스스로 Warning으로 남긴다. 글자만 보므로 C05-13 자신도 Warning으로 남는다. 같은 명령을 다시 실행하면 그 기록이 한 줄 더 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter05/ev-4104-virtualalloc.png",
+      "caption": "화면 5-8. 4104 · 수준 Warning인 스크립트 블록.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "346d5b1e07ccc6386e93704f9cd609ed2c27b7a47952e1ec81fc69b48c5bd230.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "값",
+        "읽는 법"
+      ],
+      "rows": [
+        [
+          "Level",
+          "Warning",
+          "PowerShell이 의심 문자열로 표시했다"
+        ],
+        [
+          "ScriptBlock ID",
+          "7d89efc1-a0ee-456d-abe7-a19f3c6c4bc0",
+          "블록 하나의 ID. 긴 블록이 여러 기록으로 나뉘면 같은 ID를 쓴다"
+        ],
+        [
+          "Creating Scriptblock text (1 of 1)",
+          "한 기록에 블록 전체",
+          "2 of 3 같은 표시가 있으면 나머지 기록을 모아 읽는다"
+        ],
+        [
+          "ProcessId(Details 탭 System)",
+          "6720",
+          "블록을 실행한 PowerShell"
+        ]
+      ],
+      "widths": [
+        44,
+        44,
+        39
+      ]
+    },
+    {
+      "type": "p",
+      "text": "Sysmon 1에서 ProcessId 6720을 찾으면 23401이다. 명령 줄은 아래와 같다."
+    },
+    {
+      "type": "code",
+      "text": "\"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -encodedCommand\n  IAAkAGEAcABpACAAPQAgACcAVgBpAHIAdAB1AGEAbABBAGwAbABvAGMAJwA7ACAA… -inputFormat xml -outputFormat xml"
+    },
+    {
+      "type": "p",
+      "text": "-inputFormat xml -outputFormat xml은 PowerShell이 블록을 넘길 때 붙이는 옵션이다. C05-07의 방법으로 풀면 블록 원문이 나온다. 이 Sysmon 1에도 92057(수준 12)이 났다. Q05-01의 두 번째 경보이다."
+    },
+    {
+      "type": "h",
+      "text": "경보가 없는 4104 찾기"
+    },
+    {
+      "type": "command",
+      "id": "Q05-04",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and data.win.system.eventID:\"4104\"\n  and data.win.system.eventRecordID:\"1678\"",
+      "purpose": "Warning인 4104 1678의 경보를 찾는다.",
+      "syntax": "이벤트 ID와 기록 번호로 고른다. 한 줄로 입력한다.",
+      "result": "No Results가 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter05/discover-1678.png",
+      "caption": "화면 5-9. 4104 1678 검색 결과 없음.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "b4f3dd73ba44926a2ada094f26b77cc50d10dbe8f0bce103e4c1f03084b8dc76.png"
+    },
+    {
+      "type": "p",
+      "text": "수준 Warning이어도 Wazuh 경보가 아니다. Wazuh에는 VirtualAlloc 같은 글자를 찾는 4104 규칙이 있지만 이 블록과 일치하지 않았다. 4장의 4697과 같이 archives에서 찾는다. C01-02로 siem 컨테이너 셸에 들어간다. 기록 번호는 C05-13에서 본 값으로 바꾼다."
+    },
+    {
+      "type": "command",
+      "id": "C05-14",
+      "where": "siem 컨테이너 · 셸",
+      "text": "grep -rh '\"eventRecordID\":\"1678\"' /var/ossec/logs/archives/ \\\n  | grep office-win01 | grep '\"eventID\":\"4104\"' \\\n  | head -n 1 | python3 -m json.tool\nexit",
+      "purpose": "Manager가 받은 4104 1678을 archives에서 찾는다.",
+      "syntax": "4장 C04-08과 같은 형식이다.",
+      "result": "system에 아래 값이 있고 rule 항목이 없다."
+    },
+    {
+      "type": "code",
+      "text": "                \"eventID\": \"4104\",\n                \"level\": \"3\",\n                \"eventRecordID\": \"1678\",\n                \"processID\": \"6720\",\n                \"severityValue\": \"WARNING\",\n...\n            \"eventdata\": {\n                \"scriptBlockText\": \" $api = 'VirtualAlloc'; Write-Output ('book2-ch05-scriptblock ' + $api)\",\n                \"scriptBlockId\": \"7d89efc1-a0ee-456d-abe7-a19f3c6c4bc0\"\n            }"
+    },
+    {
+      "type": "p",
+      "text": "level 3이 Warning이다(4는 Information, 5는 Verbose). Discover에서 경보가 없다고 기록이 없는 것이 아니다. 4104는 에이전트가 모두 보내고 Manager가 archives에 남긴다."
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter05/layers.png",
+      "caption": "도식 5-3. 세 실습에서 Sysmon 1, 4104, 경보가 보여 주는 것.",
+      "width_mm": 127,
+      "asset": "64bf8bc226a27bdd9b9dee1ca74b033f96e7c8ae72987e0317e55bfd7568ca1d.png"
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "4104는 PowerShell 엔진을 거친 코드만 남긴다. cmd.exe나 certutil.exe 같은 다른 프로그램의 동작은 4104에 없다. 그것은 Sysmon 1의 명령 줄로 본다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "5.5  certutil로 파일 복원"
+    },
+    {
+      "type": "p",
+      "text": "certutil.exe는 인증서를 관리하는 Windows 기본 도구이다. -decode 옵션은 Base64 파일을 원래 바이트로 되돌린다. 침입자는 Base64로 감싼 파일을 들여와 certutil로 풀어 실행 파일을 만든다. 서명된 Microsoft 프로그램이므로 실행 자체는 의심받지 않는다."
+    },
+    {
+      "type": "p",
+      "text": "이 실습은 실행 파일 대신 문구 book2-ch05-file을 Base64 파일로 만들고 certutil로 푼다."
+    },
+    {
+      "type": "command",
+      "id": "C05-15",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "$plain = [Text.Encoding]::ASCII.GetBytes('book2-ch05-file')\n[Convert]::ToBase64String($plain) |\n  Set-Content -LiteralPath \"$dir\\p.b64\" -Encoding ASCII\nGet-Content -LiteralPath \"$dir\\p.b64\"",
+      "purpose": "문구를 Base64로 바꿔 p.b64 파일에 쓴다.",
+      "syntax": "이번에는 ASCII 바이트를 쓴다. Set-Content는 파일에 쓰고 Get-Content는 읽는다. -LiteralPath는 경로의 특수 문자를 해석하지 않는다.",
+      "result": "Ym9vazItY2gwNS1maWxl이 나온다."
+    },
+    {
+      "type": "command",
+      "id": "C05-16",
+      "where": "Windows 실습 PC · 관리자 PowerShell",
+      "text": "certutil.exe -decode \"$dir\\p.b64\" \"$dir\\p.txt\"\nGet-Content -LiteralPath \"$dir\\p.txt\"\nGet-FileHash -LiteralPath \"$dir\\p.txt\" -Algorithm SHA256 | Format-List Hash",
+      "purpose": "certutil로 Base64 파일을 풀고 결과와 해시를 확인한다.",
+      "syntax": "-decode 뒤에 입력 파일과 출력 파일을 쓴다. Get-FileHash는 파일의 해시를 계산한다.",
+      "result": "아래와 같다."
+    },
+    {
+      "type": "code",
+      "text": "Input Length = 22\nOutput Length = 15\nCertUtil: -decode command completed successfully.\nbook2-ch05-file\n\nHash : DBF99CE9604DA7C47846FC02E9C91517341E3DF600631388B936A360FDB79171"
+    },
+    {
+      "type": "p",
+      "text": "입력 22바이트(Base64 20글자와 줄 끝)가 15바이트 문구로 풀렸다. 해시는 사건 노트에 적는다. 같은 파일이 다른 곳에서 발견되면 해시로 비교한다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter05/ev-s1-certutil.png",
+      "caption": "화면 5-10. Sysmon 1 · certutil -decode.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "2d28a0b15fcd9b34dfa6a89721e991f83377f553f55d1e7a3d67e18e55047aab.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "값",
+        "읽는 법"
+      ],
+      "rows": [
+        [
+          "Image",
+          "C:\\Windows\\System32\\certutil.exe",
+          "정상 위치의 Microsoft 프로그램"
+        ],
+        [
+          "OriginalFileName",
+          "CertUtil.exe",
+          "파일 안에 기록된 원래 이름"
+        ],
+        [
+          "CommandLine",
+          "… -decode …\\p.b64 …\\p.txt",
+          "무엇을 어디로 풀었는가"
+        ],
+        [
+          "ParentImage",
+          "…\\powershell.exe",
+          "PowerShell이 실행했다"
+        ]
+      ],
+      "widths": [
+        30,
+        50,
+        47
+      ]
+    },
+    {
+      "type": "p",
+      "text": "같은 시각의 Sysmon 11은 파일 생성이다. 23417은 PowerShell이 만든 p.b64, 23419는 certutil이 만든 p.txt이다. 프로그램, 입력 파일, 출력 파일이 세 기록으로 이어진다."
+    },
+    {
+      "type": "command",
+      "id": "Q05-05",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-win01\" and rule.id:\"92073\"",
+      "purpose": "certutil 복원 경보를 찾는다.",
+      "syntax": "규칙 ID 하나로 고른다.",
+      "result": "한 건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter05/discover-92073-fields.png",
+      "caption": "화면 5-11. 92073 · certutil -decode의 필드.",
+      "width_mm": 110,
+      "role": "screenshot",
+      "asset": "0c2dab4c369fb7c522200f6d74d1d8134dbaa588cb128acb3d10332bd3f6e9a8.png"
+    },
+    {
+      "type": "p",
+      "text": "92073(Powershell executing certutil to decode a file)은 수준 6이다. 부모가 PowerShell이고 명령 줄에 -decode가 있으면 난다. Defender는 이 동작을 막지 않았다. 풀린 내용이 문구였기 때문이다. 실제 사건에서는 출력 파일의 해시와 그 파일의 이후 실행(Sysmon 1의 Image)을 함께 본다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "certutil이 DecodeFile returned The system cannot find the file specified.이면 $dir이 비어 있다. C05-04를 같은 창에서 다시 실행한다. Defender가 p.txt를 지웠다면 Windows Defender/Operational의 1116을 확인하고 내용을 사건 노트에 적는다."
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter05.json",
+    "section_index": 4,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "5.4",
+      "5.5"
+    ]
+  }
+}

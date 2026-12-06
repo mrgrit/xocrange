@@ -1,0 +1,264 @@
+{
+  "id": "win-ps-masquerade-restore",
+  "title": "정상 이름의 실행 파일과 원상복구",
+  "source_pages": [
+    135,
+    140
+  ],
+  "slides": [
+    {
+      "page": 135,
+      "title": "WINWORD.EXE 만들기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "WINWORD.EXE 만들기"
+        },
+        {
+          "type": "p",
+          "text": "침입자는 자기 프로그램에 정상 이름을 붙인다. 이 실습은 cmd.exe를 실행하는 C# 코드를 WINWORD.EXE로 컴파일한다."
+        },
+        {
+          "type": "command",
+          "id": "C05-17",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "cmd.exe를 실행하는 C# 코드를 w.cs 파일로 쓴다.",
+          "text": "@'\nusing System.Diagnostics;\nclass LabParent {\n  static void Main() {\n    var p = new ProcessStartInfo();\n    p.FileName = @\"C:\\Windows\\System32\\cmd.exe\";\n    p.Arguments = \"/d /c echo book2-ch05-child\";\n    p.UseShellExecute = false;\n    using (var child = Process.Start(p)) {\n      child.WaitForExit();\n    }\n  }\n}\n'@ | Set-Content -LiteralPath \"$dir\\w.cs\" -Encoding ASCII",
+          "result": "출력이 없다. 프롬프트가 다시 나온다."
+        },
+        {
+          "type": "command",
+          "id": "C05-18",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "w.cs를 WINWORD.EXE로 컴파일하고 크기와 서명을 확인한다.",
+          "text": "$csc = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe'\n& $csc /nologo \"/out:$dir\\WINWORD.EXE\" \"$dir\\w.cs\"\nGet-Item -LiteralPath \"$dir\\WINWORD.EXE\" | Format-List FullName,Length\nGet-AuthenticodeSignature -LiteralPath \"$dir\\WINWORD.EXE\" | Format-List Status",
+          "result": "Length 4096, Status NotSigned이다."
+        },
+        {
+          "type": "p",
+          "text": "Length 4096, Status NotSigned이다."
+        }
+      ]
+    },
+    {
+      "page": 136,
+      "title": "부모와 자식",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "부모와 자식"
+        },
+        {
+          "type": "command",
+          "id": "C05-19",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "만든 WINWORD.EXE를 실행한다.",
+          "text": "& \"$dir\\WINWORD.EXE\"\n$LASTEXITCODE",
+          "result": "book2-ch05-child와 0이 나온다."
+        },
+        {
+          "type": "command",
+          "id": "C05-20",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "WINWORD.EXE가 실행된 기록과 WINWORD.EXE가 부모인 기록을 찾는다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Sysmon/Operational'; Id=1; StartTime=$start } |\n  Where-Object Message -like '*Image: C:\\Windows\\Temp\\book2_ch05\\WINWORD.EXE*' |\n  Format-Table TimeCreated,RecordId -AutoSize",
+          "result": "같은 초에 두 줄이 나온다. 책의 실행에서는 23437과 23439였다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter05/ev-s1-winword-cmd.png",
+          "caption": "화면 5-12. Sysmon 1 · WINWORD.EXE가 실행한 cmd.exe.",
+          "asset": "a706d92a0a5e7c1f0d9d3a43ce0a0d80709b3d34187f4aef1417dde7fdb2def9.png"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter05/tree.png",
+          "caption": "도식 5-4. 부모와 자식을 ProcessGuid로 잇는다.",
+          "asset": "be3877f82a41d7874ec31fab5caabc4e58c874a7e3c4f87f7791abbd60f7ca58.png"
+        },
+        {
+          "type": "p",
+          "text": "경로는 임시 폴더, Company는 비었고 서명이 없다. 23439의 ParentProcessGuid가 23437의 ProcessGuid와 같다."
+        }
+      ]
+    },
+    {
+      "page": 137,
+      "title": "세 경보 잇기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "세 경보 잇기"
+        },
+        {
+          "type": "command",
+          "id": "Q05-06",
+          "where": "독자 PC · Discover",
+          "purpose": "실행 파일 생성, 위장 실행, 비정상 부모의 cmd.exe 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and rule.id:(\"92217\" or \"92066\" or \"92052\")",
+          "result": "세 건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter05/discover-winword.png",
+          "caption": "화면 5-13. WINWORD.EXE 실습의 경보 세 건.",
+          "asset": "6a3046764203fd149bc31b123b5158ee41e2dd014bf4991765b1986ae43239da.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "규칙",
+            "수준",
+            "원본",
+            "설명"
+          ],
+          "rows": [
+            [
+              "92217",
+              "6",
+              "Sysmon 11",
+              "csc가 Windows 폴더 아래에 실행 파일을 만들었다"
+            ],
+            [
+              "92066",
+              "4",
+              "Sysmon 1",
+              "WINWORD.EXE가 의심스러운 위치에서 실행되었다"
+            ],
+            [
+              "92052",
+              "4",
+              "Sysmon 1",
+              "비정상 프로세스가 명령 창을 실행했다"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "하나씩은 수준이 낮다. 이으면 \"실행 파일 생성 → Word 이름으로 실행 → 명령 창\"의 순서가 된다."
+        }
+      ]
+    },
+    {
+      "page": 138,
+      "title": "경보 한눈에 보기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "경보 한눈에 보기"
+        },
+        {
+          "type": "command",
+          "id": "Q05-07",
+          "where": "독자 PC · Discover",
+          "purpose": "이 장의 실습이 만든 Windows 경보를 모두 본다.",
+          "text": "agent.name:\"office-win01\" and rule.id:(\"92057\" or \"91809\"\n  or \"92073\" or \"92217\" or \"92066\" or \"92052\")",
+          "result": "일곱 건이 나온다. 92057이 두 건이다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter05/discover-ch5-alerts.png",
+          "caption": "화면 5-15. 5장 실습의 Windows 경보 일곱 건(시간 범위 00:08~00:09).",
+          "asset": "8362aa45a722378f0c4d7f4ba64bfd7f878913c1b143aee2367063c2e3509534.png"
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "같은 1분에 92213(수준 15) 세 건과 62154 여섯 건이 실습과 무관하게 났다. PowerShell 시작 때의 임시 파일과 Defender 클라우드 조회 실패 기록이다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 139,
+      "title": "원상복구",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "원상복구"
+        },
+        {
+          "type": "command",
+          "id": "C05-21",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "지울 파일과 실행 중인 WINWORD 프로세스를 확인한다.",
+          "text": "Get-ChildItem -LiteralPath $dir | Select-Object FullName,Length | Format-Table -AutoSize\nGet-Process WINWORD -ErrorAction SilentlyContinue | Select-Object Id,Path",
+          "result": "아래 네 파일만 있고 WINWORD 프로세스는 없다. 다르면 지우지 말고 원인부터 조사한다."
+        },
+        {
+          "type": "command",
+          "id": "C05-22",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "파일 네 개를 하나씩 지우고 폴더가 비었는지 센다.",
+          "text": "Remove-Item -LiteralPath \"$dir\\p.b64\"\nRemove-Item -LiteralPath \"$dir\\p.txt\"\nRemove-Item -LiteralPath \"$dir\\w.cs\"\nRemove-Item -LiteralPath \"$dir\\WINWORD.EXE\"\n(Get-ChildItem -LiteralPath $dir | Measure-Object).Count",
+          "result": "0이 나온다."
+        },
+        {
+          "type": "command",
+          "id": "C05-23",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "빈 폴더를 지우고 센서, Defender, 실행 정책이 기준값과 같은지 확인한다.",
+          "text": "Remove-Item -LiteralPath $dir\nTest-Path -LiteralPath $dir\nGet-Service WazuhSvc,Sysmon64 | Format-Table Name,Status\nGet-MpComputerStatus | Format-List RealTimeProtectionEnabled,IsTamperProtected\nGet-ExecutionPolicy -List",
+          "result": "False, 두 서비스 Running, Defender 두 값 True, 실행 정책 모두 Undefined이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "점검 항목",
+            "직접 기록"
+          ],
+          "rows": [
+            [
+              "C:\\Windows\\Temp\\book2_ch05 없음",
+              ""
+            ],
+            [
+              "WINWORD 프로세스 없음",
+              ""
+            ],
+            [
+              "WazuhSvc · Sysmon64 Running",
+              ""
+            ],
+            [
+              "Defender 실시간 보호 · 변조 방지 True",
+              ""
+            ],
+            [
+              "실행 정책 다섯 범위 Undefined",
+              ""
+            ],
+            [
+              "p.txt 해시와 기록 번호를 사건 노트에 적음",
+              ""
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 140,
+      "title": "5장 정리",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "5장 정리"
+        },
+        {
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "-EncodedCommand의 명령 줄에는 Base64만 남는다. 4104에는 복원된 명령이 남는다.",
+            "4104의 ProcessId는 Sysmon 1의 ProcessId와 같다. 명령 줄과 실행한 코드를 잇는다.",
+            "IEX 다운로드는 Windows(Sysmon 1 · 3 · 4104)와 web 서버(접근 로그) 양쪽에 남는다. 주소가 다르므로 시각 · 포트 · 경로로 잇는다.",
+            "Warning 4104도 경보가 아닐 수 있다. archives에서 찾는다.",
+            "certutil -decode는 Sysmon 1 · 11과 해시로 기록한다.",
+            "이름은 증거가 아니다. 경로, 서명, 부모 · 자식 ProcessGuid로 판단한다."
+          ]
+        }
+      ]
+    }
+  ]
+}

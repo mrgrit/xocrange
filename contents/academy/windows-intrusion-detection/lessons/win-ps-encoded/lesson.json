@@ -1,0 +1,288 @@
+{
+  "id": "win-ps-encoded",
+  "title": "인코딩된 명령과 4104",
+  "source_pages": [
+    120,
+    125
+  ],
+  "slides": [
+    {
+      "page": 120,
+      "title": "5장에서 하는 일",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "5장에서 하는 일"
+        },
+        {
+          "type": "p",
+          "text": "침입자는 자기 도구보다 Windows에 이미 있는 PowerShell, certutil.exe, cmd.exe를 자주 쓴다. 이름과 서명만 보면 관리 작업과 구분되지 않는다."
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "인코딩한 명령, 다운로드 실행, 의심 문자열 블록, certutil 복원, 정상 이름의 실행 파일을 재현한다.",
+            "Sysmon 1의 명령 줄과 4104의 스크립트 블록에 각각 무엇이 남는지 비교한다.",
+            "만든 파일을 지우고 기준값과 비교한다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter05/roadmap.png",
+          "caption": "도식 5-1. 5장 학습 순서.",
+          "asset": "5fcec545a7c1ac782f96994449404b58fc7d42b014bf9f1be6e9c5944d6acf8d.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "내용"
+          ],
+          "rows": [
+            [
+              "실행 위치",
+              "Windows 실습 PC의 관리자 PowerShell과 이벤트 뷰어, siem 컨테이너 셸, 독자 PC의 Discover"
+            ],
+            [
+              "선행 조건",
+              "4장 완료. Core가 xocrange-core-20261206-d10e5a1 이상"
+            ],
+            [
+              "소요 시간",
+              "약 50분"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "모든 명령은 문구 하나를 출력하거나 실습 폴더에 작은 파일을 만든다. 내려받는 스크립트는 없다(404). Defender는 켠 채로 둔다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 121,
+      "title": "기준값과 스크립트 블록 로깅",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "기준값과 스크립트 블록 로깅"
+        },
+        {
+          "type": "command",
+          "id": "C05-01",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "컴퓨터 이름, 실행 계정, PowerShell 버전, 두 센서의 상태를 확인한다.",
+          "text": "hostname\nwhoami.exe\n$PSVersionTable.PSVersion\nGet-Service WazuhSvc,Sysmon64 | Format-Table Name,Status,StartType",
+          "result": "OFFICE-WIN01, office-win01\\docker, 5.1.26100.9444가 나오고 두 서비스가 Running, Automatic이다."
+        },
+        {
+          "type": "command",
+          "id": "C05-02",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "스크립트 블록 로깅 정책, PowerShell 로그 채널, 실행 정책을 확인한다.",
+          "text": "Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ScriptBlockLogging' |\n  Format-List EnableScriptBlockLogging\nGet-WinEvent -ListLog 'Microsoft-Windows-PowerShell/Operational' |\n  Format-List LogName,IsEnabled,MaximumSizeInBytes\nGet-ExecutionPolicy -List",
+          "result": "EnableScriptBlockLogging 1, IsEnabled True, MaximumSizeInBytes 15728640(15 MB)이다. 실행 정책은 다섯 범위 모두 Undefined이다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "설정",
+            "이 PC의 값",
+            "뜻"
+          ],
+          "rows": [
+            [
+              "스크립트 블록 로깅",
+              "1(켜짐)",
+              "모든 코드 블록을 4104로 남긴다"
+            ],
+            [
+              "PowerShell/Operational",
+              "켜짐 · 15 MB",
+              "에이전트가 읽는 채널"
+            ],
+            [
+              "실행 정책",
+              "모두 Undefined",
+              "-Command · -EncodedCommand를 막지 않는다"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 122,
+      "title": "작업 폴더와 시작 시각",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "작업 폴더와 시작 시각"
+        },
+        {
+          "type": "command",
+          "id": "C05-03",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "작업 폴더가 비어 있는지, C# 컴파일러가 있는지, Defender 상태를 확인한다.",
+          "text": "Test-Path C:\\Windows\\Temp\\book2_ch05\nTest-Path 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe'\nGet-MpComputerStatus |\n  Format-List RealTimeProtectionEnabled,IsTamperProtected,AntivirusSignatureVersion",
+          "result": "False, True가 나오고 Defender 두 값이 True이다. 책의 실행에서 서명 버전은 1.437.1.0이었다."
+        },
+        {
+          "type": "command",
+          "id": "C05-04",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "작업 폴더 경로와 실습 시작 시각을 변수에 넣고 폴더를 만든다.",
+          "text": "$dir = 'C:\\Windows\\Temp\\book2_ch05'\n$start = Get-Date\nNew-Item -ItemType Directory -Path $dir | Format-List FullName,CreationTime",
+          "result": "FullName C:\\Windows\\Temp\\book2_ch05와 지금 시각이 나온다."
+        },
+        {
+          "type": "p",
+          "text": "web 서버(10.20.32.80)는 이 PC에서 8080 포트로만 닿는다. 실습망 IPS가 8080만 허용한다."
+        }
+      ]
+    },
+    {
+      "page": 123,
+      "title": "-EncodedCommand",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "-EncodedCommand"
+        },
+        {
+          "type": "box",
+          "kind": "predict",
+          "text": [
+            "명령 줄에는 Base64만 있다. Sysmon 1과 4104 중 어디서 원래 명령을 읽을 수 있을까?"
+          ],
+          "title": "먼저 예측하기"
+        },
+        {
+          "type": "command",
+          "id": "C05-05",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "실습용 명령을 Base64로 바꾼다.",
+          "text": "$text = 'Write-Output book2-ch05-encoded'\n$bytes = [Text.Encoding]::Unicode.GetBytes($text)\n$encoded = [Convert]::ToBase64String($bytes)\n$encoded",
+          "result": "아래 값이 나온다."
+        },
+        {
+          "type": "command",
+          "id": "C05-06",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "인코딩한 명령을 새 PowerShell로 실행한다.",
+          "text": "powershell.exe -NoProfile -EncodedCommand $encoded",
+          "result": "book2-ch05-encoded가 출력된다."
+        },
+        {
+          "type": "command",
+          "id": "C05-07",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "Base64 문자열을 원래 명령으로 되돌린다.",
+          "text": "[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($encoded))",
+          "result": "Write-Output book2-ch05-encoded가 나온다."
+        },
+        {
+          "type": "p",
+          "text": "Base64는 암호화가 아니다. PowerShell은 명령을 UTF-16LE 바이트로 바꾼 뒤 Base64로 쓴다."
+        }
+      ]
+    },
+    {
+      "page": 124,
+      "title": "Sysmon 1과 4104 비교",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Sysmon 1과 4104 비교"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter05/ev-s1-encoded.png",
+          "caption": "화면 5-1. Sysmon 1 · -EncodedCommand로 시작한 PowerShell.",
+          "asset": "86545b381b70246ce5b018979f1978e2e685052b0361f11e9370aeb55609eb6f.png"
+        },
+        {
+          "type": "command",
+          "id": "C05-08",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "-EncodedCommand가 들어간 프로세스 생성 기록을 찾는다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-Sysmon/Operational'; Id=1; StartTime=$start } |\n  Where-Object Message -like '*-EncodedCommand*' |\n  Format-Table TimeCreated,RecordId -AutoSize",
+          "result": "한 줄이 나온다. 책의 실행에서는 23293이었다. 5.4를 마친 뒤 다시 실행하면 한 줄이 더 나온다."
+        },
+        {
+          "type": "command",
+          "id": "C05-09",
+          "where": "Windows 실습 PC · 관리자 PowerShell",
+          "purpose": "같은 문구가 들어간 스크립트 블록 기록을 찾는다.",
+          "text": "Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-PowerShell/Operational'; Id=4104; StartTime=$start } |\n  Where-Object Message -like '*book2-ch05-encoded*' |\n  Format-Table TimeCreated,RecordId,ProcessId,LevelDisplayName -AutoSize",
+          "result": "두 줄이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "RecordId ProcessId LevelDisplayName\n    1661      1236 Verbose\n    1657      8688 Verbose"
+        },
+        {
+          "type": "p",
+          "text": "1661은 ProcessId 1236(새 PowerShell)이 실행한 블록이고 내용은 복원된 Write-Output book2-ch05-encoded이다. 4104의 ProcessId와 Sysmon 1의 ProcessId가 같다. 이벤트 뷰어 아래 머리글의 User(SYSTEM)는 Sysmon 서비스 계정이다."
+        }
+      ]
+    },
+    {
+      "page": 125,
+      "title": "Discover의 92057",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Discover의 92057"
+        },
+        {
+          "type": "command",
+          "id": "Q05-01",
+          "where": "독자 PC · Discover",
+          "purpose": "인코딩된 명령을 실행한 PowerShell 경보를 찾는다.",
+          "text": "agent.name:\"office-win01\" and rule.id:\"92057\"",
+          "result": "C05-06 시각에 한 건이 나온다. 5.4를 마친 뒤에는 두 건이다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter05/discover-92057-fields.png",
+          "caption": "화면 5-3. C05-06의 92057 · Sysmon 1의 필드.",
+          "asset": "9260a7b08cba3225c734fc35409ec724d949a63a9169aacd498d56f3533a5cb1.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "기록",
+            "보이는 내용",
+            "Wazuh"
+          ],
+          "rows": [
+            [
+              "Sysmon 1 23293",
+              "-EncodedCommand VwByAGkA…",
+              "92057 · 수준 12"
+            ],
+            [
+              "4104 1657(관리자 창)",
+              "FromBase64String 코드",
+              "91809 · 수준 10"
+            ],
+            [
+              "4104 1661(새 PowerShell)",
+              "Write-Output book2-ch05-encoded",
+              "경보 없음"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "경보는 인코딩했다는 사실을 알려 준다. 무엇을 실행했는지는 4104나 직접 복원으로 확인한다."
+        }
+      ]
+    }
+  ]
+}

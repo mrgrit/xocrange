@@ -1,0 +1,37 @@
+[
+  {
+    "id": "win-ps-masquerade",
+    "title": "위장 실행 판단",
+    "instruction": "C05-18의 Length · Status, C05-20의 RecordId 두 줄, 23437 · 23439의 Image · ProcessGuid · ParentProcessGuid를 표로 적으세요. 이 WINWORD.EXE가 진짜 Word가 아니라고 판단한 근거 세 가지를 쓰세요.",
+    "source_pages": [
+      135,
+      136,
+      137
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "위장 실행 판단"
+  },
+  {
+    "id": "win-ps-restore-check",
+    "title": "원상복구",
+    "instruction": "Q05-07의 건수와 규칙 번호를 적고, 원상복구 점검표의 여섯 항목을 채우세요. C05-23의 출력을 5.1 기준값과 비교해 다른 점이 없는지 적으세요.",
+    "source_pages": [
+      138,
+      139
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "원상복구 점검표"
+  }
+]
