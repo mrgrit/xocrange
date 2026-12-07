@@ -1,0 +1,135 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NC 4-1 — OSPF·EIGRP 상호 재분배와 태그 필터링",
+  "notes": "[상황] 누리마켓이 인수한 회사의 망(EIGRP AS 50, 10.50.0.0/16)을 본사 망에 붙인다. 본사는 OSPF(프로세스 1, 영역 0)를 쓴다.\n두 망의 경계 라우터 R2와 R3가 양쪽 프로토콜에 모두 참여하고 있으며, 각 라우팅 프로토콜과 주소는 이미 설정되어 있다.\n본사 R1은 공인 서비스 대역(Lo20)을 OSPF 외부 경로(E2)로 이미 재분배하고 있다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 도메인 |\n|---|---|---|---|\n| R1 | Gi0/0 (R2) | 10.255.0.1/30 | OSPF |\n| R1 | Gi0/1 (R3) | 10.255.0.5/30 | OSPF |\n| R1 | Gi0/2 (본사 영업 LAN) | 10.20.10.1/24 | OSPF |\n| R1 | Lo1 (실습용 임시 블록) | 10.20.200.1/24 | OSPF |\n| R1 | Lo20 (공인 서비스 대역) | 192.0.2.1/28 | OSPF 외부(E2) |\n| R2 | Gi0/0 (R1) / Gi0/1 (R4) | 10.255.0.2/30, 10.255.0.10/30 | OSPF / EIGRP |\n| R3 | Gi0/0 (R1) / Gi0/1 (R4) | 10.255.0.6/30, 10.255.0.14/30 | OSPF / EIGRP |\n| R4 | Gi0/0 (R2) / Gi0/1 (R3) | 10.255.0.9/30, 10.255.0.13/30 | EIGRP |\n| R4 | Gi0/2 (인수 회사 사무 LAN) | 10.50.10.1/24 | EIGRP |\n| R4 | Lo10 (인수 회사 서버 대역) | 10.50.100.1/24 | EIGRP |\n| PC-HQ | 본사 PC | 10.20.10.10/24, GW 10.20.10.1 | |\n| PC-LAB | 인수 회사 PC | 10.50.10.10/24, GW 10.50.10.1 | |\n\n[과제]\nR2와 R3에 같은 정책을 넣는다.\n1. prefix-list NO-TESTNET을 만들어 실습용 임시 블록 10.20.200.0/24만 거부하고 나머지는 허용한다(seq 5 deny, seq 10 permit 0.0.0.0/0 le 32).\n2. route-map OSPF-TO-EIGRP\n   - seq 10 : 태그 90이 붙은 경로(원래 EIGRP에서 온 경로)는 deny\n   - seq 20 : prefix-list NO-TESTNET으로 걸러진 경로만 permit, 태그 110을 붙인다\n3. route-map EIGRP-TO-OSPF\n   - seq 10 : 태그 110이 붙은 경로(원래 OSPF에서 온 경로)는 deny\n   - seq 20 : 나머지는 permit, 태그 90을 붙인다\n4. EIGRP 50에 OSPF를 재분배한다. seed metric은 10000 100 255 1 1500, route-map OSPF-TO-EIGRP 적용.\n5. OSPF 1에 EIGRP 50을 subnets로 재분배한다. route-map EIGRP-TO-OSPF 적용.\n\n두 지점에서 상호 재분배를 하면, 한 경계 라우터가 넣은 경로가 다른 경계 라우터에서 반대 방향으로 다시 재분배되어 되돌아올 수 있다(라우팅 되먹임).\n태그는 \"이 경로가 어느 도메인에서 왔는지\"를 표시해, 원래 도메인으로 되돌아가는 것을 막는다.\n\n[확인]\n- R1: 인수 회사 사무 LAN과 서버 대역이 O E2로, LSDB의 Type-5 태그가 90 인지(show ip ospf database external)\n- R4: 본사 LAN과 공인 서비스 대역이 D EX로 보이고 임시 블록은 보이지 않는지\n- show route-map으로 각 시퀀스의 적중 여부\n- PC-HQ ↔ PC-LAB, PC-LAB → 192.0.2.1 ping",
+  "id": "nc-04a-redistribution",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 60,
+  "topics": [
+   "상호 재분배",
+   "seed metric",
+   "route-map",
+   "route tag",
+   "prefix-list",
+   "O E2",
+   "D EX"
+  ]
+ },
+ "devices": [
+  {
+   "id": "R1",
+   "type": "router",
+   "x": 180,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R1\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.5 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 10.20.10.1 255.255.255.0\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback1\n ip address 10.20.200.1 255.255.255.0\n ip ospf network point-to-point\n!\ninterface Loopback20\n ip address 192.0.2.1 255.255.255.240\n!\nrouter ospf 1\n router-id 10.0.20.1\n log-adjacency-changes\n redistribute connected subnets route-map PUBLIC\n passive-interface GigabitEthernet0/2\n network 10.255.0.0 0.0.0.7 area 0\n network 10.20.0.0 0.0.255.255 area 0\n!\nip classless\n!\nroute-map PUBLIC permit 10\n match interface Loopback20\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R2",
+   "type": "router",
+   "x": 450,
+   "y": 160,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R2\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.10 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.0.50.1\n log-adjacency-changes\n network 10.255.0.0 0.0.0.3 area 0\n!\nrouter eigrp 50\n network 10.255.0.8 0.0.0.3\n no auto-summary\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R3",
+   "type": "router",
+   "x": 450,
+   "y": 440,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R3\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.6 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.14 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.0.50.2\n log-adjacency-changes\n network 10.255.0.4 0.0.0.3 area 0\n!\nrouter eigrp 50\n network 10.255.0.12 0.0.0.3\n no auto-summary\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R4",
+   "type": "router",
+   "x": 720,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R4\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.9 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.13 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 10.50.10.1 255.255.255.0\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback10\n ip address 10.50.100.1 255.255.255.0\n!\nrouter eigrp 50\n passive-interface GigabitEthernet0/2\n network 10.255.0.8 0.0.0.7\n network 10.50.0.0 0.0.255.255\n no auto-summary\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-HQ",
+   "type": "pc",
+   "x": 180,
+   "y": 520,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-LAB",
+   "type": "pc",
+   "x": 860,
+   "y": 520,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.50.10.10",
+    "prefix": 24,
+    "gateway": "10.50.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "R1|GigabitEthernet0/0",
+   "b": "R2|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/1",
+   "b": "R3|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "R2|GigabitEthernet0/1",
+   "b": "R4|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "R3|GigabitEthernet0/1",
+   "b": "R4|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/2",
+   "b": "PC-HQ|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R4|GigabitEthernet0/2",
+   "b": "PC-LAB|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

@@ -1,0 +1,194 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NH 2-3 — 시험 단말로 확인하는 접근 계층 방어",
+  "notes": "[상황] 보안 감사 보고서의 접근 포트 지적을 고치기 전에, 지적이 실제로 무슨 일을 일으키는지 본사 접근 스위치 HQ-A1에서 직접 확인한다. 교육용 시험 단말 TH1이 HQ-A1 Fa0/24에 꽂혀 있다. TH1의 명령 프롬프트에는 일반 PC 명령 말고 sim 명령이 더 있다(help). sim 명령은 시뮬레이터 안의 표와 상태만 바꾸는 교육용 오동작이다.\n지금 HQ-A1의 사용자 포트는 VLAN만 정해져 있고(dynamic auto), 포트 보안·BPDU Guard가 없다. 업링크 트렁크의 native VLAN은 영업 VLAN 10과 같다.\n\n[주소와 포트] (영업 VLAN 10, 10.20.10.0/24, 개발 VLAN 20, 10.20.20.0/24. 게이트웨이와 DHCP 서버는 HQ-D1)\n| 장비 | 연결 | 주소 |\n|---|---|---|\n| HQ-D1 Vlan10 · Vlan20 | HQ-A1 Gi0/1 ↔ HQ-D1 Gi0/1 (트렁크) | 10.20.10.1 · 10.20.20.1, DHCP 풀 SALES(.200~.254) |\n| SALES-1, SALES-2 | HQ-A1 Fa0/1, Fa0/2 | DHCP |\n| DEV-1 | HQ-D1 Fa0/2 (VLAN 20) | 10.20.20.10 |\n| TH1 (시험 단말) | HQ-A1 Fa0/24 | DHCP |\n\n[과제]\n1. 재현: TH1에서 아래 명령을 하나씩 실행하고, 그때마다 HQ-A1·HQ-D1에서 결과를 확인한다. 끝나면 sim stop으로 켜 둔 동작을 끈다.\n   - sim mac-table-fill → HQ-A1 show mac address-table. 이어서 SALES-1에서 10.20.10.1로 ping 하고 TH1에서 sim capture\n   - sim dhcp-exhaust → HQ-D1 show ip dhcp binding\n   - sim stp-priority 0 → HQ-A1 show spanning-tree vlan 10 (루트 브리지가 누구인지)\n   - sim trunk-request → HQ-A1 show interfaces trunk\n   - sim double-tag 10 20 → 어떤 VLAN 20 장비가 프레임을 받았는지\n2. HQ-A1 사용자 포트 Fa0/1~Fa0/24\n   - access 포트로 고정한다(트렁크 협상을 받지 않게).\n   - 포트 보안을 켜고 학습할 MAC 주소는 최대 2개로 한다(위반 모드는 정하지 않는다).\n   - PortFast를 켜고, 이 포트로 BPDU가 들어오면 막는다(BPDU Guard 권장. root guard여도 된다).\n3. native VLAN: 사용자가 없는 VLAN 999(이름 NATIVE)를 HQ-A1과 HQ-D1에 만들고, 두 스위치의 트렁크 Gi0/1 native VLAN을 999로 바꾼다.\n4. 1번의 sim 명령을 다시 실행해 이번에는 막히는지 본다. 막힌 포트가 err-disabled 되면 shutdown → no shutdown으로 살린다.\n\n[확인]\n- SALES-1 → 10.20.10.1, SALES-2 → DEV-1 ping 성공\n- show port-security, show interfaces trunk, show spanning-tree vlan 10, show logging\n- 채점은 TH1의 다섯 가지 시험을 네트워크 사본에서 다시 돌려 모두 막히는지 본다.",
+  "id": "nh-02c-threat-sim-access",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "시험 단말",
+   "MAC 주소 표 채우기",
+   "DHCP 풀 고갈",
+   "port-security maximum",
+   "BPDU Guard",
+   "root guard",
+   "DTP",
+   "switchport mode access",
+   "nonegotiate",
+   "이중 태그",
+   "native VLAN"
+  ]
+ },
+ "devices": [
+  {
+   "id": "HQ-D1",
+   "type": "l3switch",
+   "x": 460,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D1\n!\nip dhcp excluded-address 10.20.10.1 10.20.10.199\n!\nip dhcp pool SALES\n network 10.20.10.0 255.255.255.0\n default-router 10.20.10.1\n!\nip routing\n!\nspanning-tree mode pvst\nspanning-tree vlan 1 priority 4096\nspanning-tree vlan 10 priority 4096\nspanning-tree vlan 20 priority 4096\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 10\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 10.20.10.1 255.255.255.0\n!\ninterface Vlan20\n ip address 10.20.20.1 255.255.255.0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "HQ-A1",
+   "type": "switch",
+   "x": 460,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-A1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n!\ninterface FastEthernet0/3\n switchport access vlan 10\n!\ninterface FastEthernet0/4\n switchport access vlan 10\n!\ninterface FastEthernet0/5\n switchport access vlan 10\n!\ninterface FastEthernet0/6\n switchport access vlan 10\n!\ninterface FastEthernet0/7\n switchport access vlan 10\n!\ninterface FastEthernet0/8\n switchport access vlan 10\n!\ninterface FastEthernet0/9\n switchport access vlan 10\n!\ninterface FastEthernet0/10\n switchport access vlan 10\n!\ninterface FastEthernet0/11\n switchport access vlan 10\n!\ninterface FastEthernet0/12\n switchport access vlan 10\n!\ninterface FastEthernet0/13\n switchport access vlan 10\n!\ninterface FastEthernet0/14\n switchport access vlan 10\n!\ninterface FastEthernet0/15\n switchport access vlan 10\n!\ninterface FastEthernet0/16\n switchport access vlan 10\n!\ninterface FastEthernet0/17\n switchport access vlan 10\n!\ninterface FastEthernet0/18\n switchport access vlan 10\n!\ninterface FastEthernet0/19\n switchport access vlan 10\n!\ninterface FastEthernet0/20\n switchport access vlan 10\n!\ninterface FastEthernet0/21\n switchport access vlan 10\n!\ninterface FastEthernet0/22\n switchport access vlan 10\n!\ninterface FastEthernet0/23\n switchport access vlan 10\n!\ninterface FastEthernet0/24\n switchport access vlan 10\n!\ninterface GigabitEthernet0/1\n switchport trunk native vlan 10\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "DEV-1",
+   "type": "pc",
+   "x": 800,
+   "y": 80,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.10",
+    "prefix": 24,
+    "gateway": "10.20.20.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "SALES-1",
+   "type": "pc",
+   "x": 200,
+   "y": 460,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "SALES-2",
+   "type": "pc",
+   "x": 400,
+   "y": 460,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "TH1",
+   "type": "testhost",
+   "x": 720,
+   "y": 460,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ-D1|GigabitEthernet0/1",
+   "b": "HQ-A1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "DEV-1|FastEthernet0",
+   "b": "HQ-D1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "SALES-1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SALES-2|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "TH1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/24",
+   "dce": "a"
+  }
+ ]
+}

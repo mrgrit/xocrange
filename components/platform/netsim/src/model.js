@@ -11,6 +11,10 @@ export const IF_TYPES = [
   { full: 'Vlan', short: 'Vl', kind: 'svi', bw: 1000000, delay: 10 },
   { full: 'Port-channel', short: 'Po', kind: 'po', bw: 1000000, delay: 10 },
   { full: 'Tunnel', short: 'Tu', kind: 'tunnel', bw: 100, delay: 50000 },
+  { full: 'Wireless', short: 'Wl', kind: 'eth', bw: 54000, delay: 100 }, // [wifi] host wireless NIC
+  { full: 'Dot11Radio', short: 'Do', kind: 'eth', bw: 54000, delay: 100 }, // [wifi] AP/WLC radio (no cable)
+  { full: 'Internet', short: 'Inet', kind: 'eth', bw: 100000, delay: 100 }, // [wifi] SOHO router WAN port
+  { full: 'Management', short: 'Ma', kind: 'eth', bw: 1000000, delay: 10 }, // [asa] ASA management port
 ];
 
 export const DEVICE_TYPES = {
@@ -19,6 +23,14 @@ export const DEVICE_TYPES = {
   l3switch: { label: 'L3 Switch', l3: true, switching: true, prefix: 'MLS' },
   pc: { label: 'PC', host: true, prefix: 'PC' },
   server: { label: 'Server', host: true, prefix: 'Server' },
+  phone: { label: 'IP Phone', host: true, prefix: 'Phone' }, // [voip] switch port + PC port, SCCP to CUCME
+  laptop: { label: 'Laptop', host: true, prefix: 'Laptop' }, // [wifi]
+  wrouter: { label: 'Wireless Router', l3: true, prefix: 'WR', wireless: true }, // [wifi]
+  ap: { label: 'Access Point', prefix: 'AP', wireless: true }, // [wifi]
+  wlc: { label: 'Wireless LAN Controller', prefix: 'WLC', wireless: true }, // [wifi]
+  lap: { label: 'Lightweight AP', prefix: 'LAP', wireless: true }, // [wifi]
+  asa: { label: 'ASA Firewall', l3: true, prefix: 'ASA' }, // [asa] Cisco ASA 5506-X-like firewall (src/asa/)
+  testhost: { label: '시험 단말 (위협 시뮬레이션)', host: true, prefix: 'TH' }, // [threat] PC whose prompt has `sim ...` (src/host/threat-sim.js)
 };
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -32,7 +44,15 @@ export function defaultPorts(type) {
       return [...range(1, 24).map((i) => `FastEthernet0/${i}`), 'GigabitEthernet0/1', 'GigabitEthernet0/2'];
     case 'pc':
     case 'server':
+    case 'testhost': // [threat]
       return ['FastEthernet0'];
+    case 'phone': // [voip]
+      return ['Switch', 'PC']; // [voip] first port is the phone's own NIC (hostIface)
+    case 'laptop': return ['FastEthernet0', 'Wireless0']; // [wifi]
+    case 'wrouter': return ['Internet0', 'Ethernet1', 'Ethernet2', 'Ethernet3', 'Ethernet4']; // [wifi]
+    case 'ap': case 'lap': return ['GigabitEthernet0']; // [wifi]
+    case 'wlc': return ['GigabitEthernet0/1']; // [wifi]
+    case 'asa': return [...range(1, 8).map((i) => `GigabitEthernet1/${i}`), 'Management1/1']; // [asa]
     default:
       return [];
   }
@@ -77,7 +97,7 @@ export function newInterface(name, devType) {
     name,
     kind,
     sub: name.includes('.'),
-    shutdown: devType === 'router' && kind !== 'loopback' && !name.includes('.') && kind !== 'tunnel',
+    shutdown: (devType === 'router' || devType === 'asa') && kind !== 'loopback' && !name.includes('.') && kind !== 'tunnel',
     description: '',
     ip: null, // {addr, prefix}
     secondary: [],
@@ -119,6 +139,7 @@ export function newInterface(name, devType) {
     tunnel: null, // {source, destination}
     rt: {},
   };
+  if (devType === 'asa' && name.startsWith('Management')) iface.managementOnly = true; // [asa] 5506-X Management1/1
   return iface;
 }
 
@@ -139,7 +160,7 @@ export function newDeviceConfig(type, name) {
     sshTimeout: null,
     sshRetries: null,
     lines: { con: { login: 'none', password: null, loggingSync: false, execTimeout: null }, vty: [] },
-    ipRouting: type === 'router',
+    ipRouting: type === 'router' || type === 'asa', // [asa]
     ipv6Routing: false,
     defaultGateway: null,
     cdpRun: true,
@@ -234,7 +255,7 @@ export class Device {
 
 export function newHostConfig(type) {
   return {
-    ipMode: 'static',
+    ipMode: type === 'phone' ? 'dhcp' : 'static', // [voip] phones boot with DHCP
     ip: null,
     prefix: 24,
     gateway: null,
@@ -246,6 +267,7 @@ export function newHostConfig(type) {
     lease: null,
     services: type === 'server'
       ? { http: { enabled: true, page: '<h1>Welcome</h1>' }, https: { enabled: true }, dns: { enabled: false, records: [] }, dhcp: { enabled: false, pools: [] }, ftp: { enabled: true }, telnet: false }
+      : type === 'phone' ? { phone: { adapter: false, tftp: null } } // [voip] power adapter, manual TFTP server
       : { http: { enabled: false }, dns: { enabled: false, records: [] }, dhcp: { enabled: false, pools: [] } },
   };
 }

@@ -1,0 +1,173 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NG D-11 — HSRP preempt 누락",
+  "notes": "[상황] 운영 티켓 INC-D11(신고: 네트워크 감시). \"어젯밤 GW-A 상위 회선이 잠깐 끊겼다 돌아왔다. 회선은 정상인데 영업 LAN 트래픽이 아직 예비 라우터 GW-B로 나간다. 사용자 신고는 없다. 지난달 GW-A 설정을 정리한 적이 있다.\" 이 랩은 장비를 다시 켠 상태로 열리므로, 어젯밤 상황은 직접 재현해서 본다.\n\n[설계] 영업 LAN의 기본 게이트웨이는 HSRP 그룹 10(버전 2)의 가상 IP 10.20.10.1이다. 평소 Active는 GW-A다. GW-A는 상위 회선(Gi0/1)을 추적해 끊기면 우선순위를 60 낮추고, 회선이 돌아오면 Active를 되찾아야 한다.\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| GW-A | Gi0/0 | 10.20.10.2/24 | 영업 LAN, HSRP 우선순위 150, 선점 |\n| GW-A | Gi0/1 | 10.255.0.2/30 | UP 쪽 상위 회선 |\n| GW-B | Gi0/0 | 10.20.10.3/24 | 영업 LAN, HSRP 우선순위 120, 선점 |\n| GW-B | Gi0/1 | 10.255.0.6/30 | UP 쪽 상위 회선 |\n| 가상 게이트웨이 | | 10.20.10.1 | HSRP 그룹 10 |\n| UP | Gi0/2 | 10.20.100.1/24 | 서버 대역 |\n| SRV | | 10.20.100.10/24 | 시험용 서버 |\n| PC1, PC2 | | 10.20.10.11, .12 /24 | |\n\n[과제]\n1. GW-A에서 Gi0/1을 shutdown 한 뒤 no shutdown 해 어젯밤 상황을 재현하고, 두 라우터의 HSRP 상태를 본다.\n2. 확인 명령으로 가설을 하나씩 버리거나 남기며 원인을 찾는다. 원인은 한 곳이다.\n3. 위 설계를 기준으로 원인이 된 설정만 고친다. 설계와 맞는 다른 설정은 바꾸지 않는다.\n4. 상위 회선이 다시 끊겼다 돌아와도 GW-A가 Active를 되찾는지 확인하고 설정을 저장한다. 장애 보고서(증상, 확인한 명령과 결과, 원인, 조치, 재발 확인)를 남긴다.\n\n[확인]\n- PC1, PC2 → SRV ping, PC1: tracert 10.20.100.10\n- GW-A, GW-B: show standby brief, show standby, show running-config",
+  "id": "ng-d11-hsrp-preempt",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 25,
+  "topics": [
+   "장애 처리",
+   "HSRP",
+   "preempt",
+   "interface tracking",
+   "show standby",
+   "장애 보고서"
+  ]
+ },
+ "devices": [
+  {
+   "id": "UP",
+   "type": "router",
+   "x": 500,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname UP\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.5 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 10.20.100.1 255.255.255.0\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 10.20.10.0 255.255.255.0 10.255.0.2\nip route 10.20.10.0 255.255.255.0 10.255.0.6 10\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SRV",
+   "type": "server",
+   "x": 780,
+   "y": 80,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.10",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "GW-A",
+   "type": "router",
+   "x": 300,
+   "y": 250,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname GW-A\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.2 255.255.255.0\n standby version 2\n standby 10 ip 10.20.10.1\n standby 10 priority 150\n standby 10 track GigabitEthernet0/1 60\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "GW-B",
+   "type": "router",
+   "x": 700,
+   "y": 250,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname GW-B\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.3 255.255.255.0\n standby version 2\n standby 10 ip 10.20.10.1\n standby 10 priority 120\n standby 10 preempt\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.6 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.5\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-LAN",
+   "type": "switch",
+   "x": 500,
+   "y": 420,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-LAN\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC1",
+   "type": "pc",
+   "x": 360,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.11",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC2",
+   "type": "pc",
+   "x": 640,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.12",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "UP|GigabitEthernet0/0",
+   "b": "GW-A|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "UP|GigabitEthernet0/1",
+   "b": "GW-B|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "UP|GigabitEthernet0/2",
+   "b": "SRV|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "GW-A|GigabitEthernet0/0",
+   "b": "SW-LAN|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "GW-B|GigabitEthernet0/0",
+   "b": "SW-LAN|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC1|FastEthernet0",
+   "b": "SW-LAN|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC2|FastEthernet0",
+   "b": "SW-LAN|FastEthernet0/2",
+   "dce": "a"
+  }
+ ]
+}

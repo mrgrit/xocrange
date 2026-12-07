@@ -1,0 +1,143 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NB 3-1 — 단일 영역 OSPF와 DR/BDR 제어",
+  "notes": "[상황] 누리마켓 본사 백본 스위치(SW-BB)에 라우터 세 대가 함께 물려 있다. 세 라우터를 OSPF 영역 0으로 묶고, 백본 구간의 DR/BDR을 계획한 대로 정한다. 인터넷 쪽 기본 경로는 EDGE 라우터가 OSPF로 퍼뜨린다. 인터페이스 주소는 모두 설정되어 있고, ISP 라우터는 수정하지 않는다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| NORTH | Gi0/0 | 10.255.0.1/28 | 백본(SW-BB) |\n| NORTH | Gi0/1 | 10.20.10.1/24 | 북관 LAN(영업 VLAN 10) |\n| SOUTH | Gi0/0 | 10.255.0.2/28 | 백본(SW-BB) |\n| SOUTH | Gi0/1 | 10.20.20.1/24 | 남관 LAN(개발 VLAN 20) |\n| EDGE | Gi0/0 | 10.255.0.3/28 | 백본(SW-BB) |\n| EDGE | Gi0/1 | 203.0.113.2/30 | ISP 쪽 |\n| ISP | Gi0/0 | 203.0.113.1/30 | |\n| ISP | Lo0 | 203.0.113.99/32 | 외부 시험 주소 |\n| PC-N | | 10.20.10.10/24, GW .1 | |\n| PC-S | | 10.20.20.10/24, GW .1 | |\n\n[과제]\n1. OSPF 프로세스 번호는 20으로 하고, router-id를 NORTH 10.0.20.1, SOUTH 10.0.20.2, EDGE 10.0.20.3(본사 루프백 계획 10.0.20.n)으로 직접 지정한다.\n2. network 명령은 각 인터페이스의 서브넷과 정확히 맞는 와일드카드 마스크로 쓴다(백본 /28, LAN /24). 모두 영역 0.\n3. NORTH·SOUTH의 LAN 인터페이스는 passive로 두어 Hello를 보내지 않게 한다.\n4. 백본 구간 DR은 NORTH, BDR은 SOUTH가 되게 한다. NORTH 우선순위 200, SOUTH 100, EDGE는 0(DR/BDR 선출에서 빠짐). DR 선출은 선점하지 않으므로, 이웃이 이미 맺어진 뒤에 우선순위를 바꿨다면 clear ip ospf process로 다시 선출시킨다.\n5. 세 라우터 모두 참조 대역폭을 10000 Mbps로 맞춘다(기가비트 링크 비용 10).\n6. EDGE에 ISP(203.0.113.1)로 가는 정적 기본 경로를 넣고, OSPF로 기본 경로를 광고한다. ISP 구간은 OSPF에 넣지 않는다.\n\n[확인]\n- show ip ospf neighbor에서 NORTH가 이웃 2개와 FULL 상태인지, EDGE에서 본 NORTH가 DR 인지.\n- NORTH의 라우팅 테이블에 남관 LAN이 비용 20으로, 기본 경로가 O*E2로 들어왔는지.\n- PC-N ↔ PC-S, PC-S → 203.0.113.99 ping.",
+  "id": "nb-03a-ospf-single-area",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 50,
+  "topics": [
+   "OSPFv2",
+   "router-id",
+   "와일드카드 마스크",
+   "passive-interface",
+   "DR/BDR",
+   "ip ospf priority",
+   "reference-bandwidth",
+   "default-information originate"
+  ]
+ },
+ "devices": [
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 500,
+   "y": 70,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 203.0.113.99 255.255.255.255\n!\nip classless\nip route 10.20.0.0 255.255.0.0 203.0.113.2\nip route 10.255.0.0 255.255.255.240 203.0.113.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "EDGE",
+   "type": "router",
+   "x": 500,
+   "y": 210,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname EDGE\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.3 255.255.255.240\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-BB",
+   "type": "switch",
+   "x": 500,
+   "y": 350,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-BB\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "NORTH",
+   "type": "router",
+   "x": 260,
+   "y": 470,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname NORTH\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.1 255.255.255.240\n!\ninterface GigabitEthernet0/1\n ip address 10.20.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SOUTH",
+   "type": "router",
+   "x": 740,
+   "y": 470,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SOUTH\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.2 255.255.255.240\n!\ninterface GigabitEthernet0/1\n ip address 10.20.20.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-N",
+   "type": "pc",
+   "x": 260,
+   "y": 630,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-S",
+   "type": "pc",
+   "x": 740,
+   "y": 630,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.10",
+    "prefix": 24,
+    "gateway": "10.20.20.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "ISP|GigabitEthernet0/0",
+   "b": "EDGE|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "EDGE|GigabitEthernet0/0",
+   "b": "SW-BB|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "NORTH|GigabitEthernet0/0",
+   "b": "SW-BB|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SOUTH|GigabitEthernet0/0",
+   "b": "SW-BB|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "NORTH|GigabitEthernet0/1",
+   "b": "PC-N|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "SOUTH|GigabitEthernet0/1",
+   "b": "PC-S|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

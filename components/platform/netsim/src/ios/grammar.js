@@ -33,7 +33,8 @@ function parsePattern(src) {
         const end = src.indexOf('>', pos);
         const body = src.slice(pos + 1, end);
         pos = end + 1;
-        const [name, type] = body.includes(':') ? body.split(':') : [body, 'WORD'];
+        const k = body.indexOf(':'); // split on the first ':' only (types like X:X::X contain more)
+        const [name, type] = k >= 0 ? [body.slice(0, k), body.slice(k + 1)] : [body, 'WORD'];
         const node = { t: 'p', name, type };
         const r = /^(\d+)-(\d+)$/.exec(type);
         if (r) { node.lo = Number(r[1]); node.hi = Number(r[2]); node.type = 'RANGE'; }
@@ -46,7 +47,27 @@ function parsePattern(src) {
     }
     return out;
   }
-  return seq([]);
+  return annotate(seq([]), '');
+}
+
+// each keyword remembers the keywords before it in its pattern ("channel-group mode active"),
+// so "?" can show the description that belongs to this command, not another command's keyword of the same name
+function annotate(list, prefix) {
+  let pre = prefix;
+  for (const n of list) {
+    if (n.t === 'kw') { n.path = pre; pre = pre ? `${pre} ${n.w}` : n.w; }
+    else if (n.t === 'opt') annotate(n.seq, pre);
+    else if (n.t === 'alt') for (const o of n.opts) annotate(o, pre);
+  }
+  return list;
+}
+
+function helpText(n) {
+  if (n.path) {
+    const t = n.path.split(' ');
+    for (let k = 0; k < t.length; k++) { const key = `${t.slice(k).join(' ')} ${n.w}`; if (key in HELP) return { d: HELP[key], ctx: true }; }
+  }
+  return { d: HELP[n.w] || '', ctx: false };
 }
 
 // ---- tokenizing -----------------------------------------------------------
@@ -222,7 +243,8 @@ export class Grammar {
     for (const n of nodes) {
       if (n.t === 'kw') {
         if (prefixTok && !kwMatch(prefixTok.s, n.w)) continue;
-        items.set(n.w, HELP[n.w] || '');
+        const h = helpText(n);
+        if (!items.has(n.w) || h.ctx) items.set(n.w, h.d);
       } else if (!prefixTok) {
         const label = n.type === 'RANGE' ? `<${n.lo}-${n.hi}>` : n.type === 'INTF' ? 'interface' : n.type === 'NUM' ? '<0-4294967295>' : n.type;
         items.set(label, HELP['$' + n.name] || '');

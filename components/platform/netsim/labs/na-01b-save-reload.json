@@ -1,0 +1,125 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NA 1-2 — 설정을 저장하고 재시작해도 남게 하기",
+  "notes": "[상황] 누리마켓 창업 사무실의 스위치 HQ-A1이 정전 뒤 공장 초기값으로 돌아갔다. 설정을 다시 넣었지만 저장하지 않아 생긴 일이다. 이번에는 설정을 넣고 저장한 뒤, 재시작해도 설정이 남는지 직접 확인한다.\n장비 id는 HQ-A1이지만 아직 호스트 이름이 Switch라서 캔버스 이름표와 콘솔 프롬프트가 Switch로 보이고, startup-config가 없다. PC 주소는 들어 있다.\n\n[주소]\n| 장비 | 포트 | 주소 |\n|---|---|---|\n| HQ-A1 | Vlan1 | 10.20.10.2/24 (관리 주소) |\n| PC1 | HQ-A1 Fa0/1 | 10.20.10.11/24 |\n| PC2 | HQ-A1 Fa0/2 | 10.20.10.12/24 |\n| PC3 | HQ-A1 Fa0/3 | 10.20.10.13/24 |\n\n[계정]\n| 항목 | 값 |\n|---|---|\n| enable secret | Nuri#En1 |\n| 콘솔 암호 | Con#Pass1 |\n\n[과제]\n1. HQ-A1 콘솔에서 show startup-config로 저장된 설정이 없음을 확인한다.\n2. 호스트 이름을 HQ-A1로 바꾼다.\n3. 특권 모드 암호를 enable secret으로 설정한다.\n4. 콘솔 회선에 암호를 넣고, 접속할 때 암호를 묻게 한다.\n5. Vlan1에 관리 주소를 넣고 인터페이스를 켠다. PC1에서 관리 주소로 ping이 되는지 확인한다.\n6. running-config를 startup-config에 저장하고 show startup-config로 내용을 확인한다.\n7. 저장한 뒤 시험 삼아 Fa0/24에 description TEMP-TEST를 넣는다. 이 변경은 저장하지 않는다.\n8. 스위치를 재시작한다. 설정을 저장할지 물으면 no로 답한다.\n9. 재시작 뒤 콘솔 암호로 로그인하고, enable secret으로 특권 모드에 들어가 show running-config를 본다. 2~5번 설정은 남고 7번 TEMP-TEST는 사라져야 한다.\n\n[확인]\n- show startup-config, show running-config\n- 재시작 뒤 콘솔의 User Access Verification 프롬프트, show version의 \"System returned to ROM by reload\"\n- PC1에서 ping 10.20.10.2",
+  "id": "na-01b-save-reload",
+  "track": "NA 기초·스위칭",
+  "level": 1,
+  "minutes": 20,
+  "topics": [
+   "running-config",
+   "startup-config",
+   "copy running-config startup-config",
+   "reload",
+   "enable secret",
+   "콘솔 암호",
+   "관리 SVI"
+  ]
+ },
+ "devices": [
+  {
+   "id": "HQ-A1",
+   "type": "switch",
+   "x": 480,
+   "y": 160,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname Switch\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC1",
+   "type": "pc",
+   "x": 260,
+   "y": 380,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.11",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC2",
+   "type": "pc",
+   "x": 480,
+   "y": 400,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.12",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC3",
+   "type": "pc",
+   "x": 700,
+   "y": 380,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.13",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "PC1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC2|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC3|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/3",
+   "dce": "a"
+  }
+ ]
+}

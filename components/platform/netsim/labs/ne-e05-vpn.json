@@ -1,0 +1,301 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NE E-05 — VPN으로 지사 연결",
+  "notes": "[과제 안내] 제한 시간 4시간. 인터넷 회선만 있는 지사 세 곳을 본사와 암호화 터널로 잇는다. 지사마다 방식이 다르다: 지사 1은 crypto map, 지사 2는 GRE over IPsec 위 OSPF, 지사 3은 VTI와 정적 경로. ISP 라우터와 INET 서버는 통신사 장비이므로 수정하지 않는다(ISP는 사설 대역 경로를 갖고 있지 않다). 모든 라우터의 인터페이스 주소와 인터넷 쪽 기본 경로, HQ-R의 PAT, BR1-R의 외부 ACL OUTSIDE-IN은 이미 들어가 있다. 배점은 맨 아래 표와 같다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 연결·용도 |\n|---|---|---|---|\n| HQ-R | Gi0/0 | 10.10.10.1/24 | 본사 LAN (SRV 10.10.10.100, HQ-PC 10.10.10.10) |\n| HQ-R | Gi0/1 | 203.0.113.1/30 | ISP Gi0/0 (203.0.113.2) |\n| HQ-R | Tunnel2 | 172.31.2.1/30 | 지사 2로 가는 GRE 터널 |\n| HQ-R | Tunnel3 | 172.31.3.1/30 | 지사 3으로 가는 VTI |\n| BR1-R | Gi0/0 / Gi0/1 | 10.11.1.1/24 / 198.51.100.1/30 | 지사 1 LAN (BR1-PC .10) / ISP Gi0/1 |\n| BR2-R | Gi0/0 / Se0/1/0 | 10.12.1.1/24 / 198.51.100.5/30 | 지사 2 LAN (BR2-PC .10) / ISP Se0/1/0 |\n| BR2-R | Tunnel0 | 172.31.2.2/30 | 본사로 가는 GRE 터널 |\n| BR3-R | Gi0/0 / Se0/1/0 | 10.13.1.1/24 / 198.51.100.9/30 | 지사 3 LAN (BR3-PC .10) / ISP Se0/1/1 |\n| BR3-R | Tunnel0 | 172.31.3.2/30 | 본사로 가는 VTI |\n| INET | NIC | 192.0.2.100 | 인터넷 서버 |\n\n[요구사항]\n1. 공통\n   - 네 라우터 모두 보안 기술 패키지(securityk9) 라이선스를 켠다.\n   - 네 라우터 모두 ISAKMP 정책 10을 같은 값으로 만든다: 암호화 AES 256, 해시 SHA-256, 사전 공유 키 인증, DH 그룹 14.\n   - 사전 공유 키는 상대 주소마다 따로 둔다: 지사 1 Br1Key2026, 지사 2 Br2Key2026, 지사 3 Br3Key2026.\n2. 지사 1 (crypto map)\n   - transform-set TS-BR1: ESP AES 256 + ESP SHA-256 HMAC, 터널 모드.\n   - 보호 대상은 본사 LAN ↔ 지사 1 LAN이다. 양쪽 crypto ACL은 서로 거울이 되게 쓴다.\n   - crypto map VPN-MAP 순번 10을 만들어 HQ-R Gi0/1과 BR1-R Gi0/1에 건다.\n   - 두 LAN 사이 트래픽은 주소 변환을 하지 않는다. HQ-R의 기존 PAT는 다른 목적지에 대해 그대로 동작해야 한다. NAT 규칙을 바꾼 뒤에는 이전에 만들어진 동적 변환 항목을 지운다.\n   - BR1-R의 OUTSIDE-IN은 지우거나 떼지 않는다. 터널에 필요한 트래픽만 더 허용한다.\n3. 지사 2 (GRE over IPsec)\n   - HQ-R Tunnel2 ↔ BR2-R Tunnel0 GRE 터널. 출발지는 각자의 인터넷 쪽 인터페이스, 목적지는 상대의 인터넷 쪽 주소다.\n   - transform-set TS-GRE(ESP AES 256 + ESP SHA-256 HMAC, 전송 모드)와 IPsec 프로파일 PROF-GRE로 터널을 보호한다.\n   - OSPF 프로세스 1, 영역 0: 터널과 본사 LAN, 지사 2 LAN을 광고한다. 인터넷 쪽 대역은 OSPF에 넣지 않는다. LAN 인터페이스는 hello를 보내지 않는다.\n4. 지사 3 (VTI)\n   - HQ-R Tunnel3 ↔ BR3-R Tunnel0을 IPsec 터널 모드 인터페이스(VTI)로 만든다. 출발지·목적지는 지사 2와 같은 원칙이다.\n   - transform-set TS-VTI(ESP AES 256 + ESP SHA-256 HMAC, 터널 모드)와 IPsec 프로파일 PROF-VTI를 쓴다.\n   - 경로는 정적 경로로 넣는다: HQ-R → 지사 3 LAN, BR3-R → 본사 LAN, 모두 터널 인터페이스로.\n5. 인터넷: 세 지사 라우터는 자기 LAN을 인터넷 쪽 인터페이스 주소로 PAT 변환한다(NAT 내부 Gi0/0, 외부는 인터넷 쪽 인터페이스). 본사 LAN으로 가는 트래픽이 변환되면 안 된다.\n6. 마감: 네 라우터의 설정을 저장한다.\n\n[확인]\n- show crypto isakmp sa, show crypto ipsec sa (암호화·복호화 패킷 수), show crypto map\n- crypto map 방식은 첫 패킷이 SA를 만드는 동안 버려지므로 ping을 두 번 해 본다.\n- show ip ospf neighbor (HQ-R Tunnel2), show ip route\n- show ip nat translations (지사 ↔ 본사 항목이 없어야 한다)\n- 각 PC에서 ping 10.10.10.100, ping 192.0.2.100\n\n[배점]\n| 영역 | 배점 |\n|---|---|\n| 1. 지사 1 crypto map | 27 |\n| 2. 지사 2 GRE over IPsec | 25 |\n| 3. 지사 3 VTI | 24 |\n| 4. 인터넷·PAT·라이선스 | 20 |\n| 5. 마감 | 4 |\n| 합계 | 100 |",
+  "id": "ne-e05-vpn",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "IPsec",
+   "ISAKMP 정책",
+   "transform-set",
+   "crypto map",
+   "crypto ACL",
+   "NAT 제외",
+   "외부 ACL",
+   "GRE over IPsec",
+   "tunnel protection",
+   "OSPF",
+   "VTI",
+   "정적 경로",
+   "PAT",
+   "securityk9"
+  ]
+ },
+ "devices": [
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 480,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 198.51.100.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 192.0.2.1 255.255.255.0\n!\ninterface Serial0/1/0\n ip address 198.51.100.6 255.255.255.252\n clock rate 2000000\n!\ninterface Serial0/1/1\n ip address 198.51.100.10 255.255.255.252\n clock rate 2000000\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "INET",
+   "type": "server",
+   "x": 720,
+   "y": 40,
+   "host": {
+    "ipMode": "static",
+    "ip": "192.0.2.100",
+    "prefix": 24,
+    "gateway": "192.0.2.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "HQ-R",
+   "type": "router",
+   "x": 160,
+   "y": 240,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R\n!\ninterface GigabitEthernet0/0\n ip address 10.10.10.1 255.255.255.0\n ip nat inside\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.1 255.255.255.252\n ip nat outside\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip nat inside source list 1 interface GigabitEthernet0/1 overload\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.2\n!\naccess-list 1 permit 10.10.10.0 0.0.0.255\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-SW",
+   "type": "switch",
+   "x": 160,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-SW\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SRV",
+   "type": "server",
+   "x": 80,
+   "y": 520,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.10.10.100",
+    "prefix": 24,
+    "gateway": "10.10.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "HQ-PC",
+   "type": "pc",
+   "x": 240,
+   "y": 520,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.10.10.10",
+    "prefix": 24,
+    "gateway": "10.10.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "BR1-R",
+   "type": "router",
+   "x": 420,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BR1-R\n!\ninterface GigabitEthernet0/0\n ip address 10.11.1.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 198.51.100.1 255.255.255.252\n ip access-group OUTSIDE-IN in\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 198.51.100.2\n!\nip access-list extended OUTSIDE-IN\n permit icmp any any echo-reply\n permit icmp any any unreachable\n permit icmp any any time-exceeded\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BR2-R",
+   "type": "router",
+   "x": 620,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BR2-R\n!\ninterface GigabitEthernet0/0\n ip address 10.12.1.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n ip address 198.51.100.5 255.255.255.252\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 198.51.100.6\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BR3-R",
+   "type": "router",
+   "x": 820,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BR3-R\n!\ninterface GigabitEthernet0/0\n ip address 10.13.1.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n ip address 198.51.100.9 255.255.255.252\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 198.51.100.10\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BR1-PC",
+   "type": "pc",
+   "x": 420,
+   "y": 460,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.11.1.10",
+    "prefix": 24,
+    "gateway": "10.11.1.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "BR2-PC",
+   "type": "pc",
+   "x": 620,
+   "y": 460,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.12.1.10",
+    "prefix": 24,
+    "gateway": "10.12.1.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "BR3-PC",
+   "type": "pc",
+   "x": 820,
+   "y": 460,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.13.1.10",
+    "prefix": 24,
+    "gateway": "10.13.1.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ-R|GigabitEthernet0/1",
+   "b": "ISP|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "BR1-R|GigabitEthernet0/1",
+   "b": "ISP|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "INET|FastEthernet0",
+   "b": "ISP|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|Serial0/1/0",
+   "b": "BR2-R|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|Serial0/1/1",
+   "b": "BR3-R|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R|GigabitEthernet0/0",
+   "b": "HQ-SW|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SRV|FastEthernet0",
+   "b": "HQ-SW|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-PC|FastEthernet0",
+   "b": "HQ-SW|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "BR1-R|GigabitEthernet0/0",
+   "b": "BR1-PC|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "BR2-R|GigabitEthernet0/0",
+   "b": "BR2-PC|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "BR3-R|GigabitEthernet0/0",
+   "b": "BR3-PC|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

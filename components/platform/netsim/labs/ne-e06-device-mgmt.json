@@ -1,0 +1,242 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NE E-06 — 장비 관리",
+  "notes": "[과제 안내] 제한 시간 4시간. 장비 교체 주간이다. 설정을 백업하고, 라우터 R1의 IOS를 올리고, 암호를 아무도 모르는 라우터 R2와 스위치 SW1을 되살린 뒤, 모든 장비를 관리 서버에 붙인다. 주소와 경로는 모두 설정되어 있다. R2·SW1의 설정은 startup-config에 저장되어 있고 그대로 살려야 한다. 서버의 주소는 바꾸지 않는다. 배점은 맨 아래 표와 같다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| R1 | Gi0/0 | 172.16.10.1/24 | 관리망(SW2) |\n| R1 | Gi0/1 | 172.16.0.1/30 | R2 쪽 |\n| R2 | Gi0/0 | 172.16.0.2/30 | R1 쪽 |\n| R2 | Gi0/1 | 172.16.20.1/24 | 지사 LAN(SW1) |\n| SW1 | Vlan1 | 172.16.20.2/24, GW .1 | 암호 잠김 |\n| SW2 | Vlan1 | 172.16.10.2/24, GW .1 | |\n| SRV-FILE | | 172.16.10.10/24 | TFTP·FTP 서버 |\n| SRV-MGMT | | 172.16.10.20/24 | NTP·Syslog 서버 |\n| ADMIN | | 172.16.10.100/24 | 관리자 PC |\n\n[자료]\n- SRV-FILE의 TFTP에 새 IOS 이미지 c2900-universalk9-mz.SPA.155-3.M4a.bin가 있다.\n- SRV-FILE의 FTP 계정: 사용자 ftpadmin, 암호 Ftp#2026\n\n[요구사항]\n1. 설정 백업 — 파일 이름은 「장비 이름-종류.cfg」로 하고, 종류는 run(running-config), start(startup-config), after(작업 후)이다.\n   | 파일 | 내용 | 프로토콜 |\n   |---|---|---|\n   | R1-run.cfg | 업그레이드 작업 전 R1의 running-config | TFTP |\n   | R1-after.cfg | 재시작을 마친 R1의 running-config | TFTP |\n   | R2-start.cfg | 암호 복구·저장을 마친 R2의 startup-config | FTP |\n   | SW1-start.cfg | 암호 복구·저장을 마친 SW1의 startup-config | TFTP |\n   | SW2-run.cfg | SW2의 running-config | FTP |\n   - FTP를 쓰는 장비에는 위 FTP 계정을 장비 설정으로 넣는다.\n2. IOS 업그레이드(R1)\n   - 새 이미지를 SRV-FILE에서 R1의 flash로 내려받는다. 기존 이미지(c2900-universalk9-mz.SPA.151-4.M4.bin)는 지우지 않는다.\n   - 새 이미지로 먼저 부팅하고, 실패하면 기존 이미지로 부팅하도록 부팅 순서를 정한다.\n   - 설정을 저장하고 R1을 재시작해 새 버전으로 동작하게 한다.\n3. 암호 복구\n   - R2: 설정 레지스터를 이용한 복구 절차로 관리 권한을 되찾는다. 기존 설정(주소, 경로, 배너)을 살리고, 꺼진 인터페이스는 다시 켠다. 새 enable secret은 WsR2#2026, 콘솔 암호는 ConR2(콘솔 로그인 유지)이다. 설정 레지스터는 정상 값(0x2102)으로 되돌린다.\n   - SW1: 부트 로더에서 시작 설정 파일을 건너뛰는 복구 절차로 관리 권한을 되찾는다. 기존 설정을 살리고(꺼진 관리 인터페이스는 다시 켠다) 새 enable secret WsSw1#2026, 콘솔 암호 ConSw1(콘솔 로그인 유지)을 넣는다. 시작 설정 파일의 이름은 원래대로 돌려 둔다.\n4. 관리 서비스\n   - SRV-MGMT의 NTP·Syslog 서비스를 켠다.\n   - R1, R2, SW1, SW2: NTP 서버 172.16.10.20, Syslog 서버 172.16.10.20, 로그 타임스탬프는 날짜·시간·밀리초(datetime msec).\n   - R1, R2: SNMP 읽기 전용 커뮤니티 WsRead.\n5. 저장: 네 장비 모두 마지막 설정을 startup-config에 저장한다.\n\n[확인]\n- show flash:, show version(Version, System image file, Configuration register), show boot(스위치)\n- SRV-FILE 창의 TFTP·FTP 탭에서 파일 이름과 내용\n- 콘솔에서 로그아웃한 뒤 새 콘솔 암호와 enable secret으로 다시 들어가 본다.\n- show ntp status, show logging, show snmp community\n- ADMIN에서 ping 172.16.20.2\n\n[배점]\n| 영역 | 배점 |\n|---|---|\n| 1. 설정 백업 | 20 |\n| 2. IOS 업그레이드 | 18 |\n| 3. 암호 복구 | 30 |\n| 4. 관리 서비스 | 22 |\n| 5. 저장 | 10 |\n| 합계 | 100 |",
+  "id": "ne-e06-device-mgmt",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "TFTP",
+   "FTP",
+   "copy running-config tftp:",
+   "IOS 업그레이드",
+   "boot system",
+   "reload",
+   "라우터 암호 복구",
+   "confreg 0x2142",
+   "스위치 암호 복구",
+   "flash_init",
+   "NTP",
+   "Syslog",
+   "service timestamps",
+   "SNMP"
+  ]
+ },
+ "devices": [
+  {
+   "id": "SRV-FILE",
+   "type": "server",
+   "x": 120,
+   "y": 120,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.10.10",
+    "prefix": 24,
+    "gateway": "172.16.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true,
+      "users": [
+       {
+        "username": "ftpadmin",
+        "password": "Ftp#2026"
+       }
+      ],
+      "files": []
+     },
+     "telnet": false,
+     "tftp": {
+      "enabled": true,
+      "files": [
+       {
+        "name": "c2900-universalk9-mz.SPA.151-4.M4.bin",
+        "size": 33591768,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2900-universalk9-mz.SPA.155-3.M4a.bin",
+        "size": 108140024,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.150-2.SE4.bin",
+        "size": 4670455,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.152-2.E6.bin",
+        "size": 12963328,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE4.bin",
+        "size": 13832269,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE11.bin",
+        "size": 18874368,
+        "kind": "image",
+        "date": 1394141604000
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "SRV-MGMT",
+   "type": "server",
+   "x": 120,
+   "y": 300,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.10.20",
+    "prefix": 24,
+    "gateway": "172.16.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ADMIN",
+   "type": "pc",
+   "x": 120,
+   "y": 480,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.10.100",
+    "prefix": 24,
+    "gateway": "172.16.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "SW2",
+   "type": "switch",
+   "x": 340,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW2\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n ip address 172.16.10.2 255.255.255.0\n!\nip default-gateway 172.16.10.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R1",
+   "type": "router",
+   "x": 560,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R1\n!\ninterface GigabitEthernet0/0\n ip address 172.16.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 172.16.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 172.16.20.0 255.255.255.0 172.16.0.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R1\n!\ninterface GigabitEthernet0/0\n ip address 172.16.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 172.16.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 172.16.20.0 255.255.255.0 172.16.0.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R2",
+   "type": "router",
+   "x": 780,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nservice password-encryption\n!\nhostname R2\n!\nenable secret 5 $1$gZsu$TUHMUkgeGWSJLSuiODPA/x\n!\ninterface GigabitEthernet0/0\n description to R1\n ip address 172.16.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n description branch LAN\n ip address 172.16.20.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 172.16.0.1\n!\nbanner motd ^CR2 restricted^C\n!\nline con 0\n password 7 03220A17184A2E030F4F59554841\n login\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nservice password-encryption\n!\nhostname R2\n!\nenable secret 5 $1$gZsu$TUHMUkgeGWSJLSuiODPA/x\n!\ninterface GigabitEthernet0/0\n description to R1\n ip address 172.16.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n description branch LAN\n ip address 172.16.20.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 172.16.0.1\n!\nbanner motd ^CR2 restricted^C\n!\nline con 0\n password 7 03220A17184A2E030F4F59554841\n login\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW1",
+   "type": "switch",
+   "x": 1000,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW1\n!\nenable secret 5 $1$XME.$KGFFCdUhlSlqgvNvkxUHlB\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n ip address 172.16.20.2 255.255.255.0\n!\nip default-gateway 172.16.20.1\n!\nline con 0\n password Lock#Con-2019\n login\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW1\n!\nenable secret 5 $1$XME.$KGFFCdUhlSlqgvNvkxUHlB\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n ip address 172.16.20.2 255.255.255.0\n!\nip default-gateway 172.16.20.1\n!\nline con 0\n password Lock#Con-2019\n login\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 30,
+     "name": "BRANCH"
+    }
+   ],
+   "vtpRevision": 2
+  }
+ ],
+ "links": [
+  {
+   "a": "SRV-FILE|FastEthernet0",
+   "b": "SW2|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SRV-MGMT|FastEthernet0",
+   "b": "SW2|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "ADMIN|FastEthernet0",
+   "b": "SW2|FastEthernet0/3",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/0",
+   "b": "SW2|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/1",
+   "b": "R2|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "R2|GigabitEthernet0/1",
+   "b": "SW1|GigabitEthernet0/1",
+   "dce": "a"
+  }
+ ]
+}

@@ -1,0 +1,158 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NH 6-4 — 고장 난 IPsec VPN 고치기",
+  "notes": "[장애 티켓] \"어제 저녁 부산 물류센터(BRANCH) 라우터와 본사(HQ) 라우터 작업 뒤로 본사와 부산 LAN 사이 통신이 안 됩니다. 인터넷 웹 서버(WEB)는 양쪽 다 잘 됩니다.\"\n6장 1절(nh-06a)에서 만든 IPsec 사이트 간 VPN이다. 작업 기록은 남아 있지 않다. 원인을 하나씩 찾아 고치고, 고칠 때마다 상태가 어떻게 바뀌는지 기록해 장애 보고서(증상 → 가설 → 확인 명령 → 원인 → 조치 → 재발 확인)를 쓴다.\n\n[회사 기준] (nh-06a와 같다)\n- 1단계: AES 256, SHA-256, 사전 공유 키 XocVpn2026, DH 그룹 14\n- 2단계: esp-aes 256 + esp-sha256-hmac, 터널 모드\n- 보호 대상: 10.20.10.0/24 ↔ 10.30.10.0/24 (양쪽 crypto ACL은 서로 대칭)\n- 두 라우터 모두 VPN 트래픽은 주소 변환하지 않고, 나머지 LAN 트래픽은 Gi0/1 주소로 PAT 한다.\n- BRANCH의 바깥 ACL OUTSIDE-IN은 유지한다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 |\n|---|---|---|\n| HQ | Gi0/0 / Gi0/1 | 10.20.10.1/24, 203.0.113.2/30 |\n| BRANCH | Gi0/0 / Gi0/1 | 10.30.10.1/24, 198.51.100.2/30 |\n| ISP | Gi0/0 / Gi0/1 / Gi0/2 | 203.0.113.1/30, 198.51.100.1/30, 203.0.113.65/26 |\n| PC-HQ / PC-BR | | 10.20.10.10, 10.30.10.10 |\n| WEB | | 203.0.113.80 |\n\n[할 일]\n1. PC-HQ → PC-BR, PC-BR → PC-HQ ping으로 증상을 재현하고 기록한다(첫 패킷은 협상 중 버려질 수 있다).\n2. 두 라우터에서 show crypto isakmp sa, show crypto ipsec sa, show crypto isakmp policy, show access-lists, show ip nat translations를 차례로 보며 원인을 좁힌다.\n3. 원인을 하나 고칠 때마다 다시 시험하고 상태 변화를 기록한다. 원인은 하나가 아닐 수 있다.\n4. 고친 뒤 show ip nat translations에 상대 LAN(10.30.10.x) 항목이 남아 있으면 clear ip nat translation *로 지우고 다시 시험한다.\n\n[확인]\n- 양방향 ping, show crypto isakmp sa(QM_IDLE), show crypto ipsec sa(#pkts encaps·decaps가 양쪽에서 증가)\n- PC-HQ·PC-BR → WEB(203.0.113.80) ping 유지",
+  "id": "nh-06d-ipsec-troubleshoot",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "IPsec 장애 진단",
+   "show crypto isakmp sa",
+   "MM_NO_STATE",
+   "QM_IDLE",
+   "show crypto ipsec sa",
+   "대칭 crypto ACL",
+   "NAT 예외",
+   "장애 보고서"
+  ]
+ },
+ "devices": [
+  {
+   "id": "PC-HQ",
+   "type": "pc",
+   "x": 100,
+   "y": 420,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "HQ",
+   "type": "router",
+   "x": 220,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ\n!\nlicense boot module c2900 technology-package securityk9\n!\ncrypto isakmp policy 10\n encr aes 256\n hash sha256\n authentication pre-share\n group 14\ncrypto isakmp key XocVpn2026 address 198.51.100.2\n!\ncrypto ipsec transform-set HQ-TS esp-aes 256 esp-sha256-hmac\n mode tunnel\n!\ncrypto map HQ-MAP 10 ipsec-isakmp\n set peer 198.51.100.2\n set transform-set HQ-TS\n match address 110\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.1 255.255.255.0\n ip nat inside\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.2 255.255.255.252\n ip nat outside\n crypto map HQ-MAP\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip nat inside source list 1 interface GigabitEthernet0/1 overload\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.1\n!\naccess-list 1 permit 10.20.10.0 0.0.0.255\naccess-list 110 permit ip 10.20.10.0 0.0.0.255 10.30.10.0 0.0.0.255\naccess-list 120 deny ip 10.20.10.0 0.0.0.255 10.30.10.0 0.0.0.255\naccess-list 120 permit ip 10.20.10.0 0.0.0.255 any\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 480,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 198.51.100.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 203.0.113.65 255.255.255.192\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BRANCH",
+   "type": "router",
+   "x": 740,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BRANCH\n!\nlicense boot module c2900 technology-package securityk9\n!\ncrypto isakmp policy 10\n encr aes 256\n hash sha256\n authentication pre-share\n group 5\ncrypto isakmp key XocVpn2026 address 203.0.113.2\n!\ncrypto ipsec transform-set BR-TS esp-aes 256 esp-sha256-hmac\n mode tunnel\n!\ncrypto map BR-MAP 10 ipsec-isakmp\n set peer 203.0.113.2\n set transform-set BR-TS\n match address 110\n!\ninterface GigabitEthernet0/0\n ip address 10.30.10.1 255.255.255.0\n ip nat inside\n!\ninterface GigabitEthernet0/1\n ip address 198.51.100.2 255.255.255.252\n ip access-group OUTSIDE-IN in\n ip nat outside\n crypto map BR-MAP\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip nat inside source list 120 interface GigabitEthernet0/1 overload\nip classless\nip route 0.0.0.0 0.0.0.0 198.51.100.1\n!\nip access-list extended OUTSIDE-IN\n permit icmp any any echo-reply\n permit icmp any any unreachable\n permit icmp any any time-exceeded\n permit udp host 203.0.113.2 host 198.51.100.2 eq isakmp\n permit esp host 203.0.113.2 host 198.51.100.2\naccess-list 1 permit 10.30.10.0 0.0.0.255\naccess-list 110 permit ip 10.30.10.0 0.0.0.255 10.20.20.0 0.0.0.255\naccess-list 120 deny ip 10.30.10.0 0.0.0.255 10.20.10.0 0.0.0.255\naccess-list 120 permit ip 10.30.10.0 0.0.0.255 any\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-BR",
+   "type": "pc",
+   "x": 860,
+   "y": 420,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.10.10",
+    "prefix": 24,
+    "gateway": "10.30.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "WEB",
+   "type": "server",
+   "x": 480,
+   "y": 340,
+   "host": {
+    "ipMode": "static",
+    "ip": "203.0.113.80",
+    "prefix": 26,
+    "gateway": "203.0.113.65",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "PC-HQ|FastEthernet0",
+   "b": "HQ|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ|GigabitEthernet0/1",
+   "b": "ISP|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/1",
+   "b": "BRANCH|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "BRANCH|GigabitEthernet0/0",
+   "b": "PC-BR|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/2",
+   "b": "WEB|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

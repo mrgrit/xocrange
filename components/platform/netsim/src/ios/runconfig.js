@@ -2,6 +2,16 @@
 import { fmtIPv4, prefixToMask, fmtIPv6 } from '../util/ip.js';
 import { fmtAclEntry } from '../engine/acl.js';
 import { encodeType7 } from './secrets.js';
+import * as RR from './runconfig-routing.js';
+import { l2secGlobalLines, l2secIfaceLines } from './runconfig-l2sec.js'; // [l2sec]
+import { ifLines6, routerLines6, staticLines6, aclLines6 } from './runconfig6.js';
+import { tsLines, mgmtBlocks, mgmtIfLines, mgmtLineLines } from './runconfig-mgmt.js'; // mgmt plane
+import { poolVoiceLines, voiceGlobalLines, voiceIfLines, voiceBlocks } from './runconfig-voice.js'; // [voip]
+import { cryptoGlobalLines, tunnelCryptoLines, ifaceCryptoLines } from './runconfig-crypto.js'; // [ipsec]
+import { opsRunBlocks } from './runconfig-ops.js'; // [ops]
+import { zpfGlobalLines, zpfIfaceLines } from './runconfig-zpf.js'; // [zpf]
+import { poolOptionLines } from '../wireless/ios.js'; // [wifi]
+import { asaRunningConfig } from '../asa/show.js'; // [asa]
 
 const ip = fmtIPv4;
 const mask = (len) => fmtIPv4(prefixToMask(len));
@@ -47,7 +57,7 @@ function sortIfaces(list) {
 }
 
 export function renderInterface(d, i) {
-  const L = [`interface ${i.name}`];
+  const L = [`interface ${i.name}`, ...RR.ifaceHead(d, i)];
   const sw = d.type === 'switch' || d.type === 'l3switch';
   if (i.description) L.push(` description ${i.description}`);
   if (i.dot1q) L.push(` encapsulation dot1Q ${i.dot1q.vlan}${i.dot1q.native ? ' native' : ''}`);
@@ -84,6 +94,7 @@ export function renderInterface(d, i) {
   if (i.aclIn != null) L.push(` ip access-group ${i.aclIn} in`);
   if (i.aclOut != null) L.push(` ip access-group ${i.aclOut} out`);
   if (i.nat) L.push(` ip nat ${i.nat}`);
+  L.push(...zpfIfaceLines(i)); // [zpf] zone-member security
   if (i.mtu) L.push(` ip mtu ${i.mtu}`);
   const o = i.ospf;
   if (o.pid != null) L.push(` ip ospf ${o.pid} area ${o.area}`);
@@ -100,23 +111,24 @@ export function renderInterface(d, i) {
     if (a.keychain) L.push(` ip authentication key-chain eigrp ${as} ${a.keychain}`);
   }
   for (const s of i.summaries || []) L.push(` ip summary-address eigrp ${s.as} ${ip(s.net)} ${mask(s.len)}`);
-  if (i.ipv6Enabled) L.push(' ipv6 enable');
-  for (const a of i.ipv6) L.push(` ipv6 address ${a.linkLocal ? fmtIPv6(a.addr) + ' link-local' : `${fmtIPv6(a.cfgAddr ?? a.addr)}/${a.len}${a.eui64 ? ' eui-64' : ''}`}`);
-  if (i.ipv6Autoconfig) L.push(' ipv6 address autoconfig');
-  if (i.ospfv3) L.push(` ipv6 ospf ${i.ospfv3.pid} area ${i.ospfv3.area}`);
+  L.push(...ifLines6(i));
   if (i.standbyVersion === 2) L.push(' standby version 2');
   for (const [g, s] of Object.entries(i.standby)) {
     const gp = Number(g) === 0 ? '' : `${g} `;
     if (s.ip != null) L.push(` standby ${gp}ip ${ip(s.ip)}`);
+    if (s.timers) L.push(` standby ${gp}timers ${s.timers.text ?? `${s.timers.hello} ${s.timers.hold}`}`);
     if (s.priority != null && s.priority !== 100) L.push(` standby ${gp}priority ${s.priority}`);
     if (s.preempt) L.push(` standby ${gp}preempt`);
-    for (const t of s.track || []) L.push(` standby ${gp}track ${t.if}${t.dec != null ? ' ' + t.dec : ''}`);
+    if (s.auth) L.push(` standby ${gp}authentication ${s.auth}`);
+    if (s.name) L.push(` standby ${gp}name ${s.name}`);
+    for (const t of s.track || []) if (t.if) L.push(` standby ${gp}track ${t.if}${t.dec != null ? (t.kw ? ' decrement ' : ' ') + t.dec : ''}`); // object tracks: runconfig-routing.js
   }
   if (i.tunnel) {
     if (i.tunnel.source) L.push(` tunnel source ${i.tunnel.source}`);
     else if (i.tunnel.sourceIp != null) L.push(` tunnel source ${ip(i.tunnel.sourceIp)}`);
     if (i.tunnel.destination != null) L.push(` tunnel destination ${ip(i.tunnel.destination)}`);
   }
+  L.push(...tunnelCryptoLines(i)); // [ipsec] tunnel mode ipsec ipv4, tunnel protection
   if (i.bandwidth) L.push(` bandwidth ${i.bandwidth}`);
   if (i.delay != null) L.push(` delay ${i.delay}`);
   if (i.clockRate) L.push(` clock rate ${i.clockRate}`);
@@ -126,34 +138,49 @@ export function renderInterface(d, i) {
   if (st.portfast === 'disable') L.push(' spanning-tree portfast disable');
   if (st.bpduguard === true) L.push(' spanning-tree bpduguard enable');
   if (st.bpduguard === false) L.push(' spanning-tree bpduguard disable');
+  if (st.guard === 'root') L.push(' spanning-tree guard root'); // [threat]
   if (st.cost != null) L.push(` spanning-tree cost ${st.cost}`);
   if (st.priority !== 128) L.push(` spanning-tree port-priority ${st.priority}`);
   for (const [v, c] of Object.entries(st.vlanCost || {})) L.push(` spanning-tree vlan ${v} cost ${c}`);
+  for (const [v, p] of Object.entries(st.vlanPrio || {})) L.push(` spanning-tree vlan ${v} port-priority ${p}`);
   if (i.speed !== 'auto') L.push(` speed ${i.speed}`);
   if (i.duplex !== 'auto') L.push(` duplex ${i.duplex}`);
   if (i.cdp === false) L.push(' no cdp enable');
+  L.push(...mgmtIfLines(i)); // mgmt plane: lldp, proxy-arp, service-policy
+  L.push(...voiceIfLines(i)); // [voip] mls qos trust, power inline
   for (const u of i.unknown || []) L.push(` ${u}`);
+  L.push(...RR.ifaceTail(d, i));
+  L.push(...l2secIfaceLines(d, i)); // [l2sec]
+  L.push(...ifaceCryptoLines(i)); // [ipsec] crypto map
   if (i.shutdown) L.push(' shutdown');
   return L;
 }
 
 export function runningConfig(net, d) {
+  if (d.type === 'asa') return asaRunningConfig(net, d); // [asa]
   const c = d.cfg;
-  const L = ['!', 'version 15.4', 'no service timestamps log datetime msec', 'no service timestamps debug datetime msec'];
+  const MB = mgmtBlocks(d); // mgmt plane blocks (runconfig-mgmt.js)
+  const L = ['!', 'version 15.4', ...tsLines(c)];
   L.push(c.passwordEncryption ? 'service password-encryption' : 'no service password-encryption', '!');
   L.push(`hostname ${c.hostname}`, '!');
+  const OB = opsRunBlocks(d); L.push(...OB.top); // [ops] boot system, config-register, ip tftp/ftp
+  L.push(...RR.vrfBlocks(d));
+  if (MB.top.length) L.push(...MB.top, '!');
   if (c.enableSecret) L.push(`enable secret 5 ${c.enableSecret.hash}`);
   if (c.enablePassword) L.push(`enable password ${pw(c, c.enablePassword)}`);
   if (c.enableSecret || c.enablePassword) L.push('!');
+  L.push(...MB.aaa);
   for (const [a, b] of c.dhcp.excluded) L.push(`ip dhcp excluded-address ${ip(a)}${b != null && b !== a ? ' ' + ip(b) : ''}`);
   if (c.dhcp.excluded.length) L.push('!');
   for (const [name, p] of Object.entries(c.dhcp.pools)) {
     L.push(`ip dhcp pool ${name}`);
     if (p.network != null) L.push(` network ${ip(p.network)} ${mask(p.prefix)}`);
     if (p.defaultRouter?.length) L.push(` default-router ${p.defaultRouter.map(ip).join(' ')}`);
+    L.push(...poolVoiceLines(p)); // [voip] option 150 ip
     if (p.dns?.length) L.push(` dns-server ${p.dns.map(ip).join(' ')}`);
     if (p.domain) L.push(` domain-name ${p.domain}`);
     if (p.lease) L.push(` lease ${p.lease}`);
+    L.push(...poolOptionLines(p)); // [wifi]
     L.push('!');
   }
   if (!c.dhcp.service) L.push('no service dhcp', '!');
@@ -192,52 +219,63 @@ export function runningConfig(net, d) {
       for (const [id, v] of c.vlans) if (id > 1 && id < 1002) { L.push(`vlan ${id}`); if (v.name && v.name !== defaultVlanName(id)) L.push(` name ${v.name}`); L.push('!'); }
     }
   }
+  L.push(...l2secGlobalLines(d)); // [l2sec] snooping, DAI, MST region, errdisable recovery
+  L.push(...MB.preIf);
+  L.push(...voiceGlobalLines(d)); // [voip] mls qos, tftp-server
+  L.push(...zpfGlobalLines(d)); // [zpf] class-map/policy-map type inspect, zones, zone-pairs
+  L.push(...cryptoGlobalLines(d)); // [ipsec] license boot, isakmp, transform-sets, profiles, crypto maps
   for (const i of sortIfaces([...c.interfaces.values()])) {
     L.push(...renderInterface(d, i), '!');
   }
   for (const [pid, p] of Object.entries(c.ospf)) {
-    L.push(`router ospf ${pid}`);
+    L.push(`router ospf ${pid}${p.vrf ? ' vrf ' + p.vrf : ''}`);
     if (p.routerId != null) L.push(` router-id ${ip(p.routerId)}`);
     L.push(' log-adjacency-changes');
     if (p.refBw) L.push(` auto-cost reference-bandwidth ${p.refBw}`);
     for (const [a, ar] of Object.entries(p.areas || {})) {
       if (ar.auth) L.push(` area ${a} authentication${ar.auth === 'md5' ? ' message-digest' : ''}`);
       if (ar.stub) L.push(` area ${a} stub${ar.noSummary ? ' no-summary' : ''}`);
-      if (ar.nssa) L.push(` area ${a} nssa${ar.noSummary ? ' no-summary' : ''}`);
+      if (ar.nssa) L.push(` area ${a} nssa${ar.noSummary ? ' no-summary' : ''}${ar.nssaDefault ? ' default-information-originate' : ''}`);
+      for (const v of ar.virtualLinks || []) L.push(` area ${a} virtual-link ${ip(v)}`);
       if (ar.defaultCost != null) L.push(` area ${a} default-cost ${ar.defaultCost}`);
       for (const r of ar.ranges || []) L.push(` area ${a} range ${ip(r.net)} ${mask(r.len)}${r.notAdvertise ? ' not-advertise' : ''}`);
     }
-    for (const r of p.redistribute || []) L.push(` redistribute ${r.source}${r.pid != null ? ' ' + r.pid : ''}${r.metric != null ? ` metric ${r.metric}` : ''}${r.metricType ? ` metric-type ${r.metricType}` : ''}${r.subnets ? ' subnets' : ''}`);
+    for (const r of p.redistribute || []) L.push(RR.redistLine(r, 'ospf'));
     if (p.passiveDefault) { L.push(' passive-interface default'); for (const x of p.noPassive) L.push(` no passive-interface ${x}`); }
     else for (const x of p.passive) L.push(` passive-interface ${x}`);
     for (const n of p.networks) L.push(` network ${ip(n.ip)} ${ip(n.wc)} area ${n.areaStr ?? n.area}`);
-    if (p.defaultOriginate) L.push(` default-information originate${p.defaultOriginate.always ? ' always' : ''}${p.defaultOriginate.metric != null ? ` metric ${p.defaultOriginate.metric}` : ''}${p.defaultOriginate.metricType ? ` metric-type ${p.defaultOriginate.metricType}` : ''}`);
+    if (p.defaultOriginate) L.push(` default-information originate${p.defaultOriginate.always ? ' always' : ''}${p.defaultOriginate.metric != null ? ` metric ${p.defaultOriginate.metric}` : ''}${p.defaultOriginate.metricType ? ` metric-type ${p.defaultOriginate.metricType}` : ''}${p.defaultOriginate.routeMap ? ` route-map ${p.defaultOriginate.routeMap}` : ''}`);
+    L.push(...RR.igpExtras('ospf', p));
     if (p.distance) L.push(` distance ${p.distance}`);
     if (p.shutdown) L.push(' shutdown');
     L.push('!');
   }
   for (const [as, e] of Object.entries(c.eigrp)) {
+    if (e.named) continue;
     L.push(`router eigrp ${as}`);
     if (e.routerId != null) L.push(` eigrp router-id ${ip(e.routerId)}`);
-    for (const r of e.redistribute || []) L.push(` redistribute ${r.source}${r.pid != null ? ' ' + r.pid : ''}${r.metric ? ` metric ${r.metric.bw} ${r.metric.delay} ${r.metric.rel} ${r.metric.load} ${r.metric.mtu}` : ''}`);
+    for (const r of e.redistribute || []) L.push(RR.redistLine(r, 'eigrp'));
     if (e.passiveDefault) { L.push(' passive-interface default'); for (const x of e.noPassive) L.push(` no passive-interface ${x}`); }
     else for (const x of e.passive) L.push(` passive-interface ${x}`);
     for (const n of e.networks) L.push(` network ${ip(n.ip)}${n.wc != null ? ' ' + ip(n.wc) : ''}`);
     if (e.defaultMetric) L.push(` default-metric ${e.defaultMetric.bw} ${e.defaultMetric.delay} ${e.defaultMetric.rel} ${e.defaultMetric.load} ${e.defaultMetric.mtu}`);
     if (e.variance) L.push(` variance ${e.variance}`);
+    L.push(...RR.igpExtras('eigrp', e));
     L.push(e.autoSummary ? ' auto-summary' : ' no auto-summary');
     L.push('!');
   }
+  L.push(...RR.eigrpNamedBlocks(d));
   if (c.rip) {
     const r = c.rip;
     L.push('router rip');
     if (r.version) L.push(` version ${r.version}`);
-    for (const x of r.redistribute || []) L.push(` redistribute ${x.source}${x.pid != null ? ' ' + x.pid : ''}${x.metric != null ? ` metric ${x.metric}` : ''}`);
+    for (const x of r.redistribute || []) L.push(RR.redistLine(x, 'rip'));
     if (r.passiveDefault) { L.push(' passive-interface default'); for (const x of r.noPassive) L.push(` no passive-interface ${x}`); }
     else for (const x of r.passive) L.push(` passive-interface ${x}`);
     for (const n of r.networks) L.push(` network ${ip(n)}`);
     if (r.defaultOriginate) L.push(' default-information originate');
     if (r.defaultMetric != null) L.push(` default-metric ${r.defaultMetric}`);
+    L.push(...RR.igpExtras('rip', r));
     if (!r.autoSummary) L.push(' no auto-summary');
     L.push('!');
   }
@@ -246,6 +284,7 @@ export function runningConfig(net, d) {
     L.push(`router bgp ${b.asn}`);
     if (b.routerId != null) L.push(` bgp router-id ${ip(b.routerId)}`);
     L.push(' bgp log-neighbor-changes');
+    L.push(...RR.bgpExtras(b));
     for (const [nip, n] of Object.entries(b.neighbors)) {
       const a = ip(Number(nip));
       L.push(` neighbor ${a} remote-as ${n.remoteAs}`);
@@ -254,16 +293,14 @@ export function runningConfig(net, d) {
       if (n.multihop) L.push(` neighbor ${a} ebgp-multihop ${n.multihop}`);
       if (n.nextHopSelf) L.push(` neighbor ${a} next-hop-self`);
       if (n.shutdown) L.push(` neighbor ${a} shutdown`);
+      L.push(...RR.bgpNeighborExtras(a, n, c));
     }
     for (const nw of b.networks) L.push(` network ${ip(nw.net)}${nw.explicitMask ? ` mask ${mask(nw.len)}` : ''}`);
-    for (const r of b.redistribute || []) L.push(` redistribute ${r.source}`);
+    for (const r of b.redistribute || []) L.push(RR.redistLine(r, 'bgp'));
+    L.push(...RR.bgpTail(b));
     L.push('!');
   }
-  for (const [pid, p] of Object.entries(c.ospfv3)) {
-    L.push(`ipv6 router ospf ${pid}`);
-    if (p.routerId != null) L.push(` router-id ${ip(p.routerId)}`);
-    L.push(' log-adjacency-changes', '!');
-  }
+  L.push(...routerLines6(c));
   for (const r of c.nat.rules.filter((x) => x.kind === 'list')) void r;
   for (const [name, p] of Object.entries(c.nat.pools)) L.push(`ip nat pool ${name} ${ip(p.start)} ${ip(p.end)} netmask ${mask(p.prefix)}`);
   for (const r of c.nat.rules) {
@@ -273,11 +310,8 @@ export function runningConfig(net, d) {
   }
   if (d.type === 'router' || d.type === 'l3switch') L.push('ip classless');
   if (c.defaultGateway != null) L.push(`ip default-gateway ${ip(c.defaultGateway)}`);
-  for (const s of c.static) {
-    const via = s.null0 ? 'Null0' : [s.ifname, s.nh != null ? ip(s.nh) : null].filter(Boolean).join(' ');
-    L.push(`ip route ${ip(s.net)} ${mask(s.len)} ${via}${s.ad != null && s.ad !== 1 ? ' ' + s.ad : ''}${s.permanent ? ' permanent' : ''}${s.name ? ' name ' + s.name : ''}`);
-  }
-  for (const s of c.static6) L.push(`ipv6 route ${fmtIPv6(s.net)}/${s.len} ${[s.ifname, s.nh != null ? fmtIPv6(s.nh) : null].filter(Boolean).join(' ')}`);
+  for (const s of c.static) L.push(RR.staticLine(s));
+  L.push(...staticLines6(c));
   L.push('!');
   const names = Object.keys(c.acls);
   for (const n of names.filter((x) => !/^\d+$/.test(x))) {
@@ -289,8 +323,12 @@ export function runningConfig(net, d) {
     const a = c.acls[n];
     for (const e of a.entries) L.push(`access-list ${n} ${fmtAclEntry(a.type, { ...e, numberedStyle: true })}`);
   }
-  for (const [n, a] of Object.entries(c.acls6)) { L.push(`ipv6 access-list ${n}`); for (const e of a.entries) L.push(` ${e.text}`); }
+  L.push('!', ...RR.policyBlocks(d), ...RR.slaTrackBlocks(d));
+  L.push(...aclLines6(c));
   L.push('!');
+  if (MB.post.length) L.push(...MB.post, '!');
+  L.push(...voiceBlocks(d)); // [voip] dial-peer, telephony-service, ephone-dn, ephone
+  L.push(...OB.post); // [ops]
   for (const u of c.unknown) L.push(u);
   if (c.unknown.length) L.push('!');
   if (c.banner != null) L.push(`banner motd ^C${c.banner}^C`, '!');
@@ -301,17 +339,20 @@ export function runningConfig(net, d) {
   if (con.loggingSync) L.push(' logging synchronous');
   if (con.login === 'line') L.push(' login');
   if (con.login === 'local') L.push(' login local');
+  L.push(...mgmtLineLines(con));
   L.push('!', 'line aux 0', '!');
   const vtyLines = (from, to) => {
     const l = c.lines.vty[from];
     const out = [`line vty ${from} ${to}`];
     if (l.accessClass != null) out.push(` access-class ${l.accessClass} in`);
+    if (l.accessClassOut != null) out.push(` access-class ${l.accessClassOut} out`); // [labs-a]
     if (l.execTimeout) out.push(` exec-timeout ${l.execTimeout}`);
     if (l.password) out.push(` password ${pw(c, l.password)}`);
     if (l.loggingSync) out.push(' logging synchronous');
     if (l.login === 'line') out.push(' login');
     if (l.login === 'local') out.push(' login local');
     if (l.transport) out.push(` transport input ${l.transport}`);
+    out.push(...mgmtLineLines(l));
     return out;
   };
   // group consecutive identical vty lines inside the usual 0-4 / 5-15 blocks
@@ -324,7 +365,7 @@ export function runningConfig(net, d) {
       }
     }
   }
-  L.push('!', '!', '!', 'end');
+  L.push('!', ...MB.tail, '!', '!', 'end');
   // collapse runs of "!"
   const out = [];
   for (const x of L) if (!(x === '!' && out[out.length - 1] === '!')) out.push(x);

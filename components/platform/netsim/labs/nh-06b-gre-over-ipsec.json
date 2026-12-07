@@ -1,0 +1,118 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NH 6-2 — GRE over IPsec: 터널 위 OSPF와 IPsec 프로파일",
+  "notes": "[상황] 누리마켓 본사(HQ)와 부산 물류센터(BRANCH)는 ISP를 거쳐서만 연결된다(본사는 ISP1, 부산은 ISP2 대역). ISP는 누리마켓의 사설 대역을 모르고, 라우팅 프로토콜도 주고받지 않는다. 두 라우터 사이에 GRE 터널을 만들고 그 위로 OSPF를 돌려 사설 대역을 서로 배우게 한 뒤, 터널 트래픽을 IPsec 프로파일로 보호한다. ISP 라우터와 PC는 수정하지 않는다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| HQ | Gi0/0 | 10.20.10.1/24 | 본사 LAN |\n| HQ | Gi0/1 | 203.0.113.2/30 | ISP 쪽(터널 출발지) |\n| HQ | Tunnel0 | 10.255.0.1/30 | 만들어야 함 |\n| BRANCH | Gi0/0 | 10.30.10.1/24 | 부산 LAN |\n| BRANCH | Gi0/1 | 198.51.100.2/30 | ISP 쪽(터널 출발지) |\n| BRANCH | Tunnel0 | 10.255.0.2/30 | 만들어야 함 |\n| ISP | Gi0/0 | 203.0.113.1/30 | |\n| ISP | Gi0/1 | 198.51.100.1/30 | |\n| PC-HQ | | 10.20.10.10/24, GW .1 | |\n| PC-BR | | 10.30.10.10/24, GW .1 | |\n\n물리 인터페이스 주소와 ISP 쪽 기본 경로는 이미 설정되어 있다.\n\n[과제]\n1. HQ와 BRANCH에 Tunnel0을 만든다. 출발지는 각자의 Gi0/1, 목적지는 상대 라우터의 Gi0/1 주소, 터널 주소는 주소표를 따른다(GRE 모드).\n2. 두 라우터에서 OSPF 프로세스 1, 영역 0으로 Tunnel0과 LAN(Gi0/0)을 광고한다. 물리 ISP 구간(203.0.113.0/30, 198.51.100.0/30)은 OSPF에 넣지 않는다(터널 목적지를 터널로 배우는 재귀 라우팅 방지).\n3. 1단계(ISAKMP) 정책: AES 256, 해시 SHA(기본값), 사전 공유 키, DH 그룹 14. 정책 번호는 자유. 키는 Gre0verIpsec이고 상대 라우터의 Gi0/1 주소에 대해 지정한다.\n4. transform-set: esp-aes 256과 esp-sha-hmac, transport 모드(GRE가 이미 바깥 헤더를 붙이므로). 이름은 자유.\n5. IPsec 프로파일(이름 자유)에 4의 transform-set을 넣고 Tunnel0에 tunnel protection ipsec profile로 적용한다.\n\n[확인]\n- show ip ospf neighbor에서 Tunnel0 너머 이웃이 FULL 인지, show ip route ospf에 상대 LAN이 O로 보이는지 확인한다.\n- PC-HQ에서 PC-BR(10.30.10.10)로 ping 한다.\n- show crypto isakmp sa에서 QM_IDLE, show crypto ipsec sa에서 interface: Tunnel0, local ident가 GRE(프로토콜 47) 호스트 주소인지, in use settings가 Transport 인지 확인한다.",
+  "id": "nh-06b-gre-over-ipsec",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "GRE 터널",
+   "터널 위 OSPF",
+   "재귀 라우팅 방지",
+   "crypto ipsec profile",
+   "tunnel protection",
+   "transport 모드",
+   "show crypto ipsec sa"
+  ]
+ },
+ "devices": [
+  {
+   "id": "PC-HQ",
+   "type": "pc",
+   "x": 100,
+   "y": 400,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "HQ",
+   "type": "router",
+   "x": 220,
+   "y": 240,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 480,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 198.51.100.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BRANCH",
+   "type": "router",
+   "x": 740,
+   "y": 240,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BRANCH\n!\ninterface GigabitEthernet0/0\n ip address 10.30.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 198.51.100.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 198.51.100.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-BR",
+   "type": "pc",
+   "x": 860,
+   "y": 400,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.10.10",
+    "prefix": 24,
+    "gateway": "10.30.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "PC-HQ|FastEthernet0",
+   "b": "HQ|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ|GigabitEthernet0/1",
+   "b": "ISP|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/1",
+   "b": "BRANCH|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "BRANCH|GigabitEthernet0/0",
+   "b": "PC-BR|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

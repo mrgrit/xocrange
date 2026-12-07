@@ -1,0 +1,639 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NE E-08 — 서버 서비스",
+  "notes": "[과제 안내] 제한 시간 4시간. 서버 네 대에 서비스를 올리고 망 장비 설정과 맞물리게 한다. 망 장비의 VLAN·트렁크·SVI·정적 경로와 서버·PC의 주소 방식은 구성되어 있다. 서버 서비스는 모두 꺼져 있다(SRV-WEB의 HTTPS·FTP는 출고 상태대로 켜져 있다). ISP·INET은 통신사 장비이므로 수정하지 않는다. 배점은 맨 아래 표와 같다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| EDGE | Gi0/0 | 10.10.0.1/30 | MLS1 쪽 |\n| EDGE | Gi0/1 | 203.0.113.2/29 | ISP 쪽(ISP 203.0.113.1) |\n| MLS1 | Gi0/1 | 10.10.0.2/30 | EDGE 쪽 |\n| MLS1 | Vlan10 / 20 / 30 / 100 | 192.168.10.1 / 20.1 / 30.1 / 100.1 (/24) | USER-A / USER-B / ADMIN / SERVER |\n| SRV-DNS | | 192.168.100.10 | DNS·DHCP |\n| SRV-WEB | | 192.168.100.20 | 웹, 공인 주소 203.0.113.5 |\n| SRV-FILE | | 192.168.100.30 | FTP·TFTP |\n| SRV-MGMT | | 192.168.100.40 | NTP·Syslog·RADIUS |\n| PC1, PC2 / PC3 / ADMIN | | DHCP | VLAN 10 / 20 / 30 |\n| INET | | 198.51.100.100 | 인터넷 서버 |\n\n[요구사항]\n1. DNS(SRV-DNS): 도메인 ws.example\n   | 이름 | 종류 | 값 |\n   |---|---|---|\n   | www.ws.example | A | 192.168.100.20 |\n   | ftp.ws.example | A | 192.168.100.30 |\n   | mgmt.ws.example | A | 192.168.100.40 |\n   | web.ws.example | CNAME | www.ws.example |\n2. DHCP(SRV-DNS) — 마스크는 모두 255.255.255.0, DNS 서버는 192.168.100.10\n   | 풀 | 기본 게이트웨이 | 시작 주소 | 최대 수 |\n   |---|---|---|---|\n   | USER-A | 192.168.10.1 | 192.168.10.101 | 50 |\n   | USER-B | 192.168.20.1 | 192.168.20.101 | 50 |\n   | ADMIN | 192.168.30.1 | 192.168.30.101 | 10 |\n   - MLS1은 VLAN 10·20·30의 DHCP 요청을 SRV-DNS로 전달한다.\n3. 웹·파일\n   - SRV-WEB의 HTTP를 켠다. FTP는 SRV-FILE에서만 연다(다른 서버의 FTP는 끈다).\n   - SRV-FILE: FTP 계정 fileuser / File#2026을 만들고 TFTP를 켠다.\n   - EDGE와 MLS1의 running-config를 SRV-FILE의 TFTP에 「장비 이름.cfg」(EDGE.cfg, MLS1.cfg)로 올린다.\n4. 시간·로그: SRV-MGMT의 NTP·Syslog를 켜고, EDGE·MLS1이 192.168.100.40을 NTP 서버와 Syslog 서버로 쓴다.\n5. AAA (EDGE, MLS1)\n   - SRV-MGMT의 RADIUS: 클라이언트는 EDGE(10.10.0.1)와 MLS1(192.168.100.1), 공유 키 Rad#Key26. 사용자 netadmin / Net#2026, 권한 15.\n   - 두 장비: AAA를 켜고 로그인 기본 방식은 RADIUS(서버 이름 RAD1, 192.168.100.40, 인증 포트 1812, 키 Rad#Key26) 다음 로컬이다. 로컬 비상 계정은 localadm / Local#2026(권한 15, secret).\n   - 도메인 이름 ws.example, RSA 키 1024비트, SSH 버전 2. VTY는 SSH만 받는다.\n6. 경계(EDGE)\n   - Gi0/0은 NAT 내부, Gi0/1은 NAT 외부. SRV-WEB을 203.0.113.5로 정적 변환하고, 사내 대역 192.168.0.0/16은 Gi0/1 주소로 PAT 한다.\n   - Gi0/1에 들어오는 방향 확장 ACL을 건다. 인터넷에서 새로 들어오는 연결은 203.0.113.5의 TCP 80·443만 허용한다. 사내에서 시작한 통신의 응답(203.0.113.2로 오는 TCP 응답 세그먼트, ICMP echo-reply)은 통과시킨다. 나머지는 막는다.\n7. 접근 제어: USER-A·USER-B 대역은 SRV-MGMT(192.168.100.40)에 닿지 못하게 한다. ADMIN 대역과 망 장비는 닿아야 하고, 다른 서버로 가는 통신은 막지 않는다. 거는 장비와 위치는 스스로 정한다.\n8. EDGE와 MLS1의 설정을 저장한다.\n\n[확인]\n- PC에서 ipconfig /all(주소·게이트웨이·DNS), ping www.ws.example, ping web.ws.example\n- INET 명령 프롬프트에서 telnet 203.0.113.5 80, telnet 203.0.113.5 443\n- EDGE: show ip nat translations, show access-lists, test aaa group radius netadmin Net#2026 legacy\n- EDGE·MLS1: show ntp status, show logging, 콘솔 로그아웃 뒤 netadmin으로 로그인\n\n[배점]\n| 영역 | 배점 |\n|---|---|\n| 1. DNS·DHCP | 28 |\n| 2. 웹·파일 서비스 | 18 |\n| 3. 시간·로그 | 14 |\n| 4. AAA | 20 |\n| 5. 경계·접근 제어 | 20 |\n| 합계 | 100 |",
+  "id": "ne-e08-servers",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "DNS A·CNAME",
+   "서버 DHCP",
+   "ip helper-address",
+   "HTTP·HTTPS",
+   "FTP 계정",
+   "TFTP 백업",
+   "NTP",
+   "Syslog",
+   "RADIUS",
+   "aaa new-model",
+   "정적 NAT",
+   "PAT",
+   "확장 ACL",
+   "established"
+  ]
+ },
+ "devices": [
+  {
+   "id": "INET",
+   "type": "server",
+   "x": 120,
+   "y": 60,
+   "host": {
+    "ipMode": "static",
+    "ip": "198.51.100.100",
+    "prefix": 24,
+    "gateway": "198.51.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 340,
+   "y": 60,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.248\n!\ninterface GigabitEthernet0/1\n ip address 198.51.100.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "EDGE",
+   "type": "router",
+   "x": 560,
+   "y": 60,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname EDGE\n!\ninterface GigabitEthernet0/0\n ip address 10.10.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.2 255.255.255.248\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.1\nip route 192.168.0.0 255.255.0.0 10.10.0.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "MLS1",
+   "type": "l3switch",
+   "x": 560,
+   "y": 240,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname MLS1\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface FastEthernet0/2\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n no switchport\n ip address 10.10.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 192.168.10.1 255.255.255.0\n!\ninterface Vlan20\n ip address 192.168.20.1 255.255.255.0\n!\ninterface Vlan30\n ip address 192.168.30.1 255.255.255.0\n!\ninterface Vlan100\n ip address 192.168.100.1 255.255.255.0\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.10.0.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "USER-A"
+    },
+    {
+     "id": 20,
+     "name": "USER-B"
+    },
+    {
+     "id": 30,
+     "name": "ADMIN"
+    },
+    {
+     "id": 100,
+     "name": "SERVER"
+    }
+   ],
+   "vtpRevision": 8
+  },
+  {
+   "id": "SW1",
+   "type": "switch",
+   "x": 340,
+   "y": 420,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/3\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/4\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/5\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/6\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/7\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/8\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/9\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/10\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/11\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/12\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/13\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/14\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/15\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/16\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/17\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/18\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/19\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/20\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "USER-A"
+    },
+    {
+     "id": 20,
+     "name": "USER-B"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "SW2",
+   "type": "switch",
+   "x": 800,
+   "y": 420,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW2\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/3\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/4\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/5\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/6\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/7\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/8\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/9\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/10\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/11\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/12\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/13\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/14\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/15\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/16\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/17\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/18\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/19\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/20\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 30,
+     "name": "ADMIN"
+    },
+    {
+     "id": 100,
+     "name": "SERVER"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "PC1",
+   "type": "pc",
+   "x": 200,
+   "y": 600,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC2",
+   "type": "pc",
+   "x": 340,
+   "y": 600,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC3",
+   "type": "pc",
+   "x": 480,
+   "y": 600,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "SRV-DNS",
+   "type": "server",
+   "x": 660,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "192.168.100.10",
+    "prefix": 24,
+    "gateway": "192.168.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": false,
+      "users": [
+       {
+        "username": "cisco",
+        "password": "cisco"
+       }
+      ],
+      "files": []
+     },
+     "telnet": false,
+     "tftp": {
+      "enabled": false,
+      "files": [
+       {
+        "name": "c2900-universalk9-mz.SPA.151-4.M4.bin",
+        "size": 33591768,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2900-universalk9-mz.SPA.155-3.M4a.bin",
+        "size": 108140024,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.150-2.SE4.bin",
+        "size": 4670455,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.152-2.E6.bin",
+        "size": 12963328,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE4.bin",
+        "size": 13832269,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE11.bin",
+        "size": 18874368,
+        "kind": "image",
+        "date": 1394141604000
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "SRV-WEB",
+   "type": "server",
+   "x": 780,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "192.168.100.20",
+    "prefix": 24,
+    "gateway": "192.168.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true,
+      "users": [
+       {
+        "username": "cisco",
+        "password": "cisco"
+       }
+      ],
+      "files": []
+     },
+     "telnet": false,
+     "tftp": {
+      "enabled": false,
+      "files": [
+       {
+        "name": "c2900-universalk9-mz.SPA.151-4.M4.bin",
+        "size": 33591768,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2900-universalk9-mz.SPA.155-3.M4a.bin",
+        "size": 108140024,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.150-2.SE4.bin",
+        "size": 4670455,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.152-2.E6.bin",
+        "size": 12963328,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE4.bin",
+        "size": 13832269,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE11.bin",
+        "size": 18874368,
+        "kind": "image",
+        "date": 1394141604000
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "SRV-FILE",
+   "type": "server",
+   "x": 900,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "192.168.100.30",
+    "prefix": 24,
+    "gateway": "192.168.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": false,
+      "users": [
+       {
+        "username": "cisco",
+        "password": "cisco"
+       }
+      ],
+      "files": []
+     },
+     "telnet": false,
+     "tftp": {
+      "enabled": false,
+      "files": [
+       {
+        "name": "c2900-universalk9-mz.SPA.151-4.M4.bin",
+        "size": 33591768,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2900-universalk9-mz.SPA.155-3.M4a.bin",
+        "size": 108140024,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.150-2.SE4.bin",
+        "size": 4670455,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.152-2.E6.bin",
+        "size": 12963328,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE4.bin",
+        "size": 13832269,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE11.bin",
+        "size": 18874368,
+        "kind": "image",
+        "date": 1394141604000
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "SRV-MGMT",
+   "type": "server",
+   "x": 1020,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "192.168.100.40",
+    "prefix": 24,
+    "gateway": "192.168.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": false,
+      "users": [
+       {
+        "username": "cisco",
+        "password": "cisco"
+       }
+      ],
+      "files": []
+     },
+     "telnet": false,
+     "tftp": {
+      "enabled": false,
+      "files": [
+       {
+        "name": "c2900-universalk9-mz.SPA.151-4.M4.bin",
+        "size": 33591768,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2900-universalk9-mz.SPA.155-3.M4a.bin",
+        "size": 108140024,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.150-2.SE4.bin",
+        "size": 4670455,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.152-2.E6.bin",
+        "size": 12963328,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE4.bin",
+        "size": 13832269,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE11.bin",
+        "size": 18874368,
+        "kind": "image",
+        "date": 1394141604000
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "ADMIN",
+   "type": "pc",
+   "x": 1020,
+   "y": 420,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "INET|FastEthernet0",
+   "b": "ISP|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/0",
+   "b": "EDGE|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "EDGE|GigabitEthernet0/0",
+   "b": "MLS1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "MLS1|FastEthernet0/1",
+   "b": "SW1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "MLS1|FastEthernet0/2",
+   "b": "SW2|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC1|FastEthernet0",
+   "b": "SW1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC2|FastEthernet0",
+   "b": "SW1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC3|FastEthernet0",
+   "b": "SW1|FastEthernet0/11",
+   "dce": "a"
+  },
+  {
+   "a": "SRV-DNS|FastEthernet0",
+   "b": "SW2|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SRV-WEB|FastEthernet0",
+   "b": "SW2|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "SRV-FILE|FastEthernet0",
+   "b": "SW2|FastEthernet0/3",
+   "dce": "a"
+  },
+  {
+   "a": "SRV-MGMT|FastEthernet0",
+   "b": "SW2|FastEthernet0/4",
+   "dce": "a"
+  },
+  {
+   "a": "ADMIN|FastEthernet0",
+   "b": "SW2|FastEthernet0/10",
+   "dce": "a"
+  }
+ ]
+}

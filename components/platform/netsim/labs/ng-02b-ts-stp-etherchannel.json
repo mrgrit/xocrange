@@ -1,0 +1,268 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NG 2-2 — STP·EtherChannel 장애 처리",
+  "notes": "[상황] 누리마켓 본사 스위치망을 협력 업체가 다시 구성했다. 아래 설계와 다른 곳이 여러 군데 있고, 직원들이 증상을 신고했다. 원인을 찾아 설계대로 고친다. PC 주소와 VLAN 데이터베이스(10 SALES, 20 DEV, 99 MGMT, 네 스위치 모두 있음)는 올바르다.\n\n[설계]\n| 링크 | 설계 |\n|---|---|\n| DS1 Fa0/23·Fa0/24 ↔ DS2 Fa0/23·Fa0/24 | EtherChannel Po1, LACP, 802.1Q 트렁크 |\n| AS1 Gi0/1 ↔ DS1 Gi0/1 | 802.1Q 트렁크(switchport mode trunk) |\n| AS1 Gi0/2 ↔ DS2 Gi0/1 | 802.1Q 트렁크(switchport mode trunk) |\n| AS2 Gi0/1 ↔ DS1 Gi0/2 | 802.1Q 트렁크(switchport mode trunk) |\n| AS2 Gi0/2 ↔ DS2 Gi0/2 | 802.1Q 트렁크(switchport mode trunk) |\n- 모든 트렁크(Po1 포함)의 허용 VLAN은 10,20,99, native VLAN은 기본값(1).\n- STP 모드 rapid-pvst. VLAN 10·20·99의 루트 브리지는 DS1(우선순위 24576), 예비 루트는 DS2(28672). AS1·AS2는 우선순위를 바꾸지 않는다(기본값 32768).\n\n| 장치 | 포트 | VLAN | 주소 |\n|---|---|---|---|\n| PC-E1 | AS1 Fa0/1 | 20 | 10.20.20.11/24 |\n| PC-S1 | AS1 Fa0/2 | 10 | 10.20.10.11/24 |\n| PC-E2 | AS2 Fa0/1 | 20 | 10.20.20.12/24 |\n| PC-S2 | AS2 Fa0/2 | 10 | 10.20.10.12/24 |\n| DS1·DS2·AS1·AS2 | Vlan99 | 99 | 10.20.99.1 / .2 / .11 / .12 (/24) |\n\n[신고된 증상]\n1. PC-S2는 다른 어떤 PC 와도 통신되지 않는다. 같은 스위치(AS2)의 PC-E2는 PC-E1과 정상 통신한다.\n2. 망 관리자가 show spanning-tree vlan 10을 보니 DS1의 루트 포트가 Gi0/1(AS1 쪽)이었고, DS2에서는 DS1과 직접 연결된 포트가 차단(BLK)되어 DS2의 트래픽이 AS2를 거쳐 DS1으로 가고 있었다.\n3. DS1과 DS2 사이 두 링크가 하나의 논리 링크로 동작하지 않는다. show etherchannel summary에서 Po1이 사용 중(U) 상태가 아니다.\n4. 점검 중 AS1의 Gi0/1을 잠시 내려 보았더니 AS1의 PC가 모두 끊겼다(지금은 다시 올려 두었다). AS1의 다른 업링크가 예비 경로 역할을 하지 못하고 있다.\n\n[과제]\n- 원인을 모두 찾아 설계대로 고친다. 증상 하나에 원인이 둘 이상일 수 있다.\n- PC 주소, VLAN 번호, STP 우선순위 설계값을 바꿔서 우회하지 않는다.\n- 고친 내용(장비, 원인, 조치 명령)을 정리해 둔다.\n\n[확인]\n- 모든 PC가 같은 VLAN의 PC와 통신되고, 네 스위치의 관리 주소끼리 ping 된다.\n- show spanning-tree vlan 10, 20에서 DS1이 루트이고 AS1의 루트 포트가 Gi0/1이다.\n- show etherchannel summary에서 Po1(SU), 두 멤버가 (P).\n- show interfaces trunk에서 다섯 트렁크 모두 trunking, 허용 VLAN 10,20,99.",
+  "id": "ng-02b-ts-stp-etherchannel",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "장애 처리",
+   "STP 루트 브리지",
+   "spanning-tree priority",
+   "LACP·PAgP 모드 불일치",
+   "DTP 협상",
+   "허용 VLAN",
+   "show spanning-tree",
+   "show etherchannel summary"
+  ]
+ },
+ "devices": [
+  {
+   "id": "DS1",
+   "type": "switch",
+   "x": 300,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname DS1\n!\nspanning-tree mode rapid-pvst\nspanning-tree vlan 10 priority 24576\nspanning-tree vlan 20 priority 24576\nspanning-tree vlan 99 priority 24576\n!\ninterface Port-channel1\n switchport trunk allowed vlan 10,20,99\n switchport mode trunk\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n switchport trunk allowed vlan 10,20,99\n switchport mode trunk\n channel-group 1 mode active\n!\ninterface FastEthernet0/24\n switchport trunk allowed vlan 10,20,99\n switchport mode trunk\n channel-group 1 mode active\n!\ninterface GigabitEthernet0/1\n switchport trunk allowed vlan 10,20,99\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n switchport trunk allowed vlan 10,20,99\n switchport mode trunk\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.1 255.255.255.0\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    }
+   ],
+   "vtpRevision": 6
+  },
+  {
+   "id": "DS2",
+   "type": "switch",
+   "x": 700,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname DS2\n!\nspanning-tree mode rapid-pvst\nspanning-tree vlan 10 priority 28672\nspanning-tree vlan 20 priority 28672\nspanning-tree vlan 99 priority 28672\n!\ninterface Port-channel1\n switchport trunk allowed vlan 10,20,99\n switchport mode trunk\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n switchport trunk allowed vlan 10,20,99\n switchport mode trunk\n channel-group 1 mode desirable\n!\ninterface FastEthernet0/24\n switchport trunk allowed vlan 10,20,99\n switchport mode trunk\n channel-group 1 mode desirable\n!\ninterface GigabitEthernet0/1\n switchport trunk allowed vlan 10,20,99\n!\ninterface GigabitEthernet0/2\n switchport trunk allowed vlan 10,20,99\n switchport mode trunk\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.2 255.255.255.0\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    }
+   ],
+   "vtpRevision": 6
+  },
+  {
+   "id": "AS1",
+   "type": "switch",
+   "x": 300,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname AS1\n!\nspanning-tree mode rapid-pvst\nspanning-tree vlan 10 priority 4096\nspanning-tree vlan 20 priority 4096\nspanning-tree vlan 99 priority 4096\n!\ninterface FastEthernet0/1\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport trunk allowed vlan 10,20,99\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n switchport trunk allowed vlan 10,20,99\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.11 255.255.255.0\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    }
+   ],
+   "vtpRevision": 6
+  },
+  {
+   "id": "AS2",
+   "type": "switch",
+   "x": 700,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname AS2\n!\nspanning-tree mode rapid-pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport trunk allowed vlan 20,99\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n switchport trunk allowed vlan 20,99\n switchport mode trunk\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.12 255.255.255.0\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    }
+   ],
+   "vtpRevision": 6
+  },
+  {
+   "id": "PC-E1",
+   "type": "pc",
+   "x": 200,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.11",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-S1",
+   "type": "pc",
+   "x": 400,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.11",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-E2",
+   "type": "pc",
+   "x": 600,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.12",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-S2",
+   "type": "pc",
+   "x": 800,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.12",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "DS1|FastEthernet0/23",
+   "b": "DS2|FastEthernet0/23",
+   "dce": "a"
+  },
+  {
+   "a": "DS1|FastEthernet0/24",
+   "b": "DS2|FastEthernet0/24",
+   "dce": "a"
+  },
+  {
+   "a": "AS1|GigabitEthernet0/1",
+   "b": "DS1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "AS1|GigabitEthernet0/2",
+   "b": "DS2|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "AS2|GigabitEthernet0/1",
+   "b": "DS1|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "AS2|GigabitEthernet0/2",
+   "b": "DS2|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC-E1|FastEthernet0",
+   "b": "AS1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-S1|FastEthernet0",
+   "b": "AS1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC-E2|FastEthernet0",
+   "b": "AS2|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-S2|FastEthernet0",
+   "b": "AS2|FastEthernet0/2",
+   "dce": "a"
+  }
+ ]
+}

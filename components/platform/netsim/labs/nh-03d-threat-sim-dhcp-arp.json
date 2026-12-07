@@ -1,0 +1,236 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NH 3-4 — 위장 DHCP·ARP를 막는 설정 확인",
+  "notes": "[상황] 본사 영업층 접근 스위치 HQ-A1에는 아직 DHCP 스누핑·DAI·IP Source Guard가 없다. 감사 보고서는 \"같은 VLAN의 단말 하나가 DHCP 서버나 게이트웨이 행세를 하면 막을 수단이 없다\"고 지적했다. 교육용 시험 단말 TH1(HQ-A1 Fa0/24)로 세 가지 위장을 먼저 재현해 피해 단말에서 무엇이 보이는지 확인하고, 그다음 세 기능을 켜서 다시 시험한다. TH1의 sim 명령은 시뮬레이터 안의 표와 상태만 바꾸는 교육용 오동작이다(help). HQ-D1과 단말 설정은 바꾸지 않는다(4번의 HQ-D1 선택지는 예외).\n\n[주소와 포트] (영업 VLAN 10, 10.20.10.0/24, 서버 VLAN 100, 10.20.100.0/24)\n| 장비 | 연결 | 주소 |\n|---|---|---|\n| HQ-D1 Vlan10 · Vlan100 | HQ-A1 Gi0/1 (업링크) · Fa0/3 | 10.20.10.1 · 10.20.100.1, DHCP 풀 SALES(.100~) |\n| SRV | HQ-D1 Fa0/3 (VLAN 100) | 10.20.100.10 |\n| SALES-1, SALES-2 | HQ-A1 Fa0/1, Fa0/2 | DHCP |\n| PRN-1 (프린터) | HQ-A1 Fa0/10 | 10.20.10.20 고정 |\n| TH1 (시험 단말) | HQ-A1 Fa0/24 | DHCP |\n\n[과제]\n1. 재현(시험마다 피해 단말에서 확인한 뒤 끈다)\n   - TH1: sim dhcp-server on → SALES-1: ipconfig /all, tracert 10.20.100.10 → TH1: sim capture → sim dhcp-server off\n   - TH1: sim arp-claim 10.20.10.1 → SALES-1: ping 10.20.100.10, arp -a → TH1: sim capture → sim arp-claim off\n   - TH1: sim ip-claim (SALES-2의 주소) → HQ-D1: show ip arp\n2. HQ-A1에서 DHCP 스누핑을 켜고 VLAN 10에 적용한다. 업링크 Gi0/1만 신뢰 포트로 둔다.\n3. 스위치가 넣는 옵션 82 때문에 HQ-D1이 요청을 버리지 않게 한다. HQ-A1에서 옵션 82를 넣지 않게 하거나, HQ-D1이 릴레이 정보를 신뢰하게 한다(둘 중 하나).\n4. SALES-1, SALES-2, TH1에서 ipconfig /renew로 주소를 다시 받고 바인딩을 확인한다.\n5. VLAN 10에 DAI를 켜고 업링크 Gi0/1을 DAI 신뢰 포트로 둔다.\n6. 단말 포트 Fa0/1~Fa0/24에 IP Source Guard를 켠다(업링크 제외).\n7. PRN-1은 고정 주소라 바인딩이 없다. 고정 바인딩 하나로 DAI와 IP Source Guard를 함께 통과시킨다(MAC은 PRN-1에서 ipconfig /all).\n8. 1번을 다시 실행해 세 가지가 모두 막히는지, 스위치 로그에 무엇이 남는지 본다.\n\n[확인]\n- SALES-1·SALES-2 → SRV, PRN-1 → 10.20.10.1 ping 성공\n- show ip dhcp snooping binding, show ip arp inspection vlan 10, show ip verify source, show logging\n- 채점은 TH1의 세 가지 시험을 네트워크 사본에서 다시 돌려 모두 막히는지 본다.",
+  "id": "nh-03d-threat-sim-dhcp-arp",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "시험 단말",
+   "가짜 DHCP 서버",
+   "ARP 위장",
+   "IP 위장",
+   "DHCP snooping",
+   "옵션 82",
+   "DAI",
+   "IP Source Guard",
+   "ip source binding",
+   "sim capture"
+  ]
+ },
+ "devices": [
+  {
+   "id": "HQ-D1",
+   "type": "l3switch",
+   "x": 460,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D1\n!\nip dhcp excluded-address 10.20.10.1 10.20.10.99\n!\nip dhcp pool SALES\n network 10.20.10.0 255.255.255.0\n default-router 10.20.10.1\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 10.20.10.1 255.255.255.0\n!\ninterface Vlan100\n ip address 10.20.100.1 255.255.255.0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 100,
+     "name": "SERVERS"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "HQ-A1",
+   "type": "switch",
+   "x": 460,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-A1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/3\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/4\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/5\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/6\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/7\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/8\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/9\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/10\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/11\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/12\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/13\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/14\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/15\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/16\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/17\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/18\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/19\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/20\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/21\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/22\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/23\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/24\n switchport access vlan 10\n switchport mode access\n!\ninterface GigabitEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    }
+   ],
+   "vtpRevision": 2
+  },
+  {
+   "id": "SRV",
+   "type": "server",
+   "x": 800,
+   "y": 80,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.10",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "SALES-1",
+   "type": "pc",
+   "x": 160,
+   "y": 460,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "SALES-2",
+   "type": "pc",
+   "x": 340,
+   "y": 460,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PRN-1",
+   "type": "server",
+   "x": 540,
+   "y": 460,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.20",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "TH1",
+   "type": "testhost",
+   "x": 760,
+   "y": 460,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ-D1|GigabitEthernet0/1",
+   "b": "HQ-A1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SRV|FastEthernet0",
+   "b": "HQ-D1|FastEthernet0/3",
+   "dce": "a"
+  },
+  {
+   "a": "SALES-1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SALES-2|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PRN-1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/10",
+   "dce": "a"
+  },
+  {
+   "a": "TH1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/24",
+   "dce": "a"
+  }
+ ]
+}

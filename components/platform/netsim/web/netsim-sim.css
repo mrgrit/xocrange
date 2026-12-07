@@ -1,0 +1,82 @@
+/* xOC NetSim simulation mode (web/ui/sim.js). Imported by netsim.css; uses the same --ns-* tokens. */
+.nsim {
+  --ns-p-arp: #d68f00;
+  --ns-p-icmp: #7350cf;
+  --ns-p-icmp6: #9b6ce0;
+  --ns-p-dhcp: #139e99;
+  --ns-p-dns: #2f7fd8;
+  --ns-p-tcp: #4a4460;
+  --ns-p-http: #1f9d62;
+  --ns-p-remote: #c2559f;
+  --ns-p-udp: #8a82a6;
+  --ns-p-gre: #e16cbd;
+}
+.nsim[data-theme="dark"] { --ns-p-tcp: #6f6390; --ns-p-icmp: #8f6ef0; }
+.nsim [data-proto] { --ns-p: var(--ns-p-udp); }
+.nsim [data-proto="ARP"] { --ns-p: var(--ns-p-arp); }
+.nsim [data-proto="ICMP"] { --ns-p: var(--ns-p-icmp); }
+.nsim [data-proto="ICMPv6"], .nsim [data-proto="ND"] { --ns-p: var(--ns-p-icmp6); }
+.nsim [data-proto="DHCP"] { --ns-p: var(--ns-p-dhcp); }
+.nsim [data-proto="DNS"] { --ns-p: var(--ns-p-dns); }
+.nsim [data-proto="TCP"] { --ns-p: var(--ns-p-tcp); }
+.nsim [data-proto="HTTP"] { --ns-p: var(--ns-p-http); }
+.nsim [data-proto="Telnet"], .nsim [data-proto="SSH"] { --ns-p: var(--ns-p-remote); }
+.nsim [data-proto="GRE"] { --ns-p: var(--ns-p-gre); }
+
+/* mode switch: top bar button, or floating on the canvas when there is no top bar */
+.nsim .ns-sim-btn.on { background: var(--ns-accent); color: var(--ns-on-accent); border-color: var(--ns-accent); }
+.nsim .ns-sim-btn.on:hover:not(:disabled) { background: var(--ns-accent); color: var(--ns-on-accent); filter: brightness(1.08); }
+.ns-sim-btn.float { position: absolute; left: 12px; top: 12px; box-shadow: var(--ns-shadow-sm); z-index: 2; }
+
+/* side panel */
+.ns-sim { width: 400px; flex: none; display: flex; flex-direction: column; background: var(--ns-panel); border-left: 1px solid var(--ns-line); min-height: 0; }
+.ns-sim-head { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--ns-line); }
+.ns-sim-head strong { font-weight: 650; }
+.ns-sim-note { margin: 8px 14px 0; font-size: 11.5px; line-height: 1.5; color: var(--ns-mute); }
+.ns-sim-ctl { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--ns-line); }
+.nsim .ns-sim-ctl select { padding: 2px 6px; font-size: 12px; }
+.nsim .ns-sim-ctl button.on { border-color: var(--ns-accent); background: var(--ns-accent-soft); color: var(--ns-ink); box-shadow: inset 0 -2px var(--ns-focus); }
+.ns-sim-status { padding: 6px 14px 0; font-size: 11.5px; color: var(--ns-mute); min-height: 6px; }
+.ns-sim-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 12px; }
+.ns-sim-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; cursor: pointer; color: var(--ns-ink2); }
+.ns-sim-sw { width: 9px; height: 9px; border-radius: 2px; background: var(--ns-p); }
+.ns-sim-list { flex: 1; min-height: 120px; overflow: auto; border-top: 1px solid var(--ns-line); }
+.ns-sim-table { width: 100%; margin: 0; }
+.ns-sim-table th { position: sticky; top: 0; z-index: 1; }
+.ns-sim-table td { font-variant-numeric: tabular-nums; }
+.ns-sim-table tr { cursor: pointer; outline-offset: -2px; }
+.ns-sim-table tr:hover td { background: var(--ns-soft); }
+.ns-sim-table tr.done td { color: var(--ns-mute); }
+.ns-sim-table tr.cur td { background: var(--ns-accent-soft); color: var(--ns-ink); }
+.ns-sim-table tr.sel td { box-shadow: inset 0 1px var(--ns-sel), inset 0 -1px var(--ns-sel); }
+.ns-sim-kind { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 650; line-height: 1.5; color: #fff; background: var(--ns-p); }
+.ns-sim-res { margin-left: 6px; font-size: 11px; color: var(--ns-mute); }
+.ns-sim-res.drop { color: var(--ns-down); font-weight: 600; }
+.ns-sim-res.deliver { color: var(--ns-up); font-weight: 600; }
+.ns-sim-empty { flex: 1; padding: 16px; font-size: 12px; line-height: 1.7; color: var(--ns-mute); }
+
+/* event detail */
+.ns-sim-detail { flex: none; max-height: 50%; overflow: auto; padding: 8px 14px 12px; border-top: 2px solid var(--ns-line); font-size: 12px; }
+.ns-sim-dhead { display: flex; align-items: center; gap: 8px; }
+.ns-sim-where { margin: 4px 0 2px; font-weight: 600; color: var(--ns-ink); }
+.ns-sim-io { display: grid; grid-template-columns: 1fr; gap: 2px; }
+.ns-sim-detail h5 { margin: 10px 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .3px; color: var(--ns-mute); }
+.ns-sim-layer { display: grid; grid-template-columns: 26px 1fr; gap: 4px; padding: 3px 0; border-bottom: 1px dashed var(--ns-line); overflow-wrap: anywhere; color: var(--ns-ink2); }
+.ns-sim-layer b { color: var(--ns-ink); font-weight: 650; }
+.ns-sim-lv { padding-top: 1px; font: 700 10px var(--ns-mono); color: var(--ns-accent); }
+.nsim[data-theme="dark"] .ns-sim-lv { color: var(--fc-accent, #b79bff); }
+.ns-sim-dec { margin: 0; padding-left: 18px; color: var(--ns-ink); }
+.ns-sim-dec li { margin: 2px 0; }
+
+/* packet markers on the canvas */
+.ns-pkt { cursor: pointer; }
+.ns-pkt rect { fill: var(--ns-p); stroke: var(--ns-bg); stroke-width: 1.5; }
+.ns-pkt path { fill: none; stroke: #fff; stroke-width: 1.2; opacity: .85; }
+.ns-pkt.drop rect { stroke: var(--ns-down); stroke-width: 2; }
+.ns-pkt-mark { font-size: 12px; font-weight: 800; paint-order: stroke; stroke: var(--ns-bg); stroke-width: 3px; }
+.ns-pkt.drop .ns-pkt-mark { fill: var(--ns-down); }
+.ns-pkt.deliver .ns-pkt-mark { fill: var(--ns-up); }
+
+@media (max-width: 700px) {
+  .ns-sim { position: absolute; left: 0; right: 0; bottom: 0; width: auto; height: 55%; z-index: 5800; border-left: 0; border-top: 1px solid var(--ns-line); }
+}

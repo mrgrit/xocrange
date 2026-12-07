@@ -1,0 +1,222 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NH 2-2 — 접근 스위치 보강",
+  "notes": "[상황] 보안 감사 보고서의 접근 포트 지적 6~8번을 본사 접근 스위치 HQ-A1에서 조치한다.\n- 지적 6: 쓰지 않는 포트까지 모두 영업 VLAN 10에 열려 있다. 실제로 Fa0/20에 누가 꽂아 둔 노트북(STRAY-NB)이 사내망에 붙어 있다.\n- 지적 7: 사용자 포트에 포트 보안과 BPDU Guard가 없다. 사용자가 소형 스위치를 꽂으면 단말이 늘어나고 STP에도 끼어든다.\n- 지적 8: 매장 키오스크 두 대(KIOSK-A, KIOSK-B)가 서로 직접 통신된다. 키오스크는 게이트웨이로만 나가면 된다.\nHQ-D1(게이트웨이)과 단말은 수정하지 않는다.\n\n[주소와 포트] (영업 VLAN 10, 10.20.10.0/24, 게이트웨이 HQ-D1 Vlan10 10.20.10.1)\n| HQ-A1 포트 | 연결 | 주소 | 역할 |\n|---|---|---|---|\n| Gi0/1 | HQ-D1 Gi0/1 | - | 업링크 |\n| Fa0/1, Fa0/2 | SALES-1, SALES-2 | 10.20.10.11, .12 | 사용자 |\n| Fa0/11, Fa0/12 | KIOSK-A, KIOSK-B | 10.20.10.51, .52 | 매장 키오스크(사용자 포트) |\n| Fa0/20 | STRAY-NB | 10.20.10.99 | 허가하지 않은 장비 |\n| 나머지 Fa0/3~10, Fa0/13~24, Gi0/2 | 없음 | - | 빈 포트 |\n\n[과제]\n1. 주차 VLAN 999(이름 PARKING)를 만든다.\n2. 빈 포트(Fa0/20 포함, 업링크·사용자 포트 제외)를 모두 access 포트로 VLAN 999에 넣고 끈다.\n3. 사용자 포트 네 개(Fa0/1, Fa0/2, Fa0/11, Fa0/12)\n   - 포트 보안을 켜고, 학습할 수 있는 MAC 주소는 최대 2개, 위반하면 포트를 끄지 말고 버린 프레임을 세게(restrict) 한다.\n   - PortFast와 BPDU Guard를 켠다.\n4. 키오스크 포트끼리는 2계층에서 직접 통신하지 못하게 한다. 업링크로는 나가야 한다.\n5. BPDU Guard 때문에 err-disabled 된 포트는 자동으로 복구되게 한다(간격은 기본값이어도 된다).\n\n[확인]\n- show interfaces status (빈 포트가 disabled, VLAN 999), show vlan brief\n- show port-security interface fa0/1, show errdisable recovery\n- KIOSK-A → KIOSK-B ping 실패, KIOSK-A → 10.20.10.1 ping 성공, SALES-1 → KIOSK-A ping 성공, STRAY-NB → 10.20.10.1 ping 실패",
+  "id": "nh-02b-access-edge-hardening",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "빈 포트 shutdown",
+   "주차 VLAN",
+   "port-security maximum",
+   "violation restrict",
+   "PortFast",
+   "BPDU Guard",
+   "switchport protected",
+   "errdisable recovery",
+   "show interfaces status"
+  ]
+ },
+ "devices": [
+  {
+   "id": "HQ-D1",
+   "type": "l3switch",
+   "x": 460,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D1\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 10.20.10.1 255.255.255.0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    }
+   ],
+   "vtpRevision": 2
+  },
+  {
+   "id": "HQ-A1",
+   "type": "switch",
+   "x": 460,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-A1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/3\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/4\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/5\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/6\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/7\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/8\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/9\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/10\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/11\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/12\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/13\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/14\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/15\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/16\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/17\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/18\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/19\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/20\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/21\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/22\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/23\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/24\n switchport access vlan 10\n switchport mode access\n!\ninterface GigabitEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    }
+   ],
+   "vtpRevision": 2
+  },
+  {
+   "id": "SALES-1",
+   "type": "pc",
+   "x": 140,
+   "y": 460,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.11",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "SALES-2",
+   "type": "pc",
+   "x": 300,
+   "y": 460,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.12",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "KIOSK-A",
+   "type": "pc",
+   "x": 520,
+   "y": 460,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.51",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "KIOSK-B",
+   "type": "pc",
+   "x": 680,
+   "y": 460,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.52",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "STRAY-NB",
+   "type": "laptop",
+   "x": 840,
+   "y": 400,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.99",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "wifi": {
+     "ssid": "",
+     "security": "open",
+     "psk": "",
+     "user": "",
+     "password": ""
+    },
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ-D1|GigabitEthernet0/1",
+   "b": "HQ-A1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SALES-1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SALES-2|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "KIOSK-A|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/11",
+   "dce": "a"
+  },
+  {
+   "a": "KIOSK-B|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/12",
+   "dce": "a"
+  },
+  {
+   "a": "STRAY-NB|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/20",
+   "dce": "a"
+  }
+ ]
+}

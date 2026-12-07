@@ -1,0 +1,186 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NG D-06 — 단말 기본 게이트웨이 오류",
+  "notes": "[상황] 운영 티켓 INC-D06(신고: 영업팀). \"오늘 아침 자리를 옮긴 영업팀 PC에서 사내 시스템과 인터넷이 모두 안 된다. 다른 부서 PC는 모두 정상이다.\"\n\n[설계] L3 스위치 CORE1이 VLAN 간 라우팅을 하고 라우티드 포트로 경계 라우터 EDGE에 붙는다. 게이트웨이는 VLAN마다 CORE1 SVI의 .1이다. 외부(ISP1) 시험 주소는 EDGE Loopback0 203.0.113.1이다.\n| VLAN | 이름 | 서브넷 | CORE1 SVI |\n|---|---|---|---|\n| 20 | DEV | 10.20.20.0/24 | 10.20.20.1 |\n| 10 | SALES | 10.20.10.0/24 | 10.20.10.1 |\n| 100 | SERVER | 10.20.100.0/24 | 10.20.100.1 |\n\n| 장비 | 포트 | 연결·용도 | 주소 |\n|---|---|---|---|\n| CORE1 | Gi0/1 | EDGE Gi0/0 (라우티드 포트) | 10.255.0.2/30 |\n| EDGE | Gi0/0 | CORE1 Gi0/1 | 10.255.0.1/30 |\n| CORE1 | Gi0/2 | FLOOR1 Gi0/1 (트렁크) | - |\n| CORE1 | Fa0/10 | PRN1, VLAN 100 | 10.20.100.50 |\n| FLOOR1 | Fa0/4 | PC-ENG, VLAN 20 | 10.20.20.20 |\n| FLOOR1 | Fa0/6 | PC-SALES, VLAN 10 | 10.20.10.20 |\n\n[과제]\n1. 티켓의 증상을 직접 재현해 확인한다.\n2. 확인 명령으로 가설을 하나씩 버리거나 남기며 원인을 찾는다. 원인은 한 곳이다.\n3. 위 설계를 기준으로 원인이 된 설정만 고친다. 설계와 맞는 다른 설정은 바꾸지 않는다.\n4. 증상이 사라졌는지 다시 확인한다. 장애 보고서(증상, 확인한 명령과 결과, 원인, 조치, 재발 확인)를 남긴다.\n\n[확인]\n- PC-ENG → PC-SALES, PC-SALES → 203.0.113.1 ping\n- PC-SALES: ipconfig, ping 10.20.10.1, tracert 203.0.113.1, arp -a\n- CORE1: show ip interface brief, show ip route",
+  "id": "ng-d06-default-gateway",
+  "track": "NG 장애 처리",
+  "level": 1,
+  "minutes": 15,
+  "topics": [
+   "장애 처리",
+   "기본 게이트웨이",
+   "ipconfig",
+   "tracert",
+   "arp -a",
+   "장애 보고서"
+  ]
+ },
+ "devices": [
+  {
+   "id": "EDGE",
+   "type": "router",
+   "x": 500,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname EDGE\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 203.0.113.1 255.255.255.255\n!\nip classless\nip route 10.20.0.0 255.255.0.0 10.255.0.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "CORE1",
+   "type": "l3switch",
+   "x": 500,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname CORE1\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n no switchport\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 10.20.10.1 255.255.255.0\n!\ninterface Vlan20\n ip address 10.20.20.1 255.255.255.0\n!\ninterface Vlan100\n ip address 10.20.100.1 255.255.255.0\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 100,
+     "name": "SERVER"
+    }
+   ],
+   "vtpRevision": 6
+  },
+  {
+   "id": "FLOOR1",
+   "type": "switch",
+   "x": 320,
+   "y": 430,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname FLOOR1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 100,
+     "name": "SERVER"
+    }
+   ],
+   "vtpRevision": 6
+  },
+  {
+   "id": "PRN1",
+   "type": "server",
+   "x": 720,
+   "y": 430,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.50",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "PC-ENG",
+   "type": "pc",
+   "x": 200,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.20",
+    "prefix": 24,
+    "gateway": "10.20.20.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-SALES",
+   "type": "pc",
+   "x": 440,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.20",
+    "prefix": 24,
+    "gateway": "10.20.10.254",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "EDGE|GigabitEthernet0/0",
+   "b": "CORE1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "CORE1|GigabitEthernet0/2",
+   "b": "FLOOR1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PRN1|FastEthernet0",
+   "b": "CORE1|FastEthernet0/10",
+   "dce": "a"
+  },
+  {
+   "a": "PC-ENG|FastEthernet0",
+   "b": "FLOOR1|FastEthernet0/4",
+   "dce": "a"
+  },
+  {
+   "a": "PC-SALES|FastEthernet0",
+   "b": "FLOOR1|FastEthernet0/6",
+   "dce": "a"
+  }
+ ]
+}

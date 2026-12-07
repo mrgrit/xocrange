@@ -1,0 +1,602 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NE E-11 — 보안",
+  "notes": "[과제 안내] 제한 시간 4시간. 주소·VLAN·트렁크·라우팅(OSPF, 기본 경로)·DHCP 중계·NAT는 구성되어 있고, 사내망은 지금 열려 있다. 경계 라우터, L3 스위치, 접근 스위치 두 대를 겹겹이 잠그되, 허용해야 할 통신은 그대로 되어야 한다. SRV의 DHCP·RADIUS·TACACS+ 서비스와 계정은 이미 설정되어 있다. ISP, INET, WEB, SRV, ROGUE는 수정하지 않는다. ACC2 Fa0/9에는 누군가 DHCP를 켠 서버(ROGUE)를 꽂아 두었고, ACC1 Fa0/6(회계 PC 자리)에는 지금 외부인 노트북 GUEST-LT가 꽂혀 있다. 배점은 맨 아래 표와 같다.\n\n[주소]\n| VLAN·구간 | 서브넷 | 비고 |\n|---|---|---|\n| VLAN 10 STAFF | 172.16.10.0/24 | 게이트웨이 MLS .1, DHCP(SRV) |\n| VLAN 20 DEV | 172.16.20.0/24 | 게이트웨이 MLS .1, DHCP(SRV) |\n| VLAN 30 ACCT | 172.16.30.0/24 | 게이트웨이 MLS .1, 고정 주소(회계 PC) |\n| VLAN 99 MGMT | 172.16.99.0/24 | MLS .1, ACC1 .11, ACC2 .12, ADMIN .100 |\n| VLAN 100 SERVER | 172.16.100.0/24 | MLS .1, SRV .10 |\n| MLS Gi0/1 – EDGE Gi0/0 | 10.0.0.0/30 | EDGE .1, MLS .2 |\n| EDGE Gi0/2 DMZ | 172.16.200.0/24 | EDGE .1, WEB .10 (공인 203.0.113.5 정적 NAT) |\n| EDGE Gi0/1 – ISP | 203.0.113.0/29 | EDGE .2, ISP .1 |\n| INET | 198.51.100.10 | 인터넷 서버 |\n\n| 장비 | 포트 | 연결 |\n|---|---|---|\n| ACC1 | Fa0/1, Fa0/2, Fa0/6, Fa0/12, Gi0/1 | PC-A1(VLAN 10), PC-A2(VLAN 20), GUEST-LT(VLAN 30), PRN(VLAN 10, 고정 172.16.10.50, MAC 00ca.a158.1601), MLS 업링크 |\n| ACC2 | Fa0/1, Fa0/2, Fa0/9, Gi0/1 | PC-B1(VLAN 10), PC-B2(VLAN 20), ROGUE(VLAN 10), MLS 업링크 |\n\n| SRV 서비스 | 값 |\n|---|---|\n| RADIUS 클라이언트 | MLS(172.16.100.1), ACC1(172.16.99.11), ACC2(172.16.99.12), 키 Rad!Key26 |\n| TACACS+ 클라이언트 | EDGE(10.0.0.1), 키 Tac!Key26 |\n| 서버 계정 | RADIUS opsuser / Ops#2026 (권한 15), TACACS+ edgeops / Edge#2026 |\n\n[요구사항]\n1. 장비 접근 보안 (EDGE, MLS, ACC1, ACC2 모두)\n   - enable 암호는 해시로 저장되는 En@ble2026, 설정 파일의 평문 암호는 모두 암호화한다.\n   - 로그인 배너(MOTD)에 \"Authorized access only\"를 넣는다.\n   - 로컬 사용자 netadmin, 권한 15, 해시 암호 Net#Adm1n.\n   - 도메인 ws.example로 SSH 버전 2만 쓴다. VTY 0-15는 SSH만 받고, 표준 이름 ACL VTY-MGMT로 관리 VLAN(172.16.99.0/24)에서 온 접속만 허용한다.\n2. AAA\n   - 네 장비 모두 AAA를 켜고 기본 로그인 방법 목록을 쓴다(콘솔·VTY 공통).\n   - MLS·ACC1·ACC2: SRV(172.16.100.10)의 RADIUS를 먼저 쓰고, 서버가 응답하지 않을 때만 로컬 계정을 쓴다.\n   - EDGE: SRV의 TACACS+를 먼저 쓰고, 서버가 응답하지 않을 때만 로컬 계정을 쓴다.\n3. 포트 보안 (ACC1, ACC2)\n   - PC 포트 Fa0/1-2: 포트 보안, MAC 최대 2개, 학습한 주소는 설정에 남기고, 위반 시 포트는 살려 두되 위반을 기록한다. 바로 전달 상태가 되게 하고 BPDU를 받으면 err-disable 시킨다.\n   - ACC1 Fa0/6: 회계 PC(MAC 0050.56aa.0606)만 쓰는 포트다. 이 MAC 하나만 정적으로 허용하고 다른 단말이 붙으면 포트를 err-disable 시킨다.\n   - ACC1·ACC2: 포트 보안 위반으로 꺼진 포트는 120초 뒤 자동으로 되살아나게 한다.\n4. DHCP 스누핑·DAI·IP Source Guard (ACC1, ACC2)\n   - VLAN 10·20에 DHCP 스누핑을 켠다. MLS 쪽 업링크(Gi0/1)만 신뢰하고, PC 포트 Fa0/1-2는 초당 DHCP 패킷 10개로 제한한다.\n   - 스누핑을 켠 뒤에도 MLS의 DHCP 중계를 거쳐 SRV에서 주소를 받아야 한다(DHCP 서버·MLS 중계 설정은 바꾸지 않는다). 주소를 잘못 받은 PC는 다시 받게 한다.\n   - VLAN 10·20에 DAI를 켠다. 업링크만 신뢰한다. PRN은 고정 주소 단말이므로 ACC1에 ARP ACL PRN-ARP를 만들어 PRN의 주소·MAC만 예외로 허용한다(PRN 포트를 신뢰로 두지 않는다).\n   - PC 포트 Fa0/1-2에 IP Source Guard를 켠다.\n5. 경계 ACL (EDGE)\n   - 확장 이름 ACL INET-IN을 Gi0/1 들어오는 방향에 건다. 인터넷에서는 공개 웹(203.0.113.5)의 HTTP만 새 연결로 받는다.\n   - 내부에서 시작한 TCP 연결의 응답과 내부에서 보낸 ping의 응답(echo-reply)은 들어오게 한다. 그 밖의 들어오는 트래픽은 모두 막는다.\n6. 마감: 네 장비의 설정을 저장한다.\n\n[확인]\n- 콘솔에서 opsuser(MLS·ACC), edgeops(EDGE)로 로그인되는지, show aaa servers\n- show port-security interface, show errdisable recovery, show ip dhcp snooping (binding), show ip arp inspection vlan 10, show ip verify source\n- PC에서 ipconfig /renew, ipconfig /all의 DHCP Server\n- INET에서 telnet 203.0.113.5 80은 되고 443·21은 안 되는지, PC에서 INET 웹·ping이 되는지\n- ADMIN에서 장비로 ssh가 되고 PC에서는 안 되는지\n\n[배점]\n| 영역 | 배점 |\n|---|---|\n| 1. 장비 접근 보안 | 18 |\n| 2. AAA | 17 |\n| 3. 포트 보안 | 18 |\n| 4. 스누핑·DAI·IP Source Guard | 27 |\n| 5. 경계 ACL | 16 |\n| 6. 마감 | 4 |\n| 합계 | 100 |",
+  "id": "ne-e11-security",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "enable secret",
+   "service password-encryption",
+   "banner",
+   "SSH v2",
+   "VTY ACL",
+   "AAA",
+   "RADIUS",
+   "TACACS+",
+   "포트 보안",
+   "errdisable recovery",
+   "BPDU Guard",
+   "DHCP 스누핑",
+   "옵션 82",
+   "DAI",
+   "ARP ACL",
+   "IP Source Guard",
+   "established ACL"
+  ]
+ },
+ "devices": [
+  {
+   "id": "INET",
+   "type": "server",
+   "x": 120,
+   "y": 40,
+   "host": {
+    "ipMode": "static",
+    "ip": "198.51.100.10",
+    "prefix": 24,
+    "gateway": "198.51.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 320,
+   "y": 40,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 198.51.100.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.1 255.255.255.248\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "EDGE",
+   "type": "router",
+   "x": 520,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname EDGE\n!\ninterface GigabitEthernet0/0\n ip address 10.0.0.1 255.255.255.252\n ip nat inside\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.2 255.255.255.248\n ip nat outside\n!\ninterface GigabitEthernet0/2\n ip address 172.16.200.1 255.255.255.0\n ip nat inside\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.0.0.1\n log-adjacency-changes\n passive-interface GigabitEthernet0/2\n network 10.0.0.0 0.0.0.3 area 0\n network 172.16.200.0 0.0.0.255 area 0\n default-information originate\n!\nip nat inside source list 1 interface GigabitEthernet0/1 overload\nip nat inside source static 172.16.200.10 203.0.113.5\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.1\n!\naccess-list 1 permit 172.16.0.0 0.0.255.255\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "WEB",
+   "type": "server",
+   "x": 780,
+   "y": 120,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.200.10",
+    "prefix": 24,
+    "gateway": "172.16.200.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "MLS",
+   "type": "l3switch",
+   "x": 520,
+   "y": 270,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname MLS\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface FastEthernet0/2\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/11\n switchport access vlan 99\n switchport mode access\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n no switchport\n ip address 10.0.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 172.16.10.1 255.255.255.0\n ip helper-address 172.16.100.10\n!\ninterface Vlan20\n ip address 172.16.20.1 255.255.255.0\n ip helper-address 172.16.100.10\n!\ninterface Vlan30\n ip address 172.16.30.1 255.255.255.0\n!\ninterface Vlan99\n ip address 172.16.99.1 255.255.255.0\n!\ninterface Vlan100\n ip address 172.16.100.1 255.255.255.0\n!\nrouter ospf 1\n router-id 10.0.0.2\n log-adjacency-changes\n passive-interface Vlan10\n passive-interface Vlan20\n passive-interface Vlan30\n passive-interface Vlan99\n passive-interface Vlan100\n network 10.0.0.0 0.0.0.3 area 0\n network 172.16.0.0 0.0.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "STAFF"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 30,
+     "name": "ACCT"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    },
+    {
+     "id": 100,
+     "name": "SERVER"
+    }
+   ],
+   "vtpRevision": 10
+  },
+  {
+   "id": "SRV",
+   "type": "server",
+   "x": 800,
+   "y": 270,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.100.10",
+    "prefix": 24,
+    "gateway": "172.16.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": true,
+      "pools": [
+       {
+        "name": "STAFF",
+        "gateway": "172.16.10.1",
+        "dns": "172.16.100.10",
+        "start": "172.16.10.101",
+        "prefix": 24,
+        "max": 100
+       },
+       {
+        "name": "DEV",
+        "gateway": "172.16.20.1",
+        "dns": "172.16.100.10",
+        "start": "172.16.20.101",
+        "prefix": 24,
+        "max": 100
+       }
+      ]
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false,
+     "aaa": {
+      "enabled": true,
+      "clients": [
+       {
+        "ip": "172.16.100.1",
+        "key": "Rad!Key26",
+        "proto": "radius"
+       },
+       {
+        "ip": "172.16.99.11",
+        "key": "Rad!Key26",
+        "proto": "radius"
+       },
+       {
+        "ip": "172.16.99.12",
+        "key": "Rad!Key26",
+        "proto": "radius"
+       },
+       {
+        "ip": "10.0.0.1",
+        "key": "Tac!Key26",
+        "proto": "tacacs"
+       }
+      ],
+      "users": [
+       {
+        "username": "opsuser",
+        "password": "Ops#2026",
+        "privilege": 15
+       },
+       {
+        "username": "edgeops",
+        "password": "Edge#2026"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "ADMIN",
+   "type": "pc",
+   "x": 800,
+   "y": 360,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.99.100",
+    "prefix": 24,
+    "gateway": "172.16.99.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "ACC1",
+   "type": "switch",
+   "x": 300,
+   "y": 420,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ACC1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n switchport access vlan 30\n switchport mode access\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 172.16.99.11 255.255.255.0\n!\nip default-gateway 172.16.99.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "STAFF"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 30,
+     "name": "ACCT"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    },
+    {
+     "id": 100,
+     "name": "SERVER"
+    }
+   ],
+   "vtpRevision": 10
+  },
+  {
+   "id": "ACC2",
+   "type": "switch",
+   "x": 700,
+   "y": 420,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ACC2\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 172.16.99.12 255.255.255.0\n!\nip default-gateway 172.16.99.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "STAFF"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 30,
+     "name": "ACCT"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    },
+    {
+     "id": 100,
+     "name": "SERVER"
+    }
+   ],
+   "vtpRevision": 10
+  },
+  {
+   "id": "PC-A1",
+   "type": "pc",
+   "x": 120,
+   "y": 580,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-A2",
+   "type": "pc",
+   "x": 230,
+   "y": 580,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "GUEST-LT",
+   "type": "pc",
+   "x": 340,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.30.66",
+    "prefix": 24,
+    "gateway": "172.16.30.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PRN",
+   "type": "server",
+   "x": 450,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.10.50",
+    "prefix": 24,
+    "gateway": "172.16.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "PC-B1",
+   "type": "pc",
+   "x": 600,
+   "y": 580,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-B2",
+   "type": "pc",
+   "x": 710,
+   "y": 580,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "ROGUE",
+   "type": "server",
+   "x": 840,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "192.168.1.1",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": true,
+      "pools": [
+       {
+        "name": "FREE",
+        "gateway": "192.168.1.1",
+        "dns": "192.168.1.1",
+        "start": "192.168.1.100",
+        "prefix": 24,
+        "max": 50
+       }
+      ]
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "INET|FastEthernet0",
+   "b": "ISP|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/1",
+   "b": "EDGE|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "EDGE|GigabitEthernet0/2",
+   "b": "WEB|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "EDGE|GigabitEthernet0/0",
+   "b": "MLS|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "MLS|FastEthernet0/10",
+   "b": "SRV|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "MLS|FastEthernet0/11",
+   "b": "ADMIN|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "MLS|FastEthernet0/1",
+   "b": "ACC1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "MLS|FastEthernet0/2",
+   "b": "ACC2|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-A1|FastEthernet0",
+   "b": "ACC1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-A2|FastEthernet0",
+   "b": "ACC1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "GUEST-LT|FastEthernet0",
+   "b": "ACC1|FastEthernet0/6",
+   "dce": "a"
+  },
+  {
+   "a": "PRN|FastEthernet0",
+   "b": "ACC1|FastEthernet0/12",
+   "dce": "a"
+  },
+  {
+   "a": "PC-B1|FastEthernet0",
+   "b": "ACC2|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-B2|FastEthernet0",
+   "b": "ACC2|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "ROGUE|FastEthernet0",
+   "b": "ACC2|FastEthernet0/9",
+   "dce": "a"
+  }
+ ]
+}

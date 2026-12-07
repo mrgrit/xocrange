@@ -1,0 +1,281 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NC 12-2 — 누리마켓 세 사이트 내선 통화 장애",
+  "notes": "[티켓] \"대전 지사 개통 후 내선 통화 점검 결과 — 본사에서 대전(3xxx)으로 걸면 '없는 번호', 본사와 부산 사이는 양쪽 다 '상대 도달 불가', 대전에서 본사·부산으로 걸 때와 부산에서 대전으로 걸 때도 '상대 도달 불가'. 각 사이트 안의 내선 통화는 정상.\"\n\n[상황] 세 사이트 CUCME가 WAN 라우터 HQ-R1을 사이에 두고 OSPF 영역 0으로 연결되어 있다. 번호 계획은 본사 1xxx, 부산 2xxx, 대전 3xxx이고, 사이트 사이 호 신호는 각 CUCME의 Lo0으로 보낸다. 회사 기준 코덱은 g711ulaw다. 전화기 등록, 내선 번호, DHCP는 정상이다. HQ-R1과 스위치는 수정하지 않는다.\n\n[주소]\n| 장비 | 신호 주소(Lo0) | 음성 VLAN 50 | WAN 링크 |\n|---|---|---|---|\n| HQ-V1 (본사, 1xxx) | 10.0.20.10 | 10.20.50.0/24 | 10.255.0.2/30 (HQ-R1 .1) |\n| BS-R1 (부산, 2xxx) | 10.0.30.1 | 10.30.50.0/24 | 10.255.0.6/30 (HQ-R1 .5) |\n| DJ-R1 (대전, 3xxx) | 10.0.60.1 | 10.60.50.0/24 | 10.255.0.10/30 (HQ-R1 .9) |\n\n전화기: 본사 Phone-H1·H2, 부산 Phone-B1·B2, 대전 Phone-D1·D2 (사이트마다 s001·s002)\n\n[과제]\n1. 통화 결과 메시지('없는 번호', '상대 도달 불가')와 상세 내용으로 고장을 종류별로 나눈다.\n2. 각 CUCME의 show dial-peer voice summary로 dial-peer 상태를 확인한다.\n3. 호를 받는 쪽에서 어떤 dial-peer가 들어오는 dial-peer로 잡히는지(발신 번호로 고름) 생각하고, 두 쪽 dial-peer의 코덱을 비교한다.\n4. 음성 대역 사이 경로를 show ip route로 확인한다.\n5. 고장을 하나씩 고치고 통화를 다시 걸어 확인한 뒤 장애 기록(증상, 확인 결과, 원인, 조치)을 작성한다.\n\n[확인]\n- show dial-peer voice summary, show dial-peer voice <태그>\n- show ip route (세 CUCME)\n- 전화기 창에서 사이트 사이 통화(1001↔2001, 1001↔3001, 2002↔3002)와 없는 번호 1999",
+  "id": "nc-12b-three-site-voice",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "VoIP dial-peer",
+   "show dial-peer voice summary",
+   "들어오는 dial-peer",
+   "코덱 협상",
+   "RTP 경로",
+   "다중 사이트 번호 계획",
+   "장애 기록"
+  ]
+ },
+ "devices": [
+  {
+   "id": "HQ-R1",
+   "type": "router",
+   "x": 450,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R1\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.5 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 10.255.0.9 255.255.255.252\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.0.20.1\n log-adjacency-changes\n network 10.255.0.0 0.0.0.15 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-V1",
+   "type": "router",
+   "x": 150,
+   "y": 230,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-V1\n!\nip dhcp excluded-address 10.20.50.1 10.20.50.9\n!\nip dhcp pool VOICE\n network 10.20.50.0 255.255.255.0\n default-router 10.20.50.1\n option 150 ip 10.20.50.1\n!\ninterface GigabitEthernet0/0\n no ip address\n!\ninterface GigabitEthernet0/0.10\n encapsulation dot1Q 10\n ip address 10.20.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/0.50\n encapsulation dot1Q 50\n ip address 10.20.50.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.20.10 255.255.255.255\n!\nrouter ospf 1\n router-id 10.0.20.10\n log-adjacency-changes\n passive-interface GigabitEthernet0/0.10\n passive-interface GigabitEthernet0/0.50\n network 10.0.20.10 0.0.0.0 area 0\n network 10.255.0.0 0.0.0.3 area 0\n network 10.20.10.0 0.0.0.255 area 0\n network 10.20.50.0 0.0.0.255 area 0\n!\nip classless\n!\ndial-peer voice 20 voip\n destination-pattern 2...\n session target ipv4:10.0.30.1\n codec g711ulaw\n!\ndial-peer voice 30 voip\n destination-pattern 3...\n session target ipv4:10.0.60.1\n codec g711ulaw\n shutdown\n!\ntelephony-service\n max-ephones 5\n max-dn 5\n ip source-address 10.20.50.1 port 2000\n auto assign 1 to 5\n create cnf-files version-stamp Jan 01 2002 00:00:00\n!\nephone-dn  1\n number 1001\n!\nephone-dn  2\n number 1002\n!\nephone  1\n mac-address 0032.14F4.6101\n type 7960\n button  1:1\n!\nephone  2\n mac-address 00E6.0A23.D401\n type 7960\n button  1:2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BS-R1",
+   "type": "router",
+   "x": 450,
+   "y": 230,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BS-R1\n!\nip dhcp excluded-address 10.30.50.1 10.30.50.9\n!\nip dhcp pool VOICE\n network 10.30.50.0 255.255.255.0\n default-router 10.30.50.1\n option 150 ip 10.30.50.1\n!\ninterface GigabitEthernet0/0\n no ip address\n!\ninterface GigabitEthernet0/0.10\n encapsulation dot1Q 10\n ip address 10.30.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/0.50\n encapsulation dot1Q 50\n ip address 10.30.50.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.6 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.30.1 255.255.255.255\n!\nrouter ospf 1\n router-id 10.0.30.1\n log-adjacency-changes\n passive-interface GigabitEthernet0/0.10\n passive-interface GigabitEthernet0/0.50\n network 10.0.30.1 0.0.0.0 area 0\n network 10.255.0.4 0.0.0.3 area 0\n network 10.30.10.0 0.0.0.255 area 0\n network 10.30.50.0 0.0.0.255 area 0\n!\nip classless\n!\ndial-peer voice 10 voip\n destination-pattern 1...\n session target ipv4:10.0.20.10\n!\ndial-peer voice 30 voip\n destination-pattern 3...\n session target ipv4:10.0.60.1\n codec g711ulaw\n!\ntelephony-service\n max-ephones 5\n max-dn 5\n ip source-address 10.30.50.1 port 2000\n auto assign 1 to 5\n create cnf-files version-stamp Jan 01 2002 00:00:00\n!\nephone-dn  1\n number 2001\n!\nephone-dn  2\n number 2002\n!\nephone  1\n mac-address 00FE.8011.6F01\n type 7960\n button  1:1\n!\nephone  2\n mac-address 004E.2499.5E01\n type 7960\n button  1:2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "DJ-R1",
+   "type": "router",
+   "x": 750,
+   "y": 230,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname DJ-R1\n!\nip dhcp excluded-address 10.60.50.1 10.60.50.9\n!\nip dhcp pool VOICE\n network 10.60.50.0 255.255.255.0\n default-router 10.60.50.1\n option 150 ip 10.60.50.1\n!\ninterface GigabitEthernet0/0\n no ip address\n!\ninterface GigabitEthernet0/0.10\n encapsulation dot1Q 10\n ip address 10.60.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/0.50\n encapsulation dot1Q 50\n ip address 10.60.50.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.10 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.60.1 255.255.255.255\n!\nrouter ospf 1\n router-id 10.0.60.1\n log-adjacency-changes\n passive-interface GigabitEthernet0/0.10\n passive-interface GigabitEthernet0/0.50\n network 10.0.60.1 0.0.0.0 area 0\n network 10.255.0.8 0.0.0.3 area 0\n network 10.60.10.0 0.0.0.255 area 0\n!\nip classless\n!\ndial-peer voice 10 voip\n destination-pattern 1...\n session target ipv4:10.0.20.10\n codec g711ulaw\n!\ndial-peer voice 20 voip\n destination-pattern 2...\n session target ipv4:10.0.30.1\n codec g711ulaw\n!\ntelephony-service\n max-ephones 5\n max-dn 5\n ip source-address 10.60.50.1 port 2000\n auto assign 1 to 5\n create cnf-files version-stamp Jan 01 2002 00:00:00\n!\nephone-dn  1\n number 3001\n!\nephone-dn  2\n number 3002\n!\nephone  1\n mac-address 007E.9374.4D01\n type 7960\n button  1:1\n!\nephone  2\n mac-address 007A.48B6.7001\n type 7960\n button  1:2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-HQ",
+   "type": "switch",
+   "x": 150,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-HQ\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport voice vlan 50\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport voice vlan 50\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 50,
+     "name": "VOICE"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "SW-BS",
+   "type": "switch",
+   "x": 450,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-BS\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport voice vlan 50\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport voice vlan 50\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 50,
+     "name": "VOICE"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "SW-DJ",
+   "type": "switch",
+   "x": 750,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-DJ\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport voice vlan 50\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport voice vlan 50\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 50,
+     "name": "VOICE"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "Phone-H1",
+   "type": "phone",
+   "x": 80,
+   "y": 540,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "phone": {
+      "adapter": false,
+      "tftp": null
+     }
+    }
+   }
+  },
+  {
+   "id": "Phone-H2",
+   "type": "phone",
+   "x": 220,
+   "y": 540,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "phone": {
+      "adapter": false,
+      "tftp": null
+     }
+    }
+   }
+  },
+  {
+   "id": "Phone-B1",
+   "type": "phone",
+   "x": 380,
+   "y": 540,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "phone": {
+      "adapter": false,
+      "tftp": null
+     }
+    }
+   }
+  },
+  {
+   "id": "Phone-B2",
+   "type": "phone",
+   "x": 520,
+   "y": 540,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "phone": {
+      "adapter": false,
+      "tftp": null
+     }
+    }
+   }
+  },
+  {
+   "id": "Phone-D1",
+   "type": "phone",
+   "x": 680,
+   "y": 540,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "phone": {
+      "adapter": false,
+      "tftp": null
+     }
+    }
+   }
+  },
+  {
+   "id": "Phone-D2",
+   "type": "phone",
+   "x": 820,
+   "y": 540,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "phone": {
+      "adapter": false,
+      "tftp": null
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ-R1|GigabitEthernet0/0",
+   "b": "HQ-V1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/1",
+   "b": "BS-R1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/2",
+   "b": "DJ-R1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-V1|GigabitEthernet0/0",
+   "b": "SW-HQ|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "BS-R1|GigabitEthernet0/0",
+   "b": "SW-BS|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "DJ-R1|GigabitEthernet0/0",
+   "b": "SW-DJ|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "Phone-H1|Switch",
+   "b": "SW-HQ|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "Phone-H2|Switch",
+   "b": "SW-HQ|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "Phone-B1|Switch",
+   "b": "SW-BS|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "Phone-B2|Switch",
+   "b": "SW-BS|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "Phone-D1|Switch",
+   "b": "SW-DJ|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "Phone-D2|Switch",
+   "b": "SW-DJ|FastEthernet0/2",
+   "dce": "a"
+  }
+ ]
+}

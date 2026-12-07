@@ -1,0 +1,209 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NA 3-2 — VLSM 주소 설계와 적용",
+  "notes": "[상황] 누리마켓 본사는 새로 꾸미는 사무 구역에 본사 실습용 임시 블록(10.20.200.0/24)을 /23으로 넓힌 10.20.200.0/23 하나만 배정했다. 이 블록을 LAN 다섯 개와 직렬 링크 두 개에 나누어 쓴다. 라우터 인터페이스와 PC에는 아직 주소가 없다. 주소 계획은 직접 세운다. 정답이 하나로 정해져 있지 않고, 아래 조건을 모두 만족하면 된다.\n\n[연결]\n| 장비 | 인터페이스 | 연결 |\n|---|---|---|\n| R-MAIN | Gi0/0 | LAN-A (PC-A) |\n| R-MAIN | Gi0/1 | LAN-B (PC-B) |\n| R-MAIN | Se0/1/0 | WAN-1, R-EAST Se0/1/0 |\n| R-MAIN | Se0/1/1 | WAN-2, R-WEST Se0/1/0 |\n| R-EAST | Gi0/0 | LAN-C (PC-C) |\n| R-EAST | Gi0/1 | LAN-D (PC-D) |\n| R-WEST | Gi0/0 | LAN-E (PC-E) |\n\n[필요한 주소 수] (라우터 인터페이스 주소 1개를 포함한 수)\n| 구간 | 필요한 주소 수 |\n|---|---|\n| LAN-A | 210 |\n| LAN-B | 100 |\n| LAN-C | 62 |\n| LAN-D | 27 |\n| LAN-E | 14 |\n| WAN-1, WAN-2 | 각 2 |\n\n[조건]\n1. 구간마다 필요한 주소 수를 담을 수 있는 가장 작은 서브넷(가장 긴 접두사)을 쓴다. 사용 가능한 주소 수는 2^(32-접두사) - 2 다. 직렬 링크에 /31은 쓰지 않는다.\n2. 모든 서브넷은 10.20.200.0/23 안에 있어야 하고 서로 겹치면 안 된다. 블록이 넉넉하지 않으므로 큰 서브넷부터 경계에 맞추어 배치한다.\n3. 라우터 LAN 인터페이스와 R-MAIN의 직렬 인터페이스에는 각 서브넷의 첫 번째 사용 가능 주소를 준다. R-EAST, R-WEST의 직렬 인터페이스에는 같은 서브넷의 나머지 주소를 준다.\n4. PC에는 자기 LAN 서브넷에서 라우터가 쓰지 않는 사용 가능 주소를 주고, 서브넷 마스크는 라우터와 같게, 기본 게이트웨이는 라우터 LAN 인터페이스 주소로 한다.\n5. 세 라우터에 OSPF 프로세스 1을 켜고 모든 인터페이스를 영역 0에 넣는다. 네트워크 명령은 블록 전체를 한 줄로 써도 된다.\n6. 인터페이스는 모두 no shutdown 한다.\n\n[확인]\n- 설계한 주소표(구간, 서브넷/접두사, 라우터 주소, PC 주소)를 적어 둔다.\n- show ip interface brief, show ip route로 서브넷과 경로 확인\n- 다섯 PC가 서로 ping 된다.",
+  "id": "na-03b-vlsm",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 50,
+  "topics": [
+   "VLSM",
+   "서브넷 크기 계산",
+   "주소 블록 배치",
+   "겹침 없는 설계",
+   "OSPF로 검증"
+  ]
+ },
+ "devices": [
+  {
+   "id": "R-MAIN",
+   "type": "router",
+   "x": 480,
+   "y": 200,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R-MAIN\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R-EAST",
+   "type": "router",
+   "x": 800,
+   "y": 330,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R-EAST\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R-WEST",
+   "type": "router",
+   "x": 160,
+   "y": 330,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R-WEST\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-A",
+   "type": "pc",
+   "x": 380,
+   "y": 60,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-B",
+   "type": "pc",
+   "x": 600,
+   "y": 60,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-C",
+   "type": "pc",
+   "x": 720,
+   "y": 520,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-D",
+   "type": "pc",
+   "x": 900,
+   "y": 520,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-E",
+   "type": "pc",
+   "x": 160,
+   "y": 520,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "R-MAIN|Serial0/1/0",
+   "b": "R-EAST|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "R-MAIN|Serial0/1/1",
+   "b": "R-WEST|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "R-MAIN|GigabitEthernet0/0",
+   "b": "PC-A|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R-MAIN|GigabitEthernet0/1",
+   "b": "PC-B|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R-EAST|GigabitEthernet0/0",
+   "b": "PC-C|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R-EAST|GigabitEthernet0/1",
+   "b": "PC-D|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R-WEST|GigabitEthernet0/0",
+   "b": "PC-E|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

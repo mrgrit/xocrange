@@ -1,0 +1,156 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NF 4-1 — NTP·Syslog·SNMP·CDP/LLDP·DNS 관리 서비스",
+  "notes": "[상황] 누리마켓 부산 물류센터(OFFICE) 장비를 본사 서버 대역의 관제 서버 NOC에 붙인다. 시간은 NOC의 NTP로 맞추고, 로그는 NOC로 보내며, 관제 시스템이 SNMP로 읽을 수 있게 한다. 사용자 LAN 쪽으로는 장비 정보(CDP)를 내보내지 않는다. 주소와 경로는 모두 설정되어 있다. 본사 라우터 CENTER와 NOC 서버는 이미 준비되어 있다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| CENTER | Gi0/0 | 10.255.0.1/30 | OFFICE 쪽 |\n| CENTER | Gi0/1 | 10.20.100.1/24 | 본사 서버 대역 |\n| NOC | | 10.20.100.20/24 | NTP·Syslog·DNS 서버 |\n| OFFICE | Gi0/0 | 10.255.0.2/30 | CENTER 쪽 |\n| OFFICE | Gi0/1 | 10.30.10.1/24 | 사용자 LAN |\n| SW-OFF | Vlan1 | 10.30.10.2/24, GW .1 | 관리 주소 |\n| PC-OPS | | 10.30.10.10/24, GW .1 | 운영자 PC |\n\nNOC DNS 레코드: noc.nurimarket.example → 10.20.100.20, bs-gw.nurimarket.example → 10.30.10.1\n\n[과제]\n1. NTP: OFFICE와 SW-OFF가 NOC(10.20.100.20)를 NTP 서버로 쓰게 한다.\n2. Syslog: OFFICE의 로그 타임스탬프를 밀리초까지 찍고(datetime msec), NOC로 로그를 보낸다. 서버로 보내는 수준은 warnings 이하로 제한한다.\n3. SNMP: OFFICE에 읽기 전용 커뮤니티 NocRead를 만들고, 위치 Nurimarket-Busan-2F, 담당자 noc-team을 넣는다.\n4. CDP/LLDP: OFFICE의 사용자 LAN 인터페이스(Gi0/1)에서만 CDP를 끈다. OFFICE와 CENTER에서 LLDP를 켠다.\n5. DNS: PC-OPS의 DNS 서버를 NOC로 지정하고, OFFICE도 NOC를 이름 서버로 쓰게 한다(ip domain-lookup, ip name-server).\n\n[확인]\n- show ntp status로 stratum 2, 기준 10.20.100.20에 동기화되었는지 본다(OFFICE, SW-OFF).\n- show logging에서 trap 수준과 로그 호스트를 확인한다.\n- show snmp community, show cdp neighbors, show lldp neighbors를 본다.\n- PC-OPS에서 ping noc.nurimarket.example, OFFICE에서 ping noc.nurimarket.example이 되는지 확인한다.",
+  "id": "nf-04a-mgmt-services",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "NTP",
+   "Syslog",
+   "logging trap",
+   "service timestamps",
+   "SNMP community",
+   "CDP",
+   "LLDP",
+   "DNS"
+  ]
+ },
+ "devices": [
+  {
+   "id": "NOC",
+   "type": "server",
+   "x": 160,
+   "y": 120,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.20",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": true,
+      "records": [
+       {
+        "name": "noc.nurimarket.example",
+        "type": "A",
+        "addr": "10.20.100.20"
+       },
+       {
+        "name": "bs-gw.nurimarket.example",
+        "type": "A",
+        "addr": "10.30.10.1"
+       }
+      ]
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false,
+     "ntp": {
+      "enabled": true
+     },
+     "syslog": {
+      "enabled": true
+     }
+    }
+   }
+  },
+  {
+   "id": "SW-NOC",
+   "type": "switch",
+   "x": 160,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-NOC\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "CENTER",
+   "type": "router",
+   "x": 400,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname CENTER\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.20.100.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 10.30.10.0 255.255.255.0 10.255.0.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "OFFICE",
+   "type": "router",
+   "x": 640,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname OFFICE\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.30.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-OFF",
+   "type": "switch",
+   "x": 640,
+   "y": 470,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-OFF\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n ip address 10.30.10.2 255.255.255.0\n!\nip default-gateway 10.30.10.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-OPS",
+   "type": "pc",
+   "x": 820,
+   "y": 620,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.10.10",
+    "prefix": 24,
+    "gateway": "10.30.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "NOC|FastEthernet0",
+   "b": "SW-NOC|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "CENTER|GigabitEthernet0/1",
+   "b": "SW-NOC|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "CENTER|GigabitEthernet0/0",
+   "b": "OFFICE|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "OFFICE|GigabitEthernet0/1",
+   "b": "SW-OFF|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-OPS|FastEthernet0",
+   "b": "SW-OFF|FastEthernet0/1",
+   "dce": "a"
+  }
+ ]
+}

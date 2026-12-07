@@ -1,0 +1,322 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NB 10-1 — 종합 실기 평가(지점 네트워크 구축)",
+  "notes": "[상황] 새로 문을 여는 누리마켓 부산 물류센터 지사의 네트워크를 처음부터 구축한다. 장비는 케이블만 연결되어 있고 설정은 비어 있다. ISP 라우터와 INET 서버는 통신사 장비이므로 수정하지 않는다(ISP는 지점의 사설 대역 경로를 갖고 있지 않다).\n\n[VLAN]\n| VLAN | 이름 | 서브넷 | 게이트웨이(DIST) | 포트 |\n|---|---|---|---|---|\n| 10 | STAFF | 10.30.10.0/24 | 10.30.10.1 | SW1·SW2 Fa0/1-10 |\n| 20 | LAB | 10.30.20.0/24 | 10.30.20.1 | SW1·SW2 Fa0/11-20 |\n| 99 | MGMT | 10.30.99.0/24 | 10.30.99.1 | SW2 Fa0/24 |\n\n[주소]\n| 장비 | 인터페이스 | 주소 |\n|---|---|---|\n| DIST | Gi0/0.10 / .20 / .99 | 위 VLAN 게이트웨이 |\n| DIST | Gi0/1 | 10.255.0.2/30 (EDGE 쪽) |\n| EDGE | Gi0/0 | 10.255.0.1/30 (DIST 쪽) |\n| EDGE | Gi0/1 | 203.0.113.2/30 (ISP 쪽) |\n| ISP | Gi0/1 | 203.0.113.1/30 |\n| INET | | 198.51.100.200/25 (인터넷 서버) |\n| SW1 | Vlan99 | 10.30.99.11/24, GW 10.30.99.1 |\n| SW2 | Vlan99 | 10.30.99.12/24, GW 10.30.99.1 |\n| PRN | | 10.30.10.5/24, GW 10.30.10.1 (VLAN 10 프린터, 설정됨) |\n| ADMIN | | 10.30.99.50/24, GW 10.30.99.1 (VLAN 99, 설정됨) |\n| PC-S1, PC-S2, PC-L1, PC-L2 | | DHCP |\n\n[과제]\n1. 스위치: 호스트 이름 SW1, SW2. VLAN 10·20·99를 이름과 함께 두 스위치에 만들고 표대로 access 포트를 할당한다.\n2. 트렁크: SW1 Gi0/1 ↔ SW2 Gi0/1, SW1 Gi0/2 ↔ DIST Gi0/0을 802.1Q 트렁크로 만든다.\n3. 스위치 관리: 두 스위치에 VLAN 99 관리 주소와 기본 게이트웨이를 넣는다.\n4. DIST: Gi0/0 서브인터페이스로 VLAN 간 라우팅을 한다. Gi0/1 주소를 넣는다.\n5. DHCP(DIST): 풀 STAFF(10.30.10.0/24)와 LAB(10.30.20.0/24)를 만든다. 게이트웨이는 각 VLAN 게이트웨이, DNS는 198.51.100.200. 각 대역의 .1 ~ .10은 제외한다.\n6. OSPF: DIST와 EDGE를 프로세스 19, 영역 0으로 묶는다. DIST는 사용자 VLAN 서브인터페이스를 passive로 둔다. EDGE는 ISP(203.0.113.1)로 정적 기본 경로를 두고 OSPF로 광고한다.\n7. NAT: EDGE에서 부산 사이트 대역 10.30.0.0/16을 Gi0/1 주소로 PAT 한다(표준 ACL 1 사용).\n8. ACL: LAB VLAN에서 STAFF VLAN으로 가는 모든 IP를 막고 나머지는 허용하는 이름 확장 ACL LAB-FILTER를 DIST의 알맞은 서브인터페이스에 건다(출발지 가까이).\n9. SSH(DIST): 도메인 bs.nurimarket.example, 사용자 netadmin / secret Br4nch!, RSA 1024비트, SSH 버전 2. vty 0 15는 로컬 로그인, SSH만 허용, 표준 ACL 10으로 MGMT VLAN 에서만 접속을 허용한다.\n10. 설정이 끝나면 PC-S1·PC-S2·PC-L1·PC-L2를 DHCP로 바꾼다.\n\n[확인]\n- 모든 PC가 DHCP 주소를 받고 INET(198.51.100.200)에 ping이 된다.\n- LAB VLAN의 PC는 PRN(10.30.10.5)에 닿지 않지만, ADMIN은 PRN에 닿는다.\n- ADMIN에서 DIST(10.30.99.1)로 SSH가 되고, 다른 VLAN에서는 안 된다.\n- EDGE에서 show ip nat translations로 PAT를 확인한다.",
+  "id": "nb-10a-skills-assessment",
+  "track": "NB 라우팅·서비스",
+  "level": 3,
+  "minutes": 90,
+  "topics": [
+   "VLAN",
+   "트렁크",
+   "Router-on-a-stick",
+   "DHCP",
+   "OSPF",
+   "NAT/PAT",
+   "확장 ACL",
+   "SSH",
+   "access-class",
+   "스위치 관리 SVI"
+  ]
+ },
+ "devices": [
+  {
+   "id": "INET",
+   "type": "server",
+   "x": 120,
+   "y": 70,
+   "host": {
+    "ipMode": "static",
+    "ip": "198.51.100.200",
+    "prefix": 25,
+    "gateway": "198.51.100.129",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": true,
+      "records": [
+       {
+        "name": "www.nurimarket.example",
+        "type": "A",
+        "addr": "198.51.100.200"
+       }
+      ]
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 320,
+   "y": 70,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 198.51.100.129 255.255.255.128\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "EDGE",
+   "type": "router",
+   "x": 540,
+   "y": 70,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname EDGE\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "DIST",
+   "type": "router",
+   "x": 540,
+   "y": 220,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname DIST\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW1",
+   "type": "switch",
+   "x": 340,
+   "y": 370,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW2",
+   "type": "switch",
+   "x": 740,
+   "y": 370,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW2\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-S1",
+   "type": "pc",
+   "x": 140,
+   "y": 560,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-L1",
+   "type": "pc",
+   "x": 300,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PRN",
+   "type": "server",
+   "x": 440,
+   "y": 560,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.10.5",
+    "prefix": 24,
+    "gateway": "10.30.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "PC-S2",
+   "type": "pc",
+   "x": 620,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-L2",
+   "type": "pc",
+   "x": 780,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "ADMIN",
+   "type": "pc",
+   "x": 900,
+   "y": 520,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.99.50",
+    "prefix": 24,
+    "gateway": "10.30.99.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "INET|FastEthernet0",
+   "b": "ISP|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/1",
+   "b": "EDGE|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "EDGE|GigabitEthernet0/0",
+   "b": "DIST|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "DIST|GigabitEthernet0/0",
+   "b": "SW1|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "SW1|GigabitEthernet0/1",
+   "b": "SW2|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-S1|FastEthernet0",
+   "b": "SW1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-L1|FastEthernet0",
+   "b": "SW1|FastEthernet0/11",
+   "dce": "a"
+  },
+  {
+   "a": "PRN|FastEthernet0",
+   "b": "SW1|FastEthernet0/5",
+   "dce": "a"
+  },
+  {
+   "a": "PC-S2|FastEthernet0",
+   "b": "SW2|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC-L2|FastEthernet0",
+   "b": "SW2|FastEthernet0/12",
+   "dce": "a"
+  },
+  {
+   "a": "ADMIN|FastEthernet0",
+   "b": "SW2|FastEthernet0/24",
+   "dce": "a"
+  }
+ ]
+}

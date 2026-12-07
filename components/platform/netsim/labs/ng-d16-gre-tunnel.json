@@ -1,0 +1,116 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NG D-16 — GRE 터널 목적지 오류",
+  "notes": "[상황] 운영 티켓 INC-D16(신고: 부산 물류센터). \"부산 PC가 본사 PC에 닿지 않는다. 부산 인터넷은 된다. 어제 부산 라우터 BR을 교체하고 설정을 옮겼다.\" 두 라우터의 터널 인터페이스는 up/up으로 보인다.\n\n[설계] 본사 HQ는 ISP1과 PPP·CHAP 직렬 회선으로, 부산 BR은 이더넷으로 ISP에 붙는다. 두 사설 LAN은 HQ–BR 사이 GRE 터널(Tunnel0, 출발지·목적지 = 양쪽 공인 주소)로 잇고, 상대 LAN 경로의 다음 홉은 터널 건너편 주소다. ISP에는 사설망 경로를 넣지 않는다.\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| HQ | Gi0/0 | 10.20.10.1/24 | 본사 영업 LAN (PC-HQ 10.20.10.10) |\n| HQ | Se0/1/0 | 203.0.113.2/30 | ISP 쪽 직렬, 공인 주소 |\n| BR | Gi0/1 | 10.30.10.1/24 | 부산 영업 LAN (PC-BR 10.30.10.10) |\n| BR | Gi0/0 | 203.0.113.6/30 | ISP 쪽, 공인 주소 |\n| ISP | Se0/1/0 / Gi0/0 | 203.0.113.1/30 / 203.0.113.5/30 | |\n| HQ / BR | Tunnel0 | 10.255.0.1/30 / 10.255.0.2/30 | GRE |\n\n[과제]\n1. 티켓의 증상을 직접 재현해 확인한다.\n2. 확인 명령으로 가설을 하나씩 버리거나 남기며 원인을 찾는다. 원인은 한 곳이다.\n3. 위 설계를 기준으로 원인이 된 설정만 고친다. 설계와 맞는 다른 설정은 바꾸지 않는다.\n4. 증상이 사라졌는지 다시 확인하고 설정을 저장한다. 장애 보고서(증상, 확인한 명령과 결과, 원인, 조치, 재발 확인)를 남긴다.\n\n[확인]\n- PC-BR → PC-HQ ping, HQ: ping 10.255.0.2\n- HQ, BR: show ip interface brief, show interfaces Tunnel0, show ip route",
+  "id": "ng-d16-gre-tunnel",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "GRE 터널",
+   "tunnel source/destination",
+   "show interfaces tunnel",
+   "장애 보고서"
+  ]
+ },
+ "devices": [
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 500,
+   "y": 100,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\nusername HQ password chapLink7\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.5 255.255.255.252\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n encapsulation ppp\n ppp authentication chap\n ip address 203.0.113.1 255.255.255.252\n clock rate 128000\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ",
+   "type": "router",
+   "x": 230,
+   "y": 280,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ\n!\nusername ISP password chapLink7\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n encapsulation ppp\n ppp authentication chap\n ip address 203.0.113.2 255.255.255.252\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Tunnel0\n ip address 10.255.0.1 255.255.255.252\n tunnel source Serial0/1/0\n tunnel destination 203.0.113.6\n!\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.1\nip route 10.30.10.0 255.255.255.0 10.255.0.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BR",
+   "type": "router",
+   "x": 770,
+   "y": 280,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BR\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.6 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.30.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Tunnel0\n ip address 10.255.0.2 255.255.255.252\n tunnel source GigabitEthernet0/0\n tunnel destination 203.0.113.20\n!\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.5\nip route 10.20.10.0 255.255.255.0 10.255.0.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-HQ",
+   "type": "pc",
+   "x": 230,
+   "y": 470,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-BR",
+   "type": "pc",
+   "x": 770,
+   "y": 470,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.10.10",
+    "prefix": 24,
+    "gateway": "10.30.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ|Serial0/1/0",
+   "b": "ISP|Serial0/1/0",
+   "dce": "b"
+  },
+  {
+   "a": "BR|GigabitEthernet0/0",
+   "b": "ISP|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ|GigabitEthernet0/0",
+   "b": "PC-HQ|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "BR|GigabitEthernet0/1",
+   "b": "PC-BR|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

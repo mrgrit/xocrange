@@ -1,0 +1,247 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NB 1-1 — 라우팅 표 읽기와 최장 일치",
+  "notes": "[상황] 누리마켓 망 관리를 넘겨받기 전에, 앞 담당자가 정적 경로를 여러 겹 넣어 둔 시험망에서 라우팅 표를 읽는 연습을 한다. 시험망은 부산 물류센터 대역(10.30.0.0/16)을 흉내 낸다. 가운데 라우터 R1에는 경로가 이미 들어 있고, 지금은 PC-R1에서 PC-R3으로 ping이 되지 않는다는 보고가 있다. 서버 대역 10.30.100.0/24는 R3과 R4 뒤에 함께 붙어 있다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 연결 |\n|---|---|---|---|\n| R1 | Gi0/0 | 10.20.10.1/24 | PC-R1 (10.20.10.10) |\n| R1 | Gi0/1 / R2 Gi0/0 | 10.255.0.1/30 / 10.255.0.2/30 | |\n| R1 | Gi0/2 / R3 Gi0/0 | 10.255.0.5/30 / 10.255.0.6/30 | |\n| R1 | Se0/1/0 / R4 Se0/1/0 | 10.255.0.9/30 / 10.255.0.10/30 | |\n| R2 | Gi0/1 | 10.30.1.1/24 | PC-R2 (10.30.1.10) |\n| R3 | Gi0/1 | 10.30.4.1/24 | PC-R3 (10.30.4.10) |\n| R4 | Gi0/0 | 10.30.5.129/25 | PC-R4 (10.30.5.130) |\n| R3 / R4 | Gi0/2 / Gi0/1 | 10.30.100.2/24 / 10.30.100.3/24 | 서버 대역 SW-SRV |\n| SRV | | 10.30.100.10/24, GW 10.30.100.2 | |\n\n[과제]\n1. R1의 show ip route를 읽고, 다음 목적지마다 R1이 어느 다음 홉(10.255.0.2, .6, .10)으로 보낼지 먼저 표로 예측한다: 10.30.5.130, 10.30.6.20, 10.30.9.9, 198.51.100.10, 10.30.100.10. 그 다음 R1에서 show ip route <목적지>로 예측을 확인한다.\n2. PC-R1 → PC-R3 ping이 실패하는 원인을 \"갈 때\"와 \"올 때\"로 나눠 찾는다. 각 라우터에서 show ip route를 본다.\n3. 원인이 있는 라우터에 PC-R1 쪽 LAN으로 돌아오는 경로를 넣는다. R1의 기존 경로 네 개는 지우거나 바꾸지 않는다.\n4. R1에 서버 대역 10.30.100.0/24 경로를 넣는다. R3과 R4를 둘 다 다음 홉으로 써서 두 경로로 나눠 보내게 한다.\n\n[확인]\n- R1: show ip route 10.30.5.130이 어느 경로(접두사 길이)를 고르는지\n- R1: show ip route 10.30.100.10에 Routing Descriptor Blocks가 두 개\n- PC-R1 → PC-R3, PC-R1 → SRV ping",
+  "id": "nb-01a-route-lookup",
+  "track": "NB 라우팅·서비스",
+  "level": 1,
+  "minutes": 30,
+  "topics": [
+   "라우팅 표",
+   "show ip route <주소>",
+   "최장 일치",
+   "기본 경로",
+   "돌아오는 경로",
+   "ECMP"
+  ]
+ },
+ "devices": [
+  {
+   "id": "R1",
+   "type": "router",
+   "x": 400,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R1\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 10.255.0.5 255.255.255.252\n!\ninterface Serial0/1/0\n ip address 10.255.0.9 255.255.255.252\n clock rate 128000\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 10.30.0.0 255.255.0.0 10.255.0.2\nip route 10.30.4.0 255.255.252.0 10.255.0.6\nip route 10.30.5.128 255.255.255.128 10.255.0.10\nip route 0.0.0.0 0.0.0.0 10.255.0.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R2",
+   "type": "router",
+   "x": 160,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R2\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.30.1.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R3",
+   "type": "router",
+   "x": 640,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R3\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.6 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.30.4.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n ip address 10.30.100.2 255.255.255.0\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R4",
+   "type": "router",
+   "x": 640,
+   "y": 420,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R4\n!\ninterface GigabitEthernet0/0\n ip address 10.30.5.129 255.255.255.128\n!\ninterface GigabitEthernet0/1\n ip address 10.30.100.3 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n ip address 10.255.0.10 255.255.255.252\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.9\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-SRV",
+   "type": "switch",
+   "x": 860,
+   "y": 270,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-SRV\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SRV",
+   "type": "server",
+   "x": 980,
+   "y": 270,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.100.10",
+    "prefix": 24,
+    "gateway": "10.30.100.2",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "PC-R1",
+   "type": "pc",
+   "x": 200,
+   "y": 420,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-R2",
+   "type": "pc",
+   "x": 160,
+   "y": 0,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.1.10",
+    "prefix": 24,
+    "gateway": "10.30.1.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-R3",
+   "type": "pc",
+   "x": 640,
+   "y": 0,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.4.10",
+    "prefix": 24,
+    "gateway": "10.30.4.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-R4",
+   "type": "pc",
+   "x": 640,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.5.130",
+    "prefix": 25,
+    "gateway": "10.30.5.129",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "R1|GigabitEthernet0/0",
+   "b": "PC-R1|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/1",
+   "b": "R2|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/2",
+   "b": "R3|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "R1|Serial0/1/0",
+   "b": "R4|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "R2|GigabitEthernet0/1",
+   "b": "PC-R2|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R3|GigabitEthernet0/1",
+   "b": "PC-R3|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R4|GigabitEthernet0/0",
+   "b": "PC-R4|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R3|GigabitEthernet0/2",
+   "b": "SW-SRV|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "R4|GigabitEthernet0/1",
+   "b": "SW-SRV|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "SRV|FastEthernet0",
+   "b": "SW-SRV|FastEthernet0/1",
+   "dce": "a"
+  }
+ ]
+}

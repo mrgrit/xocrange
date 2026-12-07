@@ -30,4 +30,4 @@ export function shortIf(name) {
   return name;
 }
 
-export const TYPE_LABEL = { router: '라우터', switch: 'L2 스위치', l3switch: 'L3 스위치', pc: 'PC', server: '서버' };
+export const TYPE_LABEL = { router: '라우터', switch: 'L2 스위치', l3switch: 'L3 스위치', pc: 'PC', server: '서버', phone: 'IP 전화기' }; // [voip] phone

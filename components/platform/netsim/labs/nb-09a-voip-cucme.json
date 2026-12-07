@@ -1,0 +1,178 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NB 9-1 — 음성 VLAN과 CME 전화기 등록",
+  "notes": "[상황] 누리마켓 본사 영업팀에 IP 전화기 3대(Phone1~3)를 들인다. 라우터 CME가 통화 서버(CME)와 DHCP 서버를 함께 맡는다. Phone1·Phone2의 PC 포트에는 PC1·PC2가 연결되어 있다. 전화기는 음성 VLAN 50, PC는 데이터 VLAN(영업 VLAN 10)에 들어가야 한다. CME의 서브인터페이스는 이미 설정되어 있고, PC는 DHCP로 설정되어 있다. 전화기는 PoE로 전원을 받는다.\n\n[주소]\n| VLAN | 이름 | 대역 | 게이트웨이 (CME) |\n|---|---|---|---|\n| 10 | SALES | 10.20.10.0/24 | Gi0/0.10 10.20.10.1 |\n| 50 | VOICE | 10.20.50.0/24 | Gi0/0.50 10.20.50.1 |\n\n| 장비 | 포트 | 연결 |\n|---|---|---|\n| SW1 | Gi0/1 | CME Gi0/0 (트렁크) |\n| SW1 | Fa0/1 | Phone1 Switch 포트 (Phone1 PC 포트 — PC1) |\n| SW1 | Fa0/2 | Phone2 Switch 포트 (Phone2 PC 포트 — PC2) |\n| SW1 | Fa0/3 | Phone3 Switch 포트 |\n\n[과제]\n1. SW1에 VLAN 10(이름 SALES), VLAN 50(이름 VOICE)을 만든다.\n2. SW1 Gi0/1을 트렁크로 고정한다.\n3. SW1 Fa0/1~Fa0/3을 액세스 포트로 두고 데이터 VLAN 10, 음성 VLAN 50을 지정한다. 전화기가 붙은 포트는 전화기를 감지했을 때만 CoS를 신뢰하도록 설정한다.\n4. CME에서 두 대역의 .1 ~ .9는 나눠 주지 않는다. DHCP 풀을 두 개 만든다: 데이터 대역(기본 게이트웨이 10.20.10.1), 음성 대역(기본 게이트웨이 10.20.50.1, TFTP 서버 옵션 150 = 10.20.50.1).\n5. CME에 telephony-service를 켠다: 전화기 3대, 내선 3개를 받을 수 있게 하고, SCCP 주소는 10.20.50.1 포트 2000으로 한다. 등록하는 전화기에 내선 1~3을 자동으로 붙이고, 설정 파일을 만든다.\n6. 내선(ephone-dn) 1, 2, 3에 번호 1001, 1002, 1003을 준다.\n\n[확인]\n- CME: show ephone registered, show telephony-service, show ip dhcp binding\n- SW1: show interfaces fa0/1 switchport (Voice VLAN), show cdp neighbors (전화기), show power inline\n- 전화기 창에서 다른 전화기 번호로 전화를 걸어 \"연결됨\"이 나오는지 본다.\n- PC1의 ipconfig에서 주소가 10.20.10.0/24 대역인지 본다.",
+  "id": "nb-09a-voip-cucme",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "switchport voice vlan",
+   "mls qos trust device cisco-phone",
+   "DHCP 옵션 150",
+   "telephony-service",
+   "ephone-dn",
+   "auto assign",
+   "IP 전화기"
+  ]
+ },
+ "devices": [
+  {
+   "id": "CME",
+   "type": "router",
+   "x": 500,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname CME\n!\ninterface GigabitEthernet0/0\n no ip address\n!\ninterface GigabitEthernet0/0.10\n encapsulation dot1Q 10\n ip address 10.20.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/0.50\n encapsulation dot1Q 50\n ip address 10.20.50.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW1",
+   "type": "switch",
+   "x": 500,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "Phone1",
+   "type": "phone",
+   "x": 260,
+   "y": 440,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "phone": {
+      "adapter": false,
+      "tftp": null
+     }
+    }
+   }
+  },
+  {
+   "id": "Phone2",
+   "type": "phone",
+   "x": 500,
+   "y": 440,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "phone": {
+      "adapter": false,
+      "tftp": null
+     }
+    }
+   }
+  },
+  {
+   "id": "Phone3",
+   "type": "phone",
+   "x": 740,
+   "y": 440,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "phone": {
+      "adapter": false,
+      "tftp": null
+     }
+    }
+   }
+  },
+  {
+   "id": "PC1",
+   "type": "pc",
+   "x": 260,
+   "y": 610,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC2",
+   "type": "pc",
+   "x": 500,
+   "y": 610,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "CME|GigabitEthernet0/0",
+   "b": "SW1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "Phone1|Switch",
+   "b": "SW1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "Phone2|Switch",
+   "b": "SW1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "Phone3|Switch",
+   "b": "SW1|FastEthernet0/3",
+   "dce": "a"
+  },
+  {
+   "a": "PC1|FastEthernet0",
+   "b": "Phone1|PC",
+   "dce": "a"
+  },
+  {
+   "a": "PC2|FastEthernet0",
+   "b": "Phone2|PC",
+   "dce": "a"
+  }
+ ]
+}

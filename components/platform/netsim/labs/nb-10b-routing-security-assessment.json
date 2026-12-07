@@ -1,0 +1,272 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NB 10-2 — 실기 평가 3 — OSPFv2, ACL, NAT/PAT, 기본 경로 전파",
+  "notes": "[평가 안내] 제한 시간 90분. 누리마켓 본사의 경계·분배 라우터 세 대를 구성한다. 호스트 이름, PC·서버 주소, 스위치, ISP 라우터는 설정되어 있다. ISP·INET은 통신사 장비이므로 수정하지 않는다(ISP는 누리마켓 사설 대역 경로를 갖고 있지 않다). 배점은 맨 아래 표와 같다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 연결 |\n|---|---|---|---|\n| R1 | Gi0/0 | 10.20.10.1/24 | LAN-R1 (S1) |\n| R1 | Se0/1/0 (DCE) | 10.255.0.1/30 | R2 Se0/1/0 |\n| R1 | Gi0/2 | 10.255.0.9/30 | R3 Gi0/2 |\n| R2 | Gi0/0 | 10.20.100.1/24 | DMZ (WEB) |\n| R2 | Se0/1/0 | 10.255.0.2/30 | R1 |\n| R2 | Se0/1/1 (DCE) | 10.255.0.5/30 | R3 Se0/1/1 |\n| R2 | Gi0/1 | 203.0.113.2/29 | ISP Gi0/1 (203.0.113.1) |\n| R3 | Gi0/0 | 10.20.30.1/24 | LAN-R3 (S3) |\n| R3 | Se0/1/1 | 10.255.0.6/30 | R2 |\n| R3 | Gi0/2 | 10.255.0.10/30 | R1 |\n| PC-11 / PC-12 | NIC | 10.20.10.11 / .12 | S1 |\n| PC-31 | NIC | 10.20.30.31 | S3 |\n| WEB | NIC | 10.20.100.10 | DMZ, 웹 서버 |\n| INET | NIC | 198.51.100.10 | 인터넷 서버 |\n\n[요구사항]\n1. 인터페이스: R1, R2, R3에 위 표의 주소를 넣고 켠다. DCE 쪽 직렬 인터페이스(R1 Se0/1/0, R2 Se0/1/1)에 clock rate 128000을 넣는다.\n2. OSPFv2 (R1, R2, R3)\n   - 프로세스 10, 영역 0. router-id는 R1 10.0.20.1, R2 10.0.20.2, R3 10.0.20.3.\n   - 본사 대역 10.20.0.0/16과 링크 대역 10.255.0.0/16 안의 직접 연결 네트워크를 모두 광고한다. R2 Gi0/1(ISP 쪽)은 OSPF에 넣지 않는다.\n   - LAN·DMZ 인터페이스(R1 Gi0/0, R2 Gi0/0, R3 Gi0/0)는 hello를 보내지 않는다.\n   - 참조 대역폭을 1000 Mbps로 바꾼다(세 라우터 모두).\n   - R1–R3 사이 Gi0/2 링크는 DR/BDR 선출이 없도록 점대점 네트워크 유형으로 바꾼다(양쪽 모두).\n3. 기본 경로: R2에 ISP(203.0.113.1)로 가는 정적 기본 경로를 두고, OSPF로 R1·R3에 전파한다.\n4. NAT/PAT (R2)\n   - 내부: Gi0/0, Se0/1/0, Se0/1/1. 외부: Gi0/1.\n   - WEB(10.20.100.10)을 공인 주소 203.0.113.5로 정적 변환한다.\n   - 공인 주소 풀 NAT-POOL(203.0.113.3 ~ 203.0.113.4, /29)을 만들고, 표준 ACL 1로 본사 대역 10.20.0.0/16을 지정해 풀 주소로 PAT(overload) 한다.\n5. ACL\n   - VTY 보호(R2): 로컬 사용자 netops / secret Ops2026을 만들고 VTY 0-15는 로컬 로그인을 쓰고 텔넷 접속을 허용한다. 표준 이름 ACL VTY-ADMIN으로 PC-11(10.20.10.11)에서만 VTY 접속을 허용한다.\n   - 표준 번호 ACL 10: PC-12(10.20.10.12)가 DMZ(10.20.100.0/24)에 닿지 못하게 하고 나머지는 허용한다. 표준 ACL 원칙대로 목적지에 가까운 인터페이스에 건다.\n   - 확장 이름 ACL LAN30-IN: LAN-R3(10.20.30.0/24)에서 DMZ로는 WEB의 HTTP(TCP 80)만 허용하고 DMZ로 가는 나머지 IP는 막는다. 그 밖의 트래픽은 모두 허용한다. 확장 ACL 원칙대로 출발지에 가까운 인터페이스에 건다.\n\n[확인]\n- R1·R3 라우팅 표에 O*E2 기본 경로가 있고, PC 들이 INET(198.51.100.10)에 ping 된다.\n- INET에서 203.0.113.5로 ping과 HTTP가 된다(HTTP는 명령 프롬프트에서 telnet 203.0.113.5 80으로 연결되는지 본다).\n- PC-12는 WEB에 닿지 않고, PC-31은 WEB에 HTTP만 된다.\n- PC-11에서 telnet 10.255.0.2로 R2에 접속되고 PC-12에서는 거부된다.\n\n[배점]\n| 영역 | 배점 |\n|---|---|\n| 1. 인터페이스 주소 | 12 |\n| 2. OSPFv2 | 26 |\n| 3. 기본 경로 전파 | 10 |\n| 4. NAT/PAT | 22 |\n| 5. ACL | 30 |\n| 합계 | 100 |",
+  "id": "nb-10b-routing-security-assessment",
+  "track": "NB 라우팅·서비스",
+  "level": 3,
+  "minutes": 90,
+  "topics": [
+   "OSPFv2 단일 영역",
+   "router-id",
+   "passive-interface",
+   "auto-cost reference-bandwidth",
+   "OSPF 점대점",
+   "default-information originate",
+   "정적 NAT",
+   "NAT 풀 PAT",
+   "표준 ACL",
+   "확장 ACL",
+   "access-class"
+  ]
+ },
+ "devices": [
+  {
+   "id": "INET",
+   "type": "server",
+   "x": 120,
+   "y": 60,
+   "host": {
+    "ipMode": "static",
+    "ip": "198.51.100.10",
+    "prefix": 24,
+    "gateway": "198.51.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 320,
+   "y": 60,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 198.51.100.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.1 255.255.255.248\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R2",
+   "type": "router",
+   "x": 520,
+   "y": 160,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R2\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "WEB",
+   "type": "server",
+   "x": 760,
+   "y": 160,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.10",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "R1",
+   "type": "router",
+   "x": 320,
+   "y": 320,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R1\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R3",
+   "type": "router",
+   "x": 720,
+   "y": 320,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R3\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "S1",
+   "type": "switch",
+   "x": 320,
+   "y": 460,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname S1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "S3",
+   "type": "switch",
+   "x": 720,
+   "y": 460,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname S3\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-11",
+   "type": "pc",
+   "x": 200,
+   "y": 590,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.11",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-12",
+   "type": "pc",
+   "x": 420,
+   "y": 590,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.12",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-31",
+   "type": "pc",
+   "x": 720,
+   "y": 590,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.30.31",
+    "prefix": 24,
+    "gateway": "10.20.30.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "INET|FastEthernet0",
+   "b": "ISP|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/1",
+   "b": "R2|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "R2|GigabitEthernet0/0",
+   "b": "WEB|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R1|Serial0/1/0",
+   "b": "R2|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "R2|Serial0/1/1",
+   "b": "R3|Serial0/1/1",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/2",
+   "b": "R3|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/0",
+   "b": "S1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "R3|GigabitEthernet0/0",
+   "b": "S3|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-11|FastEthernet0",
+   "b": "S1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-12|FastEthernet0",
+   "b": "S1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC-31|FastEthernet0",
+   "b": "S3|FastEthernet0/1",
+   "dce": "a"
+  }
+ ]
+}

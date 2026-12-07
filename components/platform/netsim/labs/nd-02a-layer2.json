@@ -1,0 +1,403 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "ND 2-1 — 물류 캠퍼스 2계층 구축 (VLAN, 트렁크, EtherChannel, STP 루트 배치)",
+  "notes": "[상황] 누리마켓이 새로 지은 물류 캠퍼스의 망을 코어 L3 스위치 2대와 액세스 스위치 3대로 네 단계에 걸쳐 구축한다. 이 실습은 1단계로, L2 구성을 한다. 각 단계의 정답 상태가 다음 단계의 시작 상태가 된다.\n[시작 상태] 케이블이 연결되어 있고 스위치에는 호스트 이름만 있다. 단말 주소는 설정되어 있다. EDGE는 다음 단계에서 구성하므로 이 단계에서는 건드리지 않는다.\n\n[토폴로지]\n- 코어: CORE1, CORE2 (L3 스위치). CORE1 Fa0/23-24 ↔ CORE2 Fa0/23-24.\n- 액세스: ACC1, ACC2, ACC3 (L2 스위치). 각 액세스 스위치의 Gi0/1은 CORE1, Gi0/2는 CORE2에 연결된다.\n  - ACC1 Gi0/1 ↔ CORE1 Fa0/1, ACC1 Gi0/2 ↔ CORE2 Fa0/1\n  - ACC2 Gi0/1 ↔ CORE1 Fa0/2, ACC2 Gi0/2 ↔ CORE2 Fa0/2\n  - ACC3 Gi0/1 ↔ CORE1 Fa0/3, ACC3 Gi0/2 ↔ CORE2 Fa0/3\n- 경계: CORE1 Gi0/1 ↔ EDGE Gi0/0, CORE2 Gi0/1 ↔ EDGE Gi0/1, EDGE Gi0/2 ↔ ISP Gi0/0, ISP Gi0/1 ↔ INET\n- 단말: PC-ST1 (ACC1 Fa0/1), PC-SU1 (ACC1 Fa0/11), PC-ST2 (ACC2 Fa0/2), PC-SU2 (ACC2 Fa0/12),\n  SRV1 (ACC3 Fa0/1), WEB (ACC3 Fa0/2), ADMIN (ACC3 Fa0/24)\n  - PC-ST1·PC-ST2는 사무동 PC(OFFICE), PC-SU1·PC-SU2는 창고 작업장 단말(WAREHOUSE)이다.\n\n[VLAN과 주소 계획] 물류 캠퍼스는 누리마켓 주소 계획의 사이트 80이다(VLAN v → 10.80.v.0/24).\n| VLAN | 이름 | 서브넷 | 가상 게이트웨이 | CORE1 | CORE2 |\n|---|---|---|---|---|---|\n| 10 | OFFICE | 10.80.10.0/24 | 10.80.10.1 | .2 | .3 |\n| 20 | WAREHOUSE | 10.80.20.0/24 | 10.80.20.1 | .2 | .3 |\n| 99 | MGMT | 10.80.99.0/24 | 10.80.99.1 | .2 | .3 |\n| 100 | SERVER | 10.80.100.0/24 | 10.80.100.1 | .2 | .3 |\n| 999 | NATIVE | 없음 (트렁크 native 전용) | | | |\n\n| 장비 | 인터페이스 | 주소 |\n|---|---|---|\n| ACC1 / ACC2 / ACC3 | VLAN 99 | 10.80.99.11 / .12 / .13 (/24) |\n| SRV1 | NIC | 10.80.100.10/24, GW 10.80.100.1 |\n| WEB | NIC | 10.80.100.20/24, GW 10.80.100.1 |\n| ADMIN | NIC | 10.80.99.100/24, GW 10.80.99.1 |\n| ISP | Gi0/0 / Gi0/1 | 203.0.113.1/30 / 203.0.113.129/25 (통신사 장비, 수정 금지) |\n| INET | NIC | 203.0.113.200/25 (인터넷 웹 서버) |\n\n[요구사항]\n1. VLAN·VTP\n   - 다섯 스위치 모두 VTP transparent 모드로 두고, 위 표의 VLAN 10, 20, 99, 100, 999를 이름과 함께 각 스위치에 만든다.\n   - access 포트: ACC1·ACC2 Fa0/1-10은 VLAN 10, Fa0/11-20은 VLAN 20. ACC3 Fa0/1-10은 VLAN 100, Fa0/24는 VLAN 99.\n2. 트렁크: 액세스–코어 링크(코어 Fa0/1-3, 액세스 Gi0/1-2)를 802.1Q 트렁크로 고정한다. native VLAN 999, 허용 VLAN은 10,20,99,100,999만. 코어는 L3 스위치이므로 캡슐화를 먼저 지정한다.\n3. EtherChannel: CORE1–CORE2의 Fa0/23-24를 LACP(양쪽 active)로 묶어 Port-channel 1을 만들고 2번과 같은 조건의 트렁크로 쓴다.\n4. STP\n   - 다섯 스위치 모두 Rapid PVST+를 쓴다.\n   - CORE1은 VLAN 10·99의 루트(root primary), VLAN 20·100의 보조 루트(root secondary).\n   - CORE2는 VLAN 20·100의 루트(root primary), VLAN 10·99의 보조 루트(root secondary).\n   - 액세스 스위치의 access 포트(ACC1·ACC2 Fa0/1-20, ACC3 Fa0/1-10·Fa0/24)는 PortFast를 켠다.\n5. 관리: ACC1~3에 VLAN 99 관리 주소를 넣고 기본 게이트웨이를 10.80.99.1로 둔다(게이트웨이는 2단계에서 생긴다).\n\n[확인]\n- 같은 VLAN의 PC 끼리(PC-ST1 ↔ PC-ST2, PC-SU1 ↔ PC-SU2) ping이 되고, ADMIN에서 ACC1~3 관리 주소로 ping이 된다.\n- ACC1에서 VLAN 10은 Gi0/1, VLAN 20은 Gi0/2가 루트 포트이고 나머지 업링크는 대체(Alternate) 포트로 차단된다.\n\n[배점]\n| 영역 | 배점 |\n|---|---|\n| 1. VLAN·VTP·access 포트 | 20 |\n| 2. 트렁크 | 18 |\n| 3. EtherChannel | 12 |\n| 4. STP | 30 |\n| 5. 관리 SVI·통신 확인 | 20 |\n| 합계 | 100 |",
+  "id": "nd-02a-layer2",
+  "track": "ND 캠퍼스망",
+  "level": 2,
+  "minutes": 70,
+  "topics": [
+   "VLAN",
+   "VTP transparent",
+   "트렁크",
+   "native VLAN",
+   "EtherChannel LACP",
+   "Rapid PVST+",
+   "루트 브리지 배치",
+   "PortFast",
+   "관리 SVI"
+  ]
+ },
+ "devices": [
+  {
+   "id": "INET",
+   "type": "server",
+   "x": 900,
+   "y": 50,
+   "host": {
+    "ipMode": "static",
+    "ip": "203.0.113.200",
+    "prefix": 25,
+    "gateway": "203.0.113.129",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 700,
+   "y": 50,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.129 255.255.255.128\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "EDGE",
+   "type": "router",
+   "x": 480,
+   "y": 70,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname EDGE\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "CORE1",
+   "type": "l3switch",
+   "x": 300,
+   "y": 210,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname CORE1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "CORE2",
+   "type": "l3switch",
+   "x": 660,
+   "y": 210,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname CORE2\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "ACC1",
+   "type": "switch",
+   "x": 150,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ACC1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "ACC2",
+   "type": "switch",
+   "x": 480,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ACC2\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "ACC3",
+   "type": "switch",
+   "x": 810,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ACC3\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-ST1",
+   "type": "pc",
+   "x": 60,
+   "y": 540,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.80.10.51",
+    "prefix": 24,
+    "gateway": "10.80.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-SU1",
+   "type": "pc",
+   "x": 220,
+   "y": 560,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.80.20.51",
+    "prefix": 24,
+    "gateway": "10.80.20.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-ST2",
+   "type": "pc",
+   "x": 400,
+   "y": 560,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.80.10.52",
+    "prefix": 24,
+    "gateway": "10.80.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-SU2",
+   "type": "pc",
+   "x": 560,
+   "y": 560,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.80.20.52",
+    "prefix": 24,
+    "gateway": "10.80.20.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "SRV1",
+   "type": "server",
+   "x": 720,
+   "y": 560,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.80.100.10",
+    "prefix": 24,
+    "gateway": "10.80.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "WEB",
+   "type": "server",
+   "x": 850,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.80.100.20",
+    "prefix": 24,
+    "gateway": "10.80.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ADMIN",
+   "type": "pc",
+   "x": 980,
+   "y": 540,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.80.99.100",
+    "prefix": 24,
+    "gateway": "10.80.99.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "INET|FastEthernet0",
+   "b": "ISP|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/0",
+   "b": "EDGE|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "CORE1|GigabitEthernet0/1",
+   "b": "EDGE|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "CORE2|GigabitEthernet0/1",
+   "b": "EDGE|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "CORE1|FastEthernet0/23",
+   "b": "CORE2|FastEthernet0/23",
+   "dce": "a"
+  },
+  {
+   "a": "CORE1|FastEthernet0/24",
+   "b": "CORE2|FastEthernet0/24",
+   "dce": "a"
+  },
+  {
+   "a": "ACC1|GigabitEthernet0/1",
+   "b": "CORE1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "ACC1|GigabitEthernet0/2",
+   "b": "CORE2|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "ACC2|GigabitEthernet0/1",
+   "b": "CORE1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "ACC2|GigabitEthernet0/2",
+   "b": "CORE2|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "ACC3|GigabitEthernet0/1",
+   "b": "CORE1|FastEthernet0/3",
+   "dce": "a"
+  },
+  {
+   "a": "ACC3|GigabitEthernet0/2",
+   "b": "CORE2|FastEthernet0/3",
+   "dce": "a"
+  },
+  {
+   "a": "PC-ST1|FastEthernet0",
+   "b": "ACC1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-SU1|FastEthernet0",
+   "b": "ACC1|FastEthernet0/11",
+   "dce": "a"
+  },
+  {
+   "a": "PC-ST2|FastEthernet0",
+   "b": "ACC2|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC-SU2|FastEthernet0",
+   "b": "ACC2|FastEthernet0/12",
+   "dce": "a"
+  },
+  {
+   "a": "SRV1|FastEthernet0",
+   "b": "ACC3|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "WEB|FastEthernet0",
+   "b": "ACC3|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "ADMIN|FastEthernet0",
+   "b": "ACC3|FastEthernet0/24",
+   "dce": "a"
+  }
+ ]
+}

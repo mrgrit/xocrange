@@ -1,0 +1,201 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NG 3-1 — 라우팅 네트워크 장애 처리",
+  "notes": "[상황] 누리마켓에서 지난밤 작업자가 본사·지사 라우터 설정을 바꾼 뒤 여러 곳에서 장애 신고가 들어왔다. 아래 설계와 증상을 보고 원인을 찾아 고친다. 설계 자체(주소 계획, OSPF 영역 0, 경로 구조)는 바꾸지 않는다. PC와 SRV-D의 설정은 올바르다.\n\n[설계]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| ALPHA | Gi0/0 | 10.20.10.1/24 | 본사 LAN (PC-A 10.20.10.10) |\n| ALPHA | Gi0/1 | 10.255.0.1/30 | BRAVO 쪽 |\n| ALPHA | Gi0/2 | 10.255.0.9/30 | DELTA(데이터센터 경계) 쪽 |\n| BRAVO | Gi0/0 | 10.255.0.2/30 | ALPHA 쪽 |\n| BRAVO | Gi0/1 | 10.255.0.5/30 | CHARLIE 쪽 |\n| BRAVO | Gi0/2 | 10.30.10.1/24 | 부산 LAN (PC-B 10.30.10.10) |\n| CHARLIE | Gi0/0 | 10.255.0.6/30 | BRAVO 쪽 |\n| CHARLIE | Gi0/1 | 10.60.10.1/24 | 대전 LAN (PC-C 10.60.10.150) |\n| DELTA | Gi0/0 | 10.255.0.10/30 | ALPHA 쪽 |\n| DELTA | Gi0/1 | 10.40.100.1/24 | 데이터센터 서버 대역 (SRV-D 10.40.100.10) |\n\n- ALPHA·BRAVO·CHARLIE는 OSPF 프로세스 1, 모든 내부 링크와 LAN이 영역 0.\n- ALPHA는 DELTA로 정적 기본 경로를 두고 OSPF로 기본 경로를 광고한다.\n- DELTA는 OSPF를 쓰지 않으며, 사내 대역 10.0.0.0/8 전체로 돌아가는 정적 경로가 있어야 한다.\n- BRAVO의 원격 접속(텔넷)은 본사 LAN(10.20.10.0/24)에서만 허용하는 것이 정책이다. 이를 위한 ACL 5는 이미 만들어져 있다.\n\n[증상]\n1. 어느 PC에서도 SRV-D(10.40.100.10)에 닿지 않는다. CHARLIE는 기본 경로가 없다.\n2. 본사·부산 라우터의 라우팅 테이블에 대전 LAN(10.60.10.0/24)이 없다. CHARLIE에서 show ip ospf neighbor를 하면 아무것도 없다.\n3. PC-C는 자기 게이트웨이(10.60.10.1)에도 ping이 되지 않는다. PC-C의 주소 설정은 설계와 같다.\n4. PC-B는 어디로도 ping이 되지 않는다. 그런데 보안 점검에서는 BRAVO 텔넷이 모든 대역에 열려 있다고 지적되었다.\n5. 위 문제가 풀린 뒤에도, 서버 대역은 본사 LAN 하고만 통신된다는 신고가 있었다.\n\n[완료 조건]\n- 모든 PC가 서로, 그리고 SRV-D와 통신된다.\n- 대전 LAN이 OSPF로 다른 라우터에 정확한 /24로 알려진다.\n- BRAVO 텔넷은 본사 LAN 에서만 열린다.",
+  "id": "ng-03a-routing-troubleshoot",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "장애 처리",
+   "show ip interface brief",
+   "show ip route",
+   "OSPF 이웃",
+   "서브넷 마스크",
+   "정적 경로",
+   "ACL 적용 위치",
+   "access-class"
+  ]
+ },
+ "devices": [
+  {
+   "id": "DELTA",
+   "type": "router",
+   "x": 160,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname DELTA\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.10 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.40.100.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 10.20.10.0 255.255.255.0 10.255.0.9\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SRV-D",
+   "type": "server",
+   "x": 160,
+   "y": 300,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.40.100.10",
+    "prefix": 24,
+    "gateway": "10.40.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ALPHA",
+   "type": "router",
+   "x": 420,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ALPHA\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 10.255.0.9 255.255.255.252\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.0.20.1\n log-adjacency-changes\n passive-interface GigabitEthernet0/0\n network 10.20.10.0 0.0.0.255 area 0\n network 10.255.0.0 0.0.0.3 area 0\n default-information originate\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.10\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BRAVO",
+   "type": "router",
+   "x": 680,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BRAVO\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.5 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 10.30.10.1 255.255.255.0\n ip access-group 5 in\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.0.30.1\n log-adjacency-changes\n passive-interface GigabitEthernet0/2\n network 10.255.0.0 0.0.0.3 area 0\n network 10.255.0.4 0.0.0.3 area 0\n network 10.30.10.0 0.0.0.255 area 0\n!\nip classless\n!\naccess-list 5 permit 10.20.10.0 0.0.0.255\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password Tr0uble\n login\n transport input telnet\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "CHARLIE",
+   "type": "router",
+   "x": 680,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname CHARLIE\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.6 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.60.10.1 255.255.255.128\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.0.60.1\n log-adjacency-changes\n passive-interface GigabitEthernet0/1\n network 10.255.0.4 0.0.0.3 area 1\n network 10.60.10.0 0.0.0.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-A",
+   "type": "pc",
+   "x": 420,
+   "y": 320,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-B",
+   "type": "pc",
+   "x": 880,
+   "y": 120,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.10.10",
+    "prefix": 24,
+    "gateway": "10.30.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-C",
+   "type": "pc",
+   "x": 680,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.60.10.150",
+    "prefix": 24,
+    "gateway": "10.60.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "DELTA|GigabitEthernet0/0",
+   "b": "ALPHA|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "DELTA|GigabitEthernet0/1",
+   "b": "SRV-D|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "ALPHA|GigabitEthernet0/1",
+   "b": "BRAVO|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "ALPHA|GigabitEthernet0/0",
+   "b": "PC-A|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "BRAVO|GigabitEthernet0/1",
+   "b": "CHARLIE|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "BRAVO|GigabitEthernet0/2",
+   "b": "PC-B|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "CHARLIE|GigabitEthernet0/1",
+   "b": "PC-C|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

@@ -187,11 +187,13 @@ export function registerConfig(G) {
     c.static6 = c.static6.filter((x) => !(x.net === net && x.len === a.p.len && (x.nh === nh || x.ifname === ifname)));
     if (!neg) c.static6.push({ net, len: a.p.len, nh, ifname });
   });
-  G.add(C, 'router ospf <id:1-65535>', (s, a, neg) => {
+  G.add(C, 'router ospf <id:1-65535> [vrf <vrf:WORD>]', (s, a, neg) => {
     const c = s.dev.cfg;
     if (!c.ipRouting && s.dev.type !== 'router') { if (s.dev.type === 'switch') return { invalidAt: 0 }; }
     if (neg) { delete c.ospf[a.id]; return; }
-    if (!c.ospf[a.id]) c.ospf[a.id] = { networks: [], passive: new Set(), noPassive: new Set(), passiveDefault: false, routerId: null, areas: {}, redistribute: [], defaultOriginate: null, refBw: null };
+    if (a.vrf && !c.vrfs?.[a.vrf]) return `%VRF ${a.vrf} not configured`;
+    if (!c.ospf[a.id]) c.ospf[a.id] = { networks: [], passive: new Set(), noPassive: new Set(), passiveDefault: false, routerId: null, areas: {}, redistribute: [], defaultOriginate: null, refBw: null, vrf: a.vrf || null };
+    else if ((c.ospf[a.id].vrf || null) !== (a.vrf || null)) return `% Process ${a.id} is already configured ${c.ospf[a.id].vrf ? 'in VRF ' + c.ospf[a.id].vrf : 'in the global table'}`;
     s.setMode('router-ospf', { router: { proto: 'ospf', id: a.id } });
   });
   G.add(C, 'router eigrp <id:1-65535>', (s, a, neg) => {
@@ -249,9 +251,10 @@ export function registerConfig(G) {
   G.add(C, 'vtp domain <n:WORD>', (s, a) => {
     const v = s.dev.cfg.vtp;
     if (v.domain === a.n) return `Domain name already set to ${a.n}.`;
+    const old = v.domain || 'NULL'; // the previous name, NULL when none was set
     v.domain = a.n;
     v.revision = 0;
-    return `Changing VTP domain name from ${v.domain === a.n ? 'NULL' : 'NULL'} to ${a.n}`;
+    return `Changing VTP domain name from ${old} to ${a.n}`;
   });
   G.add(C, 'vtp password <p:WORD>', (s, a, neg) => { s.dev.cfg.vtp.password = neg ? null : a.p; return neg ? undefined : `Setting device VLAN database password to ${a.p}`; });
   G.add(C, 'vtp version <v:1-3>', (s, a) => { s.dev.cfg.vtp.version = a.v; });
@@ -265,7 +268,19 @@ export function registerConfig(G) {
   G.add(C, 'spanning-tree vlan <v:VLIST> root (primary|secondary)', (s, a, neg) => {
     const list = parseVlist(a.v);
     if (!list) return { invalidAt: 2 };
-    for (const v of list) { if (neg) delete s.dev.cfg.stp.priority[v]; else s.dev.cfg.stp.priority[v] = a.has('primary') ? 24576 : 28672; }
+    if (!neg && a.has('primary') && s.net.dirty) s.net.update(); // read the current root of each VLAN
+    for (const v of list) {
+      if (neg) { delete s.dev.cfg.stp.priority[v]; continue; }
+      if (!a.has('primary')) { s.dev.cfg.stp.priority[v] = 28672; continue; }
+      // Cisco: 24576, or 4096 less than the current root's priority when the root is already at 24576 or lower
+      let p = 24576;
+      const st = s.dev.rt.stp?.[v];
+      if (st && !st.isRoot && st.root) {
+        const rootBase = st.root.prio - v;
+        if (rootBase < 24576 || (rootBase === 24576 && st.root.mac < st.bid.mac)) p = Math.max(0, rootBase - 4096);
+      }
+      s.dev.cfg.stp.priority[v] = p;
+    }
   });
   G.add(C, 'spanning-tree vlan <v:VLIST>', (s, a, neg) => {
     const list = parseVlist(a.v);
@@ -276,6 +291,17 @@ export function registerConfig(G) {
   G.add(C, 'spanning-tree portfast bpduguard default', (s, a, neg) => { s.dev.cfg.stp.bpduguardDefault = !neg; });
   G.add(C, 'access-list <n:1-2699> <rest:LINE>', (s, a, neg) => numberedAcl(s, a, neg));
   G.add(C, 'access-list <n:1-2699>', (s, a, neg) => { if (neg) delete s.dev.cfg.acls[String(a.n)]; }, { noOnly: true });
+  // renumber the entries from <start> by <inc> (IP Access List Entry Sequence Numbering)
+  G.add(C, 'ip access-list resequence <n:WORD> <start:1-2147483647> <inc:1-2147483647>', (s, a, neg) => {
+    if (neg) return;
+    const acl = s.dev.cfg.acls[a.n];
+    if (!acl) return `%Access list ${a.n} does not exist`;
+    let k = 0, last = 0;
+    for (const e of acl.entries) {
+      if (e.remark != null) { e.seq = last + 0.001; last = e.seq; continue; }
+      e.seq = a.start + k * a.inc; last = e.seq; k++;
+    }
+  });
   G.add(C, 'ip access-list (standard|extended) <n:WORD>', (s, a, neg) => {
     const type = a.has('standard') ? 'standard' : 'extended';
     const c = s.dev.cfg;
@@ -322,7 +348,8 @@ export function registerConfig(G) {
     if (!s.dev.cfg.keychains[a.n]) s.dev.cfg.keychains[a.n] = { keys: {} };
     s.setMode('keychain', { keychain: a.n });
   });
-  G.add(C, ['logging <x:LINE>', 'ntp <x:LINE>', 'snmp-server <x:LINE>', 'clock timezone <x:LINE>', 'errdisable <x:LINE>', 'mac address-table <x:LINE>', 'license <x:LINE>', 'aaa <x:LINE>', 'login <x:LINE>', 'archive', 'boot <x:LINE>', 'security <x:LINE>'], (s, a, neg, raw) => {
+  // logging, ntp, snmp-server, aaa, clock timezone: real handlers in config-mgmt.js
+  G.add(C, ['errdisable <x:LINE>', 'mac address-table <x:LINE>', 'license <x:LINE>', 'login <x:LINE>', 'archive', 'boot <x:LINE>', 'security <x:LINE>'], (s, a, neg, raw) => {
     const line = raw.trim();
     const c = s.dev.cfg;
     const base = line.replace(/^no\s+/, '');
@@ -428,10 +455,17 @@ export function registerConfig(G) {
   });
   G.add(I, 'spanning-tree bpduguard (enable|disable)', (s, a, neg) => { for (const i of ifs(s)) i.stp.bpduguard = neg ? null : a.has('enable'); });
   G.add(I, 'spanning-tree bpduguard', (s, a, neg) => { if (neg) for (const i of ifs(s)) i.stp.bpduguard = null; }, { noOnly: true });
+  G.add(I, 'spanning-tree guard (root|none)', (s, a, neg) => { for (const i of ifs(s)) i.stp.guard = !neg && a.has('root') ? 'root' : null; }); // [threat] root guard (src/engine/l2.js rogueBpdu)
+  G.add(I, 'spanning-tree guard', (s, a, neg) => { if (neg) for (const i of ifs(s)) i.stp.guard = null; }, { noOnly: true });
   G.add(I, 'spanning-tree cost <c:1-200000000>', (s, a, neg) => { for (const i of ifs(s)) i.stp.cost = neg ? null : a.c; });
   G.add(I, 'spanning-tree port-priority <p:0-240>', (s, a, neg) => { for (const i of ifs(s)) i.stp.priority = neg ? 128 : a.p; });
   G.add(I, 'spanning-tree vlan <v:VLIST> cost <c:1-200000000>', (s, a, neg) => { const l = parseVlist(a.v) || []; for (const i of ifs(s)) for (const v of l) { if (neg) delete i.stp.vlanCost[v]; else i.stp.vlanCost[v] = a.c; } });
-  G.add(I, 'spanning-tree vlan <v:VLIST> port-priority <p:0-240>', (s, a, neg) => { for (const i of ifs(s)) i.stp.priority = neg ? 128 : a.p; });
+  // per-VLAN port priority (PVST+): only the listed VLANs change; the others keep "spanning-tree port-priority"
+  G.add(I, 'spanning-tree vlan <v:VLIST> port-priority <p:0-240>', (s, a, neg) => {
+    const l = parseVlist(a.v);
+    if (!l) return { invalidAt: 2 };
+    for (const i of ifs(s)) { i.stp.vlanPrio ||= {}; for (const v of l) { if (neg) delete i.stp.vlanPrio[v]; else i.stp.vlanPrio[v] = a.p; } }
+  });
   G.add(I, 'channel-group <g:1-64> mode (on|active|passive|desirable|auto)', (s, a, neg) => {
     const out = [];
     for (const i of ifs(s)) {
@@ -442,6 +476,7 @@ export function registerConfig(G) {
         const po = s.dev.ensureIface(pn);
         po.switchport = i.switchport;
         po.mode = i.mode; po.accessVlan = i.accessVlan; po.nativeVlan = i.nativeVlan; po.allowed = i.allowed ? new Set(i.allowed) : null; po.trunkEncap = i.trunkEncap;
+        po.nonegotiate = !!i.nonegotiate; // the new Port-channel takes the first member's switchport settings
         po.shutdown = false;
         out.push(`Creating a port-channel interface Port-channel ${a.g}`);
       }
@@ -480,6 +515,12 @@ export function registerConfig(G) {
   G.add(I, 'ip ospf priority <p:0-255>', (s, a, neg) => { for (const i of ifs(s)) i.ospf.priority = neg ? 1 : a.p; });
   G.add(I, 'ip ospf hello-interval <h:1-65535>', (s, a, neg) => { for (const i of ifs(s)) i.ospf.hello = neg ? null : a.h; });
   G.add(I, 'ip ospf dead-interval <h:1-65535>', (s, a, neg) => { for (const i of ifs(s)) i.ospf.dead = neg ? null : a.h; });
+  // [labs-a] "no ip ospf hello-interval" etc. without the old value, as IOS accepts
+  G.add(I, 'ip ospf (hello-interval|dead-interval|cost|priority|authentication-key)', (s, a, neg) => {
+    if (!neg) return '% Incomplete command.';
+    const k = { 'hello-interval': 'hello', 'dead-interval': 'dead', cost: 'cost', priority: 'priority', 'authentication-key': 'key' }[a.$kw[2]];
+    for (const i of ifs(s)) i.ospf[k] = k === 'priority' ? 1 : null;
+  }, { noOnly: true });
   G.add(I, 'ip ospf network (point-to-point|broadcast|non-broadcast|point-to-multipoint)', (s, a, neg) => { for (const i of ifs(s)) i.ospf.network = neg ? null : a.$kw[3]; });
   G.add(I, 'ip ospf authentication [(message-digest|null)]', (s, a, neg) => { for (const i of ifs(s)) i.ospf.auth = neg ? null : a.has('message-digest') ? 'md5' : a.has('null') ? 'null' : 'plain'; });
   G.add(I, 'ip ospf authentication-key <k:WORD>', (s, a, neg) => { for (const i of ifs(s)) i.ospf.key = neg ? null : a.k; });
@@ -507,8 +548,19 @@ export function registerConfig(G) {
   G.add(I, 'standby [<g:0-4095>] ip [<ip:A.B.C.D>]', (s, a, neg) => standby(s, a, neg, (g) => { g.ip = neg ? null : a.ip ?? null; }));
   G.add(I, 'standby [<g:0-4095>] priority <p:0-255>', (s, a, neg) => standby(s, a, neg, (g) => { g.priority = neg ? null : a.p; }));
   G.add(I, 'standby [<g:0-4095>] preempt [<x:LINE>]', (s, a, neg) => standby(s, a, neg, (g) => { g.preempt = !neg; }));
-  G.add(I, 'standby [<g:0-4095>] track <t:INTF> [<dec:1-255>]', (s, a, neg) => standby(s, a, neg, (g) => { g.track = (g.track || []).filter((x) => x.if !== a.t); if (!neg) g.track.push({ if: a.t, dec: a.dec ?? null }); }));
-  G.add(I, 'standby [<g:0-4095>] (timers|authentication|name) <x:LINE>', () => {});
+  // interface tracking: "standby 1 track Gi0/1 20" (older form) or "standby 1 track Gi0/1 decrement 20"
+  G.add(I, 'standby [<g:0-4095>] track <t:INTF> [(decrement <kd:1-255>|<dec:1-255>)]', (s, a, neg) => standby(s, a, neg, (g) => {
+    g.track = (g.track || []).filter((x) => x.if !== a.t);
+    if (!neg) g.track.push(a.kd != null ? { if: a.t, dec: a.kd, kw: true } : { if: a.t, dec: a.dec ?? null });
+  }));
+  // hello/hold timers ("standby 10 timers 1 3", "timers msec 250 msec 750"), group name, authentication text
+  G.add(I, 'standby [<g:0-4095>] timers <h:1-254> <hd:2-255>', (s, a, neg) => standby(s, a, neg, (g) => {
+    if (!neg && a.hd <= a.h) return; // the hold time must be greater than the hello time
+    g.timers = neg ? null : { hello: a.h, hold: a.hd };
+  }));
+  G.add(I, 'standby [<g:0-4095>] timers <x:LINE>', (s, a, neg) => standby(s, a, neg, (g) => { g.timers = neg ? null : { text: a.x.trim() }; }));
+  G.add(I, 'standby [<g:0-4095>] name <x:WORD>', (s, a, neg) => standby(s, a, neg, (g) => { g.name = neg ? null : a.x; }));
+  G.add(I, 'standby [<g:0-4095>] authentication <x:LINE>', (s, a, neg) => standby(s, a, neg, (g) => { g.auth = neg ? null : a.x.trim(); }));
   G.add(I, 'ipv6 enable', (s, a, neg) => { for (const i of ifs(s)) i.ipv6Enabled = !neg; });
   G.add(I, 'ipv6 address <p:X:X::X/n> [eui-64]', (s, a, neg) => {
     for (const i of ifs(s)) {
@@ -530,7 +582,7 @@ export function registerConfig(G) {
   G.add(I, 'ipv6 traffic-filter <n:WORD> (in|out)', (s, a, neg) => { for (const i of ifs(s)) i.ipv6TrafficIn = neg ? null : a.n; });
   G.add(I, 'tunnel source (<ip:A.B.C.D>|<if:INTF>)', (s, a, neg) => { for (const i of ifs(s)) { if (i.kind !== 'tunnel') return { invalidAt: 0 }; i.tunnel = { ...(i.tunnel || {}), source: neg ? null : a.if ?? null, sourceIp: neg ? null : a.ip ?? null }; } });
   G.add(I, 'tunnel destination <ip:A.B.C.D>', (s, a, neg) => { for (const i of ifs(s)) { if (i.kind !== 'tunnel') return { invalidAt: 0 }; i.tunnel = { ...(i.tunnel || {}), destination: neg ? null : a.ip }; } });
-  G.add(I, 'tunnel mode gre ip', () => {});
+  // [ipsec] 'tunnel mode (gre ip|ipsec ipv4)' lives in config-crypto.js
   G.add(I, 'cdp enable', (s, a, neg) => { for (const i of ifs(s)) i.cdp = !neg; });
   G.add(I, 'negotiation auto', () => {});
 
@@ -555,10 +607,11 @@ export function registerConfig(G) {
     for (const l of lines(s)) l.transport = neg ? null : kws.join(' ');
   });
   G.add('line', 'transport output <x:LINE>', () => {});
-  G.add('line', 'access-class <n:WORD> (in|out)', (s, a, neg) => { for (const l of lines(s)) l.accessClass = neg ? null : a.n; });
+  // [labs-a] "in" filters connections to the router, "out" filters connections made from a vty session
+  G.add('line', 'access-class <n:WORD> (in|out)', (s, a, neg) => { const k = a.has('out') ? 'accessClassOut' : 'accessClass'; for (const l of lines(s)) l[k] = neg ? null : a.n; });
   G.add('line', 'exec-timeout <m:0-35791> [<sec:0-2147483>]', (s, a, neg) => { for (const l of lines(s)) l.execTimeout = neg ? null : `${a.m} ${a.sec ?? 0}`; });
   G.add('line', 'logging synchronous', (s, a, neg) => { for (const l of lines(s)) l.loggingSync = !neg; });
-  G.add('line', ['privilege level <p:0-15>', 'history size <n:0-256>', 'length <n:0-512>'], () => {});
+  G.add('line', ['history size <n:0-256>', 'length <n:0-512>'], () => {}); // privilege level: config-mgmt.js
 
   // ---------------- routing ----------------
   const proc = sameRoutingProc;
@@ -572,7 +625,12 @@ export function registerConfig(G) {
   G.add('router-ospf', 'router-id <ip:A.B.C.D>', (s, a, neg) => {
     const p = proc(s);
     p.routerId = neg ? null : a.ip;
-    if (p.rt?.activeRid != null && p.rt.activeRid !== p.routerId) return '% OSPF: Reload or use "clear ip ospf process" command, for this to take effect';
+    if (p.rt?.activeRid != null && p.rt.activeRid !== p.routerId) {
+      // takes effect at once while the process has no neighbours, otherwise only after a clear
+      const hasNbr = (p.rt.inst?.ois || []).some((o) => o.nbrs.length);
+      if (!hasNbr) { p.rt.reset = true; return; }
+      return '% OSPF: Reload or use "clear ip ospf process" command, for this to take effect';
+    }
   });
   G.add('router-ospf', 'router-id', (s, a, neg) => { if (neg) proc(s).routerId = null; }, { noOnly: true });
   G.add(ROUTER_MODES, 'passive-interface (default|<if:INTF>)', (s, a, neg) => {
@@ -582,7 +640,22 @@ export function registerConfig(G) {
     if (p.passiveDefault) { if (neg) p.noPassive.add(a.if); else p.noPassive.delete(a.if); }
     else if (neg) p.passive.delete(a.if); else p.passive.add(a.if);
   });
-  G.add('router-ospf', 'default-information originate [always] [metric <m:0-16777214>] [metric-type <t:1-2>]', (s, a, neg) => { proc(s).defaultOriginate = neg ? null : { always: a.has('always'), metric: a.m ?? null, metricType: a.t ?? null }; });
+  G.add('router-ospf', 'default-information originate [always] [metric <m:0-16777214>] [metric-type <t:1-2>] [route-map <rm:WORD>]', (s, a, neg) => { proc(s).defaultOriginate = neg ? null : { always: a.has('always'), metric: a.m ?? null, metricType: a.t ?? null, routeMap: a.rm ?? null }; });
+  // IOS takes the keywords in any order ("metric-type 1 metric 20", "metric 20 always")
+  G.add('router-ospf', 'default-information originate <rest:LINE>', (s, a, neg) => {
+    const t = a.rest.trim().split(/\s+/);
+    const o = { always: false, metric: null, metricType: null, routeMap: null };
+    const kw = (w, full) => w.length >= 1 && full.startsWith(w.toLowerCase());
+    for (let k = 0; k < t.length; k++) {
+      const w = t[k].toLowerCase(), v = t[k + 1];
+      if (kw(w, 'always')) o.always = true;
+      else if (w === 'metric' && /^\d+$/.test(v ?? '') && Number(v) <= 16777214) { o.metric = Number(v); k++; }
+      else if (w.length > 6 && kw(w, 'metric-type') && /^[12]$/.test(v ?? '')) { o.metricType = Number(v); k++; }
+      else if (kw(w, 'route-map') && w.length > 1 && v) { o.routeMap = v; k++; }
+      else return { invalidAt: 2 + k };
+    }
+    proc(s).defaultOriginate = neg ? null : o;
+  }, { hidden: true });
   G.add(['router-ospf', 'router-rip', 'router-eigrp', 'router-bgp'], 'redistribute (static|connected|rip|ospf <pid:1-65535>|eigrp <as:1-65535>|bgp <asn:1-4294967295>) [<rest:LINE>]', (s, a, neg) => {
     const p = proc(s);
     const source = ['static', 'connected', 'rip', 'ospf', 'eigrp', 'bgp'].find((x) => a.has(x));
@@ -598,19 +671,26 @@ export function registerConfig(G) {
       else if (w === 'metric') {
         if (s.ctx.router.proto === 'eigrp') { r.metric = { bw: Number(t[k + 1]), delay: Number(t[k + 2]), rel: Number(t[k + 3]), load: Number(t[k + 4]), mtu: Number(t[k + 5]) }; k += 5; if (Object.values(r.metric).some((x) => !Number.isFinite(x))) return '% Incomplete command.'; }
         else r.metric = Number(t[++k]);
-      } else if (w === 'route-map' || w === 'tag') k++;
+      } else if (w === 'route-map') r.routeMap = t[++k];
+      else if (w === 'tag') r.tag = Number(t[++k]);
+      else if (w === 'match') { while (k + 1 < t.length && /^(internal|external|1|2|nssa-external|external\s*[12])$/.test(t[k + 1])) k++; }
       else return { invalidAt: 2 + k + (pid != null ? 1 : 0) };
     }
     p.redistribute.push(r);
     if (s.ctx.router.proto === 'ospf' && !r.subnets && source !== 'bgp') return '% Only classful networks will be redistributed';
   });
-  G.add('router-ospf', 'area <ar:WORD> (stub [no-summary]|nssa [no-summary]|range <n:A.B.C.D> <m:A.B.C.D> [not-advertise]|authentication [message-digest]|default-cost <c:0-16777215>)', (s, a, neg) => {
+  G.add('router-ospf', 'area <ar:WORD> (stub [no-summary]|nssa [no-summary] [default-information-originate]|virtual-link <vl:A.B.C.D>|range <n:A.B.C.D> <m:A.B.C.D> [not-advertise]|authentication [message-digest]|default-cost <c:0-16777215>)', (s, a, neg) => {
     const p = proc(s);
     const av = areaVal(a.ar);
     if (!av) return { invalidAt: 1 };
     const ar = (p.areas[av.n] ||= {});
     if (a.has('stub')) { ar.stub = !neg; ar.noSummary = !neg && a.has('no-summary'); }
-    else if (a.has('nssa')) { ar.nssa = !neg; ar.noSummary = !neg && a.has('no-summary'); }
+    else if (a.has('nssa')) { ar.nssa = !neg; ar.noSummary = !neg && a.has('no-summary'); ar.nssaDefault = !neg && a.has('default-information-originate'); }
+    else if (a.has('virtual-link')) {
+      if (av.n === 0) return '% OSPF: Area 0 cannot be a transit area';
+      ar.virtualLinks = (ar.virtualLinks || []).filter((x) => x !== a.vl);
+      if (!neg) ar.virtualLinks.push(a.vl);
+    }
     else if (a.has('range')) {
       const len = maskToPrefix(a.m);
       ar.ranges = (ar.ranges || []).filter((r) => !(r.net === networkOf(a.n, len) && r.len === len));
@@ -652,7 +732,7 @@ export function registerConfig(G) {
     if (neg) { delete b.neighbors[a.ip]; return; }
     b.neighbors[a.ip] = { ...(b.neighbors[a.ip] || {}), remoteAs: a.as };
   });
-  G.add('router-bgp', 'neighbor <ip:A.B.C.D> (update-source <if:INTF>|next-hop-self|ebgp-multihop [<h:1-255>]|shutdown|description <t:LINE>|password <p:WORD>|activate|send-community)', (s, a, neg) => {
+  G.add('router-bgp', 'neighbor <ip:A.B.C.D> (update-source <if:INTF>|next-hop-self|ebgp-multihop [<h:1-255>]|shutdown|description <t:LINE>|activate|send-community)', (s, a, neg) => {
     const n = proc(s).neighbors[a.ip];
     if (!n) return '% Specify remote-as or peer-group commands first';
     if (a.has('update-source')) n.updateSource = neg ? null : a.if;
@@ -683,16 +763,20 @@ export function registerConfig(G) {
     const e = parseAclEntry(acl.type, [kw, ...((a.rest || '').trim().split(/\s+/))]);
     if (e.error != null) return { invalidAt: (a.seq != null ? 1 : 0) + e.error };
     if (neg) { acl.entries = acl.entries.filter((x) => JSON.stringify({ ...x, seq: 0, hits: 0 }) !== JSON.stringify({ ...e, seq: 0, hits: 0 })); return; }
+    // an entry with a sequence number already in the list is refused, not overwritten
+    if (a.seq != null && acl.entries.some((x) => x.seq === a.seq)) return '% Duplicate sequence number';
     addAclEntry(acl, e, a.seq);
   });
   G.add(['std-nacl', 'ext-nacl'], '<seq:1-2147483647>', (s, a, neg) => { if (neg) { const acl = s.dev.cfg.acls[s.ctx.acl]; acl.entries = acl.entries.filter((e) => e.seq !== a.seq); } }, { noOnly: true });
   G.add('ipv6-acl', '(permit|deny) <rest:LINE>', (s, a, neg) => { const acl = s.dev.cfg.acls6[s.ctx.acl6]; const text = `${a.$kw[0]} ${a.rest}`; acl.entries = acl.entries.filter((e) => e.text !== text); if (!neg) acl.entries.push({ text }); });
   // ---------------- DHCP pool ----------------
   const pool = (s) => s.dev.cfg.dhcp.pools[s.ctx.pool];
-  G.add('dhcp', 'network <n:A.B.C.D> [<m:A.B.C.D>]', (s, a, neg) => {
+  // mask or prefix length ("network 10.1.1.0 255.255.255.0" or "network 10.1.1.0 /24")
+  G.add('dhcp', 'network <n:A.B.C.D> [(<m:A.B.C.D>|<pl:WORD>)]', (s, a, neg) => {
     const p = pool(s);
+    if (a.pl != null && !(/^\/\d+$/.test(a.pl) && Number(a.pl.slice(1)) <= 32)) return { invalidAt: 2 };
     if (neg) { p.network = null; return; }
-    const len = a.m != null ? maskToPrefix(a.m) : classfulPrefix(a.n);
+    const len = a.m != null ? maskToPrefix(a.m) : a.pl != null ? Number(a.pl.slice(1)) : classfulPrefix(a.n);
     if (len < 0) return '% Invalid mask';
     p.network = networkOf(a.n, len);
     p.prefix = len;
@@ -728,13 +812,15 @@ function standby(s, a, neg, fn) {
     if (!i.standby[g]) i.standby[g] = { ip: null, priority: null, preempt: false, track: [] };
     fn(i.standby[g]);
     const x = i.standby[g];
-    if (x.ip == null && x.priority == null && !x.preempt && !x.track.length) delete i.standby[g];
+    if (x.ip == null && x.priority == null && !x.preempt && !x.track.length && !x.timers && !x.name && !x.auth) delete i.standby[g];
   }
 }
 
 function addAclEntry(acl, e, seq) {
   const last = acl.entries.length ? Math.max(...acl.entries.map((x) => x.seq)) : 0;
-  e.seq = seq ?? (Math.floor(last / 10) + 1) * 10;
+  // a remark takes no sequence number in IOS: it sits just after the last entry and
+  // the next permit/deny still gets the next multiple of 10
+  e.seq = seq ?? (e.remark != null ? last + 0.001 : (Math.floor(last / 10) + 1) * 10);
   e.hits = 0;
   acl.entries = acl.entries.filter((x) => x.seq !== e.seq);
   acl.entries.push(e);
@@ -790,12 +876,14 @@ function natRule(s, rest, neg) {
   c.rules.push(r);
 }
 
-function ipRoute(s, a, neg) {
+export function ipRoute(s, a, neg) {
   const len = maskToPrefix(a.mask);
   if (len < 0) return '%Inconsistent address and mask';
   if (networkOf(a.net, len) !== a.net) return '%Inconsistent address and mask';
   const t = a.rest.trim().split(/\s+/).filter(Boolean);
-  let k = 0, ifname = null, nh = null, ad = null, permanent = false, name = null, null0 = false;
+  let k = 0, ifname = null, nh = null, ad = null, permanent = false, name = null, null0 = false, track = null, tag = null;
+  const vrf = a.vrf || '';
+  if (vrf && !s.dev.cfg.vrfs?.[vrf]) return `% VRF ${vrf} does not exist`;
   if (t[k] && /^null0?$/i.test(t[k])) { null0 = true; k++; if (t[k] === '0') k++; }
   else if (t[k] && parseIPv4(t[k]) == null) {
     let n = normalizeIfName(t[k]);
@@ -809,18 +897,19 @@ function ipRoute(s, a, neg) {
     if (/^\d+$/.test(t[k])) ad = Number(t[k]);
     else if (t[k] === 'permanent') permanent = true;
     else if (t[k] === 'name') name = t[++k];
-    else if (t[k] === 'track' || t[k] === 'tag') k++;
+    else if (t[k] === 'track') track = Number(t[++k]);
+    else if (t[k] === 'tag') tag = Number(t[++k]);
     else return { invalidAt: 4 + k };
   }
   const c = s.dev.cfg;
   if (neg) {
-    c.static = c.static.filter((x) => !(x.net === a.net && x.len === len && (t.length === 0 || ((x.nh ?? null) === nh && (x.ifname ?? null) === ifname))));
+    c.static = c.static.filter((x) => !((x.vrf || '') === vrf && x.net === a.net && x.len === len && (t.length === 0 || ((x.nh ?? null) === nh && (x.ifname ?? null) === ifname))));
     return;
   }
   if (!null0 && nh == null && !ifname) return '% Incomplete command.';
   if (nh != null && ownIp(s.dev, nh)) return '%Invalid next hop address (it\'s this router)';
-  c.static = c.static.filter((x) => !(x.net === a.net && x.len === len && (x.nh ?? null) === nh && (x.ifname ?? null) === ifname));
-  c.static.push({ net: a.net, len, nh, ifname, ad, permanent, name, null0 });
+  c.static = c.static.filter((x) => !((x.vrf || '') === vrf && x.net === a.net && x.len === len && (x.nh ?? null) === nh && (x.ifname ?? null) === ifname));
+  c.static.push({ net: a.net, len, nh, ifname, ad, permanent, name, null0, track, tag, vrf: vrf || undefined });
 }
 
 function ownIp(d, ip) {
@@ -843,7 +932,7 @@ function ipAddress(s, a, neg) {
     if (len < 31 && (a.ip === networkOf(a.ip, len) || a.ip === (networkOf(a.ip, len) | (~prefixToMask(len) >>> 0)) >>> 0)) return `Bad mask /${len} for address ${fmtIPv4(a.ip)}`;
     // overlap check
     for (const o of d.cfg.interfaces.values()) {
-      if (o === i || !o.ip) continue;
+      if (o === i || !o.ip || (o.vrf || "") !== (i.vrf || "")) continue;
       const p = Math.min(len, o.ip.prefix);
       if (networkOf(o.ip.addr, p) === networkOf(a.ip, p)) {
         if (i.kind === 'loopback' || o.kind === 'loopback') continue;

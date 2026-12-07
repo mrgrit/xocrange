@@ -2,6 +2,7 @@
 // context menus and link-state dots. Device nodes are keyed so they survive re-renders.
 import { h, s, shortIf, TYPE_LABEL } from './dom.js';
 import { ICONS } from './icons.js';
+import { wirelessLines, hasWireless } from './wireless.js'; // [wifi]
 
 const DOT = 46;   // distance of the link-end dot from the device centre
 const LBL = 68;   // distance of the port label
@@ -82,6 +83,7 @@ export function createCanvas(ed) {
         s('line', { class: 'ns-wire', x1: A.x, y1: A.y, x2: B.x, y2: B.y }),
         end(A, l.a.if, 1), end(B, l.b.if, -1));
     }));
+    linksG.prepend(...wirelessLines(net)); // [wifi] association (dashed) and CAPWAP join (dotted) lines
   }
 
   function render() {
@@ -196,7 +198,10 @@ export function createCanvas(ed) {
     renderNode(drag.dev); renderLinks();
   });
 
-  const endDrag = () => { if (drag?.moved && drag.dev) ed.layoutChanged(); drag = null; };
+  const endDrag = () => {
+    if (drag?.moved && drag.dev) { ed.layoutChanged(); if (hasWireless(net)) net.changed(); } // [wifi] distance decides association
+    drag = null;
+  };
   svg.addEventListener('pointerup', endDrag);
   svg.addEventListener('pointercancel', endDrag);
 

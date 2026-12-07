@@ -1,0 +1,600 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NA 10-4 — 누리마켓 본사 3계층·무선·IPv6 완성(종합 평가 2)",
+  "notes": "[상황] 10-3에서 2계층을 끝낸 누리마켓 본사에 부서 사이 라우팅, 무선 LAN, IPv6를 올려 n1을 완성한다. 아래 요구사항 문서대로 구축하고 저장한다.\n새로 들어온 장비: 무선 LAN 컨트롤러 WLC1(HQ-D1 Fa0/1), 경량 AP LAP1(HQ-A1 Fa0/19)·LAP2(HQ-A2 Fa0/19), RADIUS 서버 SRV(HQ-A2 Fa0/24). 케이블은 연결되어 있다. LAP 자리 Fa0/19는 10-3에서 미사용으로 꺼 둔 포트다.\n미리 되어 있는 것: HQ-D1의 무선 사용자용 DHCP 풀(VLAN 10, 40), SRV의 RADIUS 서비스(클라이언트 WLC1, 직원 계정), 노트북 두 대의 무선 프로필(STAFF1은 직원 계정 kim, GUEST1은 손님 암호)과 DHCP 설정. WLC1과 LAP는 장비를 더블클릭해 여는 설정 창에서 구성한다.\n\n[요구사항 1 — 부서 사이 라우팅]\n- HQ-D1이 VLAN 사이 패킷을 라우팅한다. VLAN 10, 20, 30, 40의 게이트웨이 10.20.v.1을 HQ-D1 SVI로 만든다(Vlan99 10.20.99.1은 10-3에서 만들었다).\n\n[요구사항 2 — 무선 유선 구간]\n- HQ-D1 Fa0/1(WLC1)은 트렁크로 고정하고 협상하지 않는다. native VLAN 999, 허용 VLAN 10, 40, 99.\n- 층 스위치 Fa0/19(LAP)는 VLAN 99 액세스 포트로 켠다. 사용자 포트와 같은 보호(PortFast·BPDU Guard)를 적용한다.\n\n[요구사항 3 — 무선]\n| 장비 | 항목 | 값 |\n|---|---|---|\n| LAP1 | 주소(고정), 게이트웨이, 컨트롤러 | 10.20.99.21/24, 10.20.99.1, 10.20.99.5 |\n| LAP2 | 주소(고정), 게이트웨이, 컨트롤러 | 10.20.99.22/24, 10.20.99.1, 10.20.99.5 |\n| WLC1 | 관리 인터페이스 | 10.20.99.5/24, 게이트웨이 10.20.99.1, VLAN 99 |\n| WLC1 | 동적 인터페이스 staff | 10.20.10.5/24, 게이트웨이 10.20.10.1, VLAN 10 |\n| WLC1 | 동적 인터페이스 guest | 10.20.40.5/24, 게이트웨이 10.20.40.1, VLAN 40 |\n| WLC1 | RADIUS 서버 | 10.20.99.10, 포트 1812, 공유 비밀 Radius#Key1 |\n| WLC1 | WLAN 직원 | SSID NURI-STAFF, WPA2-Enterprise, 인터페이스 staff |\n| WLC1 | WLAN 손님 | SSID NURI-GUEST, WPA2-PSK(암호 NuriGuest2026), 인터페이스 guest |\nWLAN ID와 프로필 이름은 자유다.\n\n[요구사항 4 — IPv6]\n| VLAN | 접두사 | HQ-D1 SVI | 링크 로컬 |\n|---|---|---|---|\n| 10 | 2001:db8:20:10::/64 | 2001:db8:20:10::1 | fe80::1 |\n| 20 | 2001:db8:20:20::/64 | 2001:db8:20:20::1 | fe80::1 |\n| 30 | 2001:db8:20:30::/64 | 2001:db8:20:30::1 | fe80::1 |\n- HQ-D1이 IPv6를 라우팅한다. 여섯 부서 PC는 SLAAC로 주소를 받는다. VLAN 40, 99는 IPv4만 쓴다.\n\n[요구사항 5] 설정을 바꾼 스위치를 모두 저장한다.\n\n[확인]\n- HQ-D1: show ip interface brief, show ipv6 interface brief, show ip route, show interfaces trunk\n- WLC1 설정 창의 \"AP·클라이언트\" 탭, 노트북 netsh wlan show interfaces와 ipconfig\n- PC: ipv6config\n- PC10-1 → PC20-2(IPv4·IPv6), NMS1 → PC30-2, STAFF1 → SRV, GUEST1 → 10.20.40.1 ping",
+  "id": "na-10d-hq-l3-complete",
+  "track": "NA 기초·스위칭",
+  "level": 3,
+  "minutes": 60,
+  "topics": [
+   "L3 스위치 SVI 라우팅",
+   "WLC",
+   "경량 AP 정적 컨트롤러",
+   "WLAN–VLAN 대응",
+   "WPA2-Enterprise",
+   "WPA2-PSK",
+   "SVI IPv6",
+   "SLAAC",
+   "이중 스택",
+   "설정 저장"
+  ]
+ },
+ "devices": [
+  {
+   "id": "HQ-D1",
+   "type": "l3switch",
+   "x": 300,
+   "y": 90,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D1\n!\nip dhcp excluded-address 10.20.10.1 10.20.10.50\nip dhcp excluded-address 10.20.40.1 10.20.40.50\n!\nip dhcp pool WL-STAFF\n network 10.20.10.0 255.255.255.0\n default-router 10.20.10.1\n!\nip dhcp pool WL-GUEST\n network 10.20.40.0 255.255.255.0\n default-router 10.20.40.1\n!\nspanning-tree mode rapid-pvst\nspanning-tree vlan 10 priority 24576\nspanning-tree vlan 20 priority 24576\nspanning-tree vlan 30 priority 28672\nspanning-tree vlan 40 priority 28672\nspanning-tree vlan 99 priority 24576\n!\ninterface Port-channel1\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n spanning-tree cost 4\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n channel-group 1 mode active\n!\ninterface FastEthernet0/24\n channel-group 1 mode active\n!\ninterface GigabitEthernet0/1\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface GigabitEthernet0/2\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.1 255.255.255.0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D1\n!\nip dhcp excluded-address 10.20.10.1 10.20.10.50\nip dhcp excluded-address 10.20.40.1 10.20.40.50\n!\nip dhcp pool WL-STAFF\n network 10.20.10.0 255.255.255.0\n default-router 10.20.10.1\n!\nip dhcp pool WL-GUEST\n network 10.20.40.0 255.255.255.0\n default-router 10.20.40.1\n!\nspanning-tree mode rapid-pvst\nspanning-tree vlan 10 priority 24576\nspanning-tree vlan 20 priority 24576\nspanning-tree vlan 30 priority 28672\nspanning-tree vlan 40 priority 28672\nspanning-tree vlan 99 priority 24576\n!\ninterface Port-channel1\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n spanning-tree cost 4\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n channel-group 1 mode active\n!\ninterface FastEthernet0/24\n channel-group 1 mode active\n!\ninterface GigabitEthernet0/1\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface GigabitEthernet0/2\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.1 255.255.255.0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 30,
+     "name": "ADMIN"
+    },
+    {
+     "id": 40,
+     "name": "GUEST"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    },
+    {
+     "id": 999,
+     "name": "NATIVE"
+    }
+   ],
+   "vtpRevision": 12
+  },
+  {
+   "id": "HQ-D2",
+   "type": "l3switch",
+   "x": 660,
+   "y": 90,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D2\n!\nspanning-tree mode rapid-pvst\nspanning-tree vlan 10 priority 28672\nspanning-tree vlan 20 priority 28672\nspanning-tree vlan 30 priority 24576\nspanning-tree vlan 40 priority 24576\nspanning-tree vlan 99 priority 28672\n!\ninterface Port-channel1\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n spanning-tree cost 4\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n channel-group 1 mode active\n!\ninterface FastEthernet0/24\n channel-group 1 mode active\n!\ninterface GigabitEthernet0/1\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface GigabitEthernet0/2\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.3 255.255.255.0\n!\nip classless\nip default-gateway 10.20.99.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D2\n!\nspanning-tree mode rapid-pvst\nspanning-tree vlan 10 priority 28672\nspanning-tree vlan 20 priority 28672\nspanning-tree vlan 30 priority 24576\nspanning-tree vlan 40 priority 24576\nspanning-tree vlan 99 priority 28672\n!\ninterface Port-channel1\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n spanning-tree cost 4\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n channel-group 1 mode active\n!\ninterface FastEthernet0/24\n channel-group 1 mode active\n!\ninterface GigabitEthernet0/1\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface GigabitEthernet0/2\n switchport trunk encapsulation dot1q\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.3 255.255.255.0\n!\nip classless\nip default-gateway 10.20.99.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 30,
+     "name": "ADMIN"
+    },
+    {
+     "id": 40,
+     "name": "GUEST"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    },
+    {
+     "id": 999,
+     "name": "NATIVE"
+    }
+   ],
+   "vtpRevision": 12
+  },
+  {
+   "id": "HQ-A1",
+   "type": "switch",
+   "x": 240,
+   "y": 280,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-A1\n!\nspanning-tree mode rapid-pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/3\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/4\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/5\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/6\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/7\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/8\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/9\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/10\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/11\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/12\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/13\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/14\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/15\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/16\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/17\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/18\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/19\n shutdown\n!\ninterface FastEthernet0/20\n shutdown\n!\ninterface FastEthernet0/21\n shutdown\n!\ninterface FastEthernet0/22\n shutdown\n!\ninterface FastEthernet0/23\n shutdown\n!\ninterface FastEthernet0/24\n switchport access vlan 99\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface GigabitEthernet0/1\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface GigabitEthernet0/2\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.11 255.255.255.0\n!\nip default-gateway 10.20.99.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-A1\n!\nspanning-tree mode rapid-pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/3\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/4\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/5\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/6\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/7\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/8\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/9\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/10\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/11\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/12\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/13\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/14\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/15\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/16\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/17\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/18\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/19\n shutdown\n!\ninterface FastEthernet0/20\n shutdown\n!\ninterface FastEthernet0/21\n shutdown\n!\ninterface FastEthernet0/22\n shutdown\n!\ninterface FastEthernet0/23\n shutdown\n!\ninterface FastEthernet0/24\n switchport access vlan 99\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface GigabitEthernet0/1\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface GigabitEthernet0/2\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.11 255.255.255.0\n!\nip default-gateway 10.20.99.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 30,
+     "name": "ADMIN"
+    },
+    {
+     "id": 40,
+     "name": "GUEST"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    },
+    {
+     "id": 999,
+     "name": "NATIVE"
+    }
+   ],
+   "vtpRevision": 12
+  },
+  {
+   "id": "PC10-1",
+   "type": "pc",
+   "x": 100,
+   "y": 470,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.21",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC20-1",
+   "type": "pc",
+   "x": 240,
+   "y": 470,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.21",
+    "prefix": 24,
+    "gateway": "10.20.20.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC30-1",
+   "type": "pc",
+   "x": 380,
+   "y": 470,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.30.21",
+    "prefix": 24,
+    "gateway": "10.20.30.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "NMS1",
+   "type": "pc",
+   "x": 40,
+   "y": 330,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.99.100",
+    "prefix": 24,
+    "gateway": "10.20.99.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "HQ-A2",
+   "type": "switch",
+   "x": 720,
+   "y": 280,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-A2\n!\nspanning-tree mode rapid-pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/3\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/4\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/5\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/6\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/7\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/8\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/9\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/10\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/11\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/12\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/13\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/14\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/15\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/16\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/17\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/18\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/19\n shutdown\n!\ninterface FastEthernet0/20\n shutdown\n!\ninterface FastEthernet0/21\n shutdown\n!\ninterface FastEthernet0/22\n shutdown\n!\ninterface FastEthernet0/23\n shutdown\n!\ninterface FastEthernet0/24\n switchport access vlan 99\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface GigabitEthernet0/1\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface GigabitEthernet0/2\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.12 255.255.255.0\n!\nip default-gateway 10.20.99.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-A2\n!\nspanning-tree mode rapid-pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/3\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/4\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/5\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/6\n switchport access vlan 10\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/7\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/8\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/9\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/10\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/11\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/12\n switchport access vlan 20\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/13\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/14\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/15\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/16\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/17\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/18\n switchport access vlan 30\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface FastEthernet0/19\n shutdown\n!\ninterface FastEthernet0/20\n shutdown\n!\ninterface FastEthernet0/21\n shutdown\n!\ninterface FastEthernet0/22\n shutdown\n!\ninterface FastEthernet0/23\n shutdown\n!\ninterface FastEthernet0/24\n switchport access vlan 99\n switchport mode access\n spanning-tree portfast\n spanning-tree bpduguard enable\n!\ninterface GigabitEthernet0/1\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface GigabitEthernet0/2\n switchport trunk native vlan 999\n switchport trunk allowed vlan 10,20,30,40,99\n switchport mode trunk\n switchport nonegotiate\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n ip address 10.20.99.12 255.255.255.0\n!\nip default-gateway 10.20.99.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    },
+    {
+     "id": 30,
+     "name": "ADMIN"
+    },
+    {
+     "id": 40,
+     "name": "GUEST"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    },
+    {
+     "id": 999,
+     "name": "NATIVE"
+    }
+   ],
+   "vtpRevision": 12
+  },
+  {
+   "id": "PC10-2",
+   "type": "pc",
+   "x": 580,
+   "y": 470,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.22",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC20-2",
+   "type": "pc",
+   "x": 720,
+   "y": 470,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.22",
+    "prefix": 24,
+    "gateway": "10.20.20.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC30-2",
+   "type": "pc",
+   "x": 860,
+   "y": 470,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.30.22",
+    "prefix": 24,
+    "gateway": "10.20.30.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "WLC1",
+   "type": "wlc",
+   "x": 80,
+   "y": 90,
+   "wireless": {
+    "mgmt": {
+     "ip": "",
+     "gateway": "",
+     "vlan": 0
+    },
+    "ifaces": [],
+    "wlans": [],
+    "radius": []
+   }
+  },
+  {
+   "id": "LAP1",
+   "type": "lap",
+   "x": 120,
+   "y": 620,
+   "wireless": {
+    "mode": "dhcp",
+    "ip": "",
+    "gateway": "",
+    "wlcIp": "",
+    "channel": null,
+    "range": 450
+   }
+  },
+  {
+   "id": "LAP2",
+   "type": "lap",
+   "x": 860,
+   "y": 620,
+   "wireless": {
+    "mode": "dhcp",
+    "ip": "",
+    "gateway": "",
+    "wlcIp": "",
+    "channel": null,
+    "range": 450
+   }
+  },
+  {
+   "id": "SRV",
+   "type": "server",
+   "x": 940,
+   "y": 330,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.99.10",
+    "prefix": 24,
+    "gateway": "10.20.99.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false,
+     "aaa": {
+      "enabled": true,
+      "clients": [
+       {
+        "name": "WLC1",
+        "ip": "10.20.99.5",
+        "key": "Radius#Key1",
+        "proto": "radius"
+       }
+      ],
+      "users": [
+       {
+        "username": "kim",
+        "password": "Kim#Pass1"
+       },
+       {
+        "username": "lee",
+        "password": "Lee#Pass2"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "STAFF1",
+   "type": "laptop",
+   "x": 260,
+   "y": 720,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "wifi": {
+     "ssid": "NURI-STAFF",
+     "security": "wpa2-ent",
+     "psk": "",
+     "user": "kim",
+     "password": "Kim#Pass1"
+    },
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "GUEST1",
+   "type": "laptop",
+   "x": 760,
+   "y": 720,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "wifi": {
+     "ssid": "NURI-GUEST",
+     "security": "wpa2-psk",
+     "psk": "NuriGuest2026",
+     "user": "",
+     "password": ""
+    },
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ-D1|FastEthernet0/23",
+   "b": "HQ-D2|FastEthernet0/23",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-D1|FastEthernet0/24",
+   "b": "HQ-D2|FastEthernet0/24",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-D1|GigabitEthernet0/1",
+   "b": "HQ-A1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-D2|GigabitEthernet0/1",
+   "b": "HQ-A1|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC10-1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC20-1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/7",
+   "dce": "a"
+  },
+  {
+   "a": "PC30-1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/13",
+   "dce": "a"
+  },
+  {
+   "a": "NMS1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/24",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-D1|GigabitEthernet0/2",
+   "b": "HQ-A2|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-D2|GigabitEthernet0/2",
+   "b": "HQ-A2|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC10-2|FastEthernet0",
+   "b": "HQ-A2|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC20-2|FastEthernet0",
+   "b": "HQ-A2|FastEthernet0/7",
+   "dce": "a"
+  },
+  {
+   "a": "PC30-2|FastEthernet0",
+   "b": "HQ-A2|FastEthernet0/13",
+   "dce": "a"
+  },
+  {
+   "a": "WLC1|GigabitEthernet0/1",
+   "b": "HQ-D1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "LAP1|GigabitEthernet0",
+   "b": "HQ-A1|FastEthernet0/19",
+   "dce": "a"
+  },
+  {
+   "a": "LAP2|GigabitEthernet0",
+   "b": "HQ-A2|FastEthernet0/19",
+   "dce": "a"
+  },
+  {
+   "a": "SRV|FastEthernet0",
+   "b": "HQ-A2|FastEthernet0/24",
+   "dce": "a"
+  }
+ ]
+}

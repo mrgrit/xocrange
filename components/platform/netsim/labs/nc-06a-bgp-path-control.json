@@ -1,0 +1,173 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NC 6-1 — BGP 경로 제어: local-preference·weight·AS-path prepend",
+  "notes": "[상황] 누리마켓(AS 64500)은 두 사업자에 이중으로 연결되어 있다. R1은 ISP1(XA, AS 64501), R2는 ISP2(XB, AS 64502)에 붙어 있다.\nBGP 이웃과 network 광고는 이미 되어 있어 통신은 되지만, 경로가 정책과 다르다. ISP 라우터 XA, XB는 수정하지 않는다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 |\n|---|---|---|\n| R1 | Gi0/0 (XA) / Gi0/1 (R2) | 203.0.113.2/30, 10.255.0.1/30 |\n| R1 | Gi0/2 (본사 공인 대역) | 192.0.2.1/25 |\n| R2 | Gi0/0 (XB) / Gi0/1 (R1) | 198.51.100.2/30, 10.255.0.2/30 |\n| R2 | Gi0/2 (데이터센터 공인 대역) | 192.0.2.129/25 |\n| XA (AS 64501) | Gi0/0 (R1) / Gi0/1 (XB) / Lo1 | 203.0.113.1/30, 203.0.113.5/30, 203.0.113.65/26 |\n| XB (AS 64502) | Gi0/0 (R2) / Gi0/1 (XA) / Gi0/2 (WEB) | 198.51.100.1/30, 203.0.113.6/30, 198.51.100.65/26 |\n| PC-HQ | 본사 PC | 192.0.2.10/25, GW 192.0.2.1 |\n| PC-LAB | 데이터센터 PC | 192.0.2.140/25, GW 192.0.2.129 |\n| WEB | XB의 웹 서버 | 198.51.100.80/26, GW 198.51.100.65 |\n\n[정책]\n1. 나가는 트래픽(outbound): 회사 전체가 ISP1을 우선 쓴다. R1에서 XA 로부터 받는 모든 경로의 local-preference를 200으로 올린다(route-map 이름 FROM-ISPA).\n2. 예외: 데이터센터 대역을 가진 R2는 자신이 직접 받은 ISP2 경로를 우선한다. R2에서 XB 이웃에 weight 300을 준다.\n3. 들어오는 트래픽(inbound): 외부에서 누리마켓으로 들어올 때 ISP1을 우선 타게 한다. R2가 XB로 광고하는 경로에 자기 AS를 두 번 더 붙인다(route-map 이름 PREPEND-ISPB).\n4. 정책을 넣은 뒤 필요하면 clear ip bgp *로 다시 계산한다.\n\n[확인]\n- R1·R2의 show ip bgp에서 최적 경로(>)와 LocPrf·Weight·Path\n- XB의 show ip bgp에서 누리마켓 대역의 최적 경로가 XA 경유(64501 64500)인지, 직접 경로에 64500이 세 번 보이는지\n- PC-HQ·PC-LAB에서 WEB으로 tracert",
+  "id": "nc-06a-bgp-path-control",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "멀티홈",
+   "local-preference",
+   "weight",
+   "AS-path prepend",
+   "route-map",
+   "BGP 최적 경로 선택"
+  ]
+ },
+ "devices": [
+  {
+   "id": "XA",
+   "type": "router",
+   "x": 250,
+   "y": 90,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname XA\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.5 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback1\n ip address 203.0.113.65 255.255.255.192\n!\nrouter bgp 64501\n bgp router-id 203.0.113.65\n bgp log-neighbor-changes\n neighbor 203.0.113.2 remote-as 64500\n neighbor 203.0.113.6 remote-as 64502\n network 203.0.113.64 mask 255.255.255.192\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "XB",
+   "type": "router",
+   "x": 650,
+   "y": 90,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname XB\n!\ninterface GigabitEthernet0/0\n ip address 198.51.100.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.6 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 198.51.100.65 255.255.255.192\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter bgp 64502\n bgp router-id 198.51.100.65\n bgp log-neighbor-changes\n neighbor 198.51.100.2 remote-as 64500\n neighbor 203.0.113.5 remote-as 64501\n network 198.51.100.64 mask 255.255.255.192\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "WEB",
+   "type": "server",
+   "x": 880,
+   "y": 90,
+   "host": {
+    "ipMode": "static",
+    "ip": "198.51.100.80",
+    "prefix": 26,
+    "gateway": "198.51.100.65",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "R1",
+   "type": "router",
+   "x": 250,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R1\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 192.0.2.1 255.255.255.128\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter bgp 64500\n bgp router-id 10.0.20.1\n bgp log-neighbor-changes\n neighbor 10.255.0.2 remote-as 64500\n neighbor 10.255.0.2 next-hop-self\n neighbor 203.0.113.1 remote-as 64501\n network 192.0.2.0 mask 255.255.255.128\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R2",
+   "type": "router",
+   "x": 650,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R2\n!\ninterface GigabitEthernet0/0\n ip address 198.51.100.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 192.0.2.129 255.255.255.128\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter bgp 64500\n bgp router-id 10.0.40.1\n bgp log-neighbor-changes\n neighbor 10.255.0.1 remote-as 64500\n neighbor 10.255.0.1 next-hop-self\n neighbor 198.51.100.1 remote-as 64502\n network 192.0.2.128 mask 255.255.255.128\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-HQ",
+   "type": "pc",
+   "x": 250,
+   "y": 500,
+   "host": {
+    "ipMode": "static",
+    "ip": "192.0.2.10",
+    "prefix": 25,
+    "gateway": "192.0.2.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-LAB",
+   "type": "pc",
+   "x": 650,
+   "y": 500,
+   "host": {
+    "ipMode": "static",
+    "ip": "192.0.2.140",
+    "prefix": 25,
+    "gateway": "192.0.2.129",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "R1|GigabitEthernet0/0",
+   "b": "XA|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "R2|GigabitEthernet0/0",
+   "b": "XB|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "XA|GigabitEthernet0/1",
+   "b": "XB|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "XB|GigabitEthernet0/2",
+   "b": "WEB|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/1",
+   "b": "R2|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/2",
+   "b": "PC-HQ|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R2|GigabitEthernet0/2",
+   "b": "PC-LAB|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

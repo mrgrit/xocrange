@@ -1,0 +1,276 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NH 2-1 — 포트 보안과 err-disabled 복구",
+  "notes": "[상황] 누리마켓 본사 경영지원팀 사무실 스위치 OFFICE-SW. 지난주 Fa0/5 자리의 PC를 새 PC(PC-NEW)로 바꿨는데, 이 포트에는 예전 PC의 MAC(0019.E8A7.3C41)이 sticky로 남아 있다. PC-NEW가 프레임을 보내는 순간 위반이 일어나 포트가 err-disabled 된다. 이 장애를 복구하고, 나머지 포트에도 포트 보안을 건다.\n\n[주소] 경영지원 VLAN 30, 서브넷 10.20.30.0/24 (OFFICE-SW의 모든 포트는 VLAN 30 access 포트이고, 모든 PC·서버 주소는 설정되어 있음)\n| 장비 | 연결 | 주소 |\n|---|---|---|\n| NAS | OFFICE-SW Fa0/24 | 10.20.30.10 |\n| PC-ACC1 | OFFICE-SW Fa0/1 | 10.20.30.21 |\n| PC-ACC2 | OFFICE-SW Fa0/2 | 10.20.30.22 |\n| PC-NEW | OFFICE-SW Fa0/5 | 10.20.30.25 |\n| MEET-HUB(회의실 소형 스위치) | OFFICE-SW Fa0/10 | - |\n| MEET-1, MEET-2, MEET-3 | MEET-HUB Fa0/2~4 | 10.20.30.31~33 |\n\n[과제]\n1. 장애 재현: PC-NEW에서 NAS로 ping 하고, OFFICE-SW에서 show interfaces status, show port-security interface fa0/5로 err-disabled와 위반 횟수를 확인한다.\n2. Fa0/5 복구: 예전 PC의 sticky MAC을 지우고, 포트를 shutdown → no shutdown으로 다시 살린다. 다시 ping 하면 PC-NEW의 MAC이 sticky로 학습되어야 한다.\n3. Fa0/1, Fa0/2: access 포트, 포트 보안 켜기, 최대 1개, sticky 학습, 위반 시 shutdown.\n4. Fa0/10(회의실): access 포트, 포트 보안 켜기, 최대 2개, 위반 시 restrict.\n   MEET-1과 MEET-2의 MAC만 고정 보안 주소로 등록한다(sticky 아님). MAC은 각 PC에서 ipconfig /all로 확인한다.\n5. psecure-violation 원인의 err-disabled는 120초 뒤 자동 복구되게 한다.\n\n[확인]\n- PC-ACC1, PC-NEW, MEET-1, MEET-2 → NAS ping 성공\n- MEET-3 → NAS ping 실패, 그래도 Fa0/10은 up(restrict)이고 위반 횟수가 올라감\n- show port-security, show running-config의 sticky 주소",
+  "id": "nh-02a-port-security",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "port-security",
+   "sticky MAC",
+   "maximum",
+   "violation shutdown/restrict",
+   "고정 보안 MAC",
+   "err-disabled 복구",
+   "errdisable recovery"
+  ]
+ },
+ "devices": [
+  {
+   "id": "OFFICE-SW",
+   "type": "switch",
+   "x": 480,
+   "y": 180,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname OFFICE-SW\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 30\n!\ninterface FastEthernet0/2\n switchport access vlan 30\n!\ninterface FastEthernet0/3\n switchport access vlan 30\n!\ninterface FastEthernet0/4\n switchport access vlan 30\n!\ninterface FastEthernet0/5\n switchport access vlan 30\n switchport mode access\n switchport port-security\n switchport port-security mac-address sticky\n switchport port-security mac-address sticky 0019.E8A7.3C41\n!\ninterface FastEthernet0/6\n switchport access vlan 30\n!\ninterface FastEthernet0/7\n switchport access vlan 30\n!\ninterface FastEthernet0/8\n switchport access vlan 30\n!\ninterface FastEthernet0/9\n switchport access vlan 30\n!\ninterface FastEthernet0/10\n switchport access vlan 30\n!\ninterface FastEthernet0/11\n switchport access vlan 30\n!\ninterface FastEthernet0/12\n switchport access vlan 30\n!\ninterface FastEthernet0/13\n switchport access vlan 30\n!\ninterface FastEthernet0/14\n switchport access vlan 30\n!\ninterface FastEthernet0/15\n switchport access vlan 30\n!\ninterface FastEthernet0/16\n switchport access vlan 30\n!\ninterface FastEthernet0/17\n switchport access vlan 30\n!\ninterface FastEthernet0/18\n switchport access vlan 30\n!\ninterface FastEthernet0/19\n switchport access vlan 30\n!\ninterface FastEthernet0/20\n switchport access vlan 30\n!\ninterface FastEthernet0/21\n switchport access vlan 30\n!\ninterface FastEthernet0/22\n switchport access vlan 30\n!\ninterface FastEthernet0/23\n switchport access vlan 30\n!\ninterface FastEthernet0/24\n switchport access vlan 30\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 30,
+     "name": "ADMIN"
+    }
+   ],
+   "vtpRevision": 2
+  },
+  {
+   "id": "NAS",
+   "type": "server",
+   "x": 800,
+   "y": 120,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.30.10",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "MEET-HUB",
+   "type": "switch",
+   "x": 760,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname MEET-HUB\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-ACC1",
+   "type": "pc",
+   "x": 140,
+   "y": 420,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.30.21",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-ACC2",
+   "type": "pc",
+   "x": 300,
+   "y": 420,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.30.22",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-NEW",
+   "type": "pc",
+   "x": 460,
+   "y": 420,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.30.25",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "MEET-1",
+   "type": "pc",
+   "x": 600,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.30.31",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "MEET-2",
+   "type": "pc",
+   "x": 760,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.30.32",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "MEET-3",
+   "type": "pc",
+   "x": 900,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.30.33",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "NAS|FastEthernet0",
+   "b": "OFFICE-SW|FastEthernet0/24",
+   "dce": "a"
+  },
+  {
+   "a": "PC-ACC1|FastEthernet0",
+   "b": "OFFICE-SW|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-ACC2|FastEthernet0",
+   "b": "OFFICE-SW|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC-NEW|FastEthernet0",
+   "b": "OFFICE-SW|FastEthernet0/5",
+   "dce": "a"
+  },
+  {
+   "a": "MEET-HUB|FastEthernet0/1",
+   "b": "OFFICE-SW|FastEthernet0/10",
+   "dce": "a"
+  },
+  {
+   "a": "MEET-1|FastEthernet0",
+   "b": "MEET-HUB|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "MEET-2|FastEthernet0",
+   "b": "MEET-HUB|FastEthernet0/3",
+   "dce": "a"
+  },
+  {
+   "a": "MEET-3|FastEthernet0",
+   "b": "MEET-HUB|FastEthernet0/4",
+   "dce": "a"
+  }
+ ]
+}

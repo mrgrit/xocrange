@@ -1,0 +1,203 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NB 1-2 — 정적 경로와 플로팅 백업 경로",
+  "notes": "[상황] 누리마켓 본사(HQ)와 부산 물류센터(DC) 라우터를 직접 연결했다. 주 회선은 GigabitEthernet 전용선이고, 예비 회선으로 시리얼 회선이 하나 더 있다. 동적 라우팅 없이 정적 경로만으로 통신이 되게 만든다. ISP 라우터와 WEB 서버는 이미 구성되어 있으므로 수정하지 않는다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 용도 |\n|---|---|---|---|\n| HQ | Gi0/0 | 10.20.10.1/24 | 본사 LAN |\n| HQ | Gi0/1 | 10.255.0.1/30 | 주 회선(DC 쪽) |\n| HQ | Se0/1/0 | 10.255.0.5/30 | 예비 회선(DC 쪽) |\n| HQ | Gi0/2 | 203.0.113.2/30 | ISP 쪽 |\n| DC | Gi0/1 | 10.255.0.2/30 | 주 회선 |\n| DC | Se0/1/0 | 10.255.0.6/30 | 예비 회선 |\n| DC | Gi0/0 | 10.30.200.1/24 | 창고 LAN(설비망) |\n| DC | Gi0/2 | 10.30.30.1/24 | 사무 LAN |\n| ISP | Gi0/0 | 203.0.113.1/30 | |\n| PC-HQ | | 10.20.10.10/24, GW .1 | |\n| PC-WH | | 10.30.200.10/24, GW .1 | |\n| PC-OF | | 10.30.30.10/24, GW .1 | |\n| WEB | | 198.51.100.10/24 | 인터넷 서버 |\n\nHQ와 DC의 시리얼 인터페이스를 뺀 나머지 주소는 이미 설정되어 있다.\n\n[과제]\n1. HQ Se0/1/0과 DC Se0/1/0에 예비 회선 주소를 넣고 켠다(HQ 쪽이 DCE, clock rate 128000).\n2. HQ에 DC의 두 LAN(10.30.200.0/24, 10.30.30.0/24)을 부산 사이트 대역 전체(10.30.0.0/16) 하나로 묶는 요약 정적 경로를 만든다. 다음 홉은 주 회선의 DC 주소(10.255.0.2)로 한다.\n3. HQ에 같은 요약 경로를 예비 회선(다음 홉 10.255.0.6)으로 하나 더 넣되, 관리 거리를 20으로 두어 평소에는 쓰이지 않게 한다.\n4. HQ에 ISP(203.0.113.1)로 가는 기본 경로를 넣는다.\n5. DC에 HQ(10.255.0.1)로 가는 기본 경로를 넣고, 예비 회선(다음 홉 10.255.0.5)으로 관리 거리 20 인 플로팅 기본 경로를 넣는다.\n\n[확인]\n- HQ의 show ip route static에서 요약 경로가 [1/0]로 주 회선을 가리키는지 본다.\n- PC-HQ ↔ PC-WH, PC-OF ↔ PC-HQ, PC-WH → WEB이 통신되는지 ping으로 확인한다.\n- (선택) HQ Gi0/1을 shutdown 하면 요약 경로가 [20/0] via 10.255.0.6으로 바뀌는지 보고, 다시 no shutdown 해 둔다. 채점은 주 회선이 살아 있는 최종 상태로 한다.",
+  "id": "nb-01b-static-routing",
+  "track": "NB 라우팅·서비스",
+  "level": 1,
+  "minutes": 40,
+  "topics": [
+   "정적 경로",
+   "기본 경로",
+   "요약 정적 경로",
+   "플로팅 정적 경로",
+   "관리 거리(AD)"
+  ]
+ },
+ "devices": [
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 200,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 198.51.100.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 10.0.0.0 255.0.0.0 203.0.113.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "WEB",
+   "type": "server",
+   "x": 420,
+   "y": 80,
+   "host": {
+    "ipMode": "static",
+    "ip": "198.51.100.10",
+    "prefix": 24,
+    "gateway": "198.51.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "HQ",
+   "type": "router",
+   "x": 200,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 203.0.113.2 255.255.255.252\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "DC",
+   "type": "router",
+   "x": 640,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname DC\n!\ninterface GigabitEthernet0/0\n ip address 10.30.200.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 10.30.30.1 255.255.255.0\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-HQ",
+   "type": "switch",
+   "x": 200,
+   "y": 440,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-HQ\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-HQ",
+   "type": "pc",
+   "x": 200,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-WH",
+   "type": "pc",
+   "x": 540,
+   "y": 460,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.200.10",
+    "prefix": 24,
+    "gateway": "10.30.200.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-OF",
+   "type": "pc",
+   "x": 780,
+   "y": 460,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.30.10",
+    "prefix": 24,
+    "gateway": "10.30.30.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ|GigabitEthernet0/2",
+   "b": "ISP|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/1",
+   "b": "WEB|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ|GigabitEthernet0/1",
+   "b": "DC|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ|Serial0/1/0",
+   "b": "DC|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ|GigabitEthernet0/0",
+   "b": "SW-HQ|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-HQ|FastEthernet0",
+   "b": "SW-HQ|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "DC|GigabitEthernet0/0",
+   "b": "PC-WH|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "DC|GigabitEthernet0/2",
+   "b": "PC-OF|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

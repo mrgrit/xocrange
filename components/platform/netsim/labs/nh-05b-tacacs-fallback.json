@@ -1,0 +1,194 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NH 5-2 — TACACS+ 서버 그룹과 장애 시험",
+  "notes": "[상황] 보안 감사 보고서의 지적 14번. 본사 HQ-R1과 부산 BS-R1은 TACACS+ 서버 TAC1 한 대로만 로그인하도록 되어 있어서, 지난달 TAC1 점검 시간에 아무도 장비에 들어가지 못했다. 두 번째 서버 TAC2를 붙여 서버 그룹으로 묶고, 두 서버가 모두 응답하지 않을 때만 쓰는 비상 로컬 계정을 둔다. 콘솔은 서버와 상관없이 로컬 계정만 쓴다.\n또 TACACS+ 서버는 요청이 나온 주소로 클라이언트를 구분하는데, 라우터가 나가는 인터페이스에 따라 출발지가 달라지지 않도록 각 라우터의 Loopback0 주소에서 요청을 보내게 한다.\n라우터 주소, 경로, SSH, TAC1의 서버 설정(지금 등록된 클라이언트는 각 라우터의 나가는 인터페이스 주소)은 이미 되어 있다. ADMIN과 HQ-SW 설정은 수정하지 않는다(시험 중 포트를 내렸다가 올리는 것은 된다).\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| HQ-R1 | Gi0/0 | 10.20.99.1/24 | 관리 LAN (ADMIN 10.20.99.100) |\n| HQ-R1 | Gi0/1 | 10.20.100.1/24 | 서버 대역 (HQ-SW Gi0/1) |\n| HQ-R1 | Gi0/2 | 10.255.0.1/30 | BS-R1 쪽 |\n| HQ-R1 | Loopback0 | 10.0.20.1/32 | |\n| BS-R1 | Gi0/0 | 10.255.0.2/30 | HQ-R1 쪽 |\n| BS-R1 | Loopback0 | 10.0.30.1/32 | |\n| TAC1 | HQ-SW Fa0/1 | 10.20.100.11/24 | TACACS+ 서버 1 |\n| TAC2 | HQ-SW Fa0/2 | 10.20.100.12/24 | TACACS+ 서버 2(새로 붙임) |\n\n[계정]\n| 항목 | 값 |\n|---|---|\n| TACACS+ 공유 키 | Nuri#Tac26 |\n| 서버 계정 | netadmin / Tac#Admin26 / privilege 15 |\n| 비상 로컬 계정 | breakglass / secret Em3rgency! / privilege 15 |\n\n[과제]\n1. TAC1·TAC2의 AAA 서비스에 TACACS+ 클라이언트 HQ-R1(10.0.20.1)과 BS-R1(10.0.30.1)을 공유 키로 등록하고, 두 서버 모두에 netadmin 계정을 둔다.\n2. HQ-R1·BS-R1 공통\n   - TACACS+ 요청의 출발지를 Loopback0으로 고정한다.\n   - 이름 있는 TACACS+ 서버 TAC-1(10.20.100.11)은 이미 있다. TAC-2(10.20.100.12, 같은 키)를 더 만든다.\n   - TACACS+ 서버 그룹 NURI-TAC에 TAC-1, TAC-2 순서로 넣는다.\n   - 기본 로그인 방식 목록(default)을 NURI-TAC 그룹 → local 순서로 바꾼다.\n   - 비상 로컬 계정 breakglass를 만든다.\n   - 콘솔은 local만 쓰는 이름 있는 방식 목록 CONSOLE을 만들어 line con 0에 건다.\n3. 장애 시험: HQ-SW의 Fa0/1을 내리고 test aaa로 TAC2가 응답하는지 본다. Fa0/2까지 내리고 BS-R1에서 HQ-R1로 breakglass 계정 SSH가 되는지 본다. 시험이 끝나면 두 포트를 다시 올린다.\n4. 서버가 살아 있을 때는 breakglass로 VTY에 들어갈 수 없다는 것도 확인한다(서버가 모르는 사용자는 거절되고 local로 넘어가지 않는다).\n\n[확인]\n- show aaa servers, test aaa group NURI-TAC netadmin Tac#Admin26 legacy\n- BS-R1 콘솔: ssh -l netadmin 10.0.20.1\n- ADMIN 명령 프롬프트: ssh -l netadmin 10.20.99.1",
+  "id": "nh-05b-tacacs-fallback",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 40,
+  "topics": [
+   "TACACS+",
+   "tacacs server",
+   "aaa group server tacacs+",
+   "방식 목록",
+   "local 대체",
+   "비상 계정",
+   "ip tacacs source-interface",
+   "서버 장애 시험"
+  ]
+ },
+ "devices": [
+  {
+   "id": "ADMIN",
+   "type": "pc",
+   "x": 120,
+   "y": 120,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.99.100",
+    "prefix": 24,
+    "gateway": "10.20.99.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "HQ-R1",
+   "type": "router",
+   "x": 400,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R1\n!\nenable secret 5 $1$BhId$9Xt5qlTK3anfNjFnirQk6W\n!\naaa new-model\n!\naaa authentication login default group tacacs+\n!\nip domain-name nurimarket.example\nip ssh version 2\n!\ninterface GigabitEthernet0/0\n ip address 10.20.99.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.20.100.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n ip address 10.255.0.1 255.255.255.252\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.20.1 255.255.255.255\n!\nip classless\nip route 10.0.30.1 255.255.255.255 10.255.0.2\n!\ntacacs server TAC-1\n address ipv4 10.20.100.11\n key Nuri#Tac26\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\n transport input ssh\nline vty 5 15\n login\n transport input ssh\n!\nend",
+   "cryptoKey": {
+    "modulus": 1024
+   }
+  },
+  {
+   "id": "BS-R1",
+   "type": "router",
+   "x": 760,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BS-R1\n!\nenable secret 5 $1$BhId$9Xt5qlTK3anfNjFnirQk6W\n!\naaa new-model\n!\naaa authentication login default group tacacs+\n!\nip domain-name nurimarket.example\nip ssh version 2\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.30.1 255.255.255.255\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.1\n!\ntacacs server TAC-1\n address ipv4 10.20.100.11\n key Nuri#Tac26\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\n transport input ssh\nline vty 5 15\n login\n transport input ssh\n!\nend",
+   "cryptoKey": {
+    "modulus": 1024
+   }
+  },
+  {
+   "id": "HQ-SW",
+   "type": "switch",
+   "x": 400,
+   "y": 320,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-SW\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "TAC1",
+   "type": "server",
+   "x": 260,
+   "y": 500,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.11",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false,
+     "aaa": {
+      "enabled": true,
+      "clients": [
+       {
+        "ip": "10.20.100.1",
+        "key": "Nuri#Tac26",
+        "proto": "tacacs"
+       },
+       {
+        "ip": "10.255.0.2",
+        "key": "Nuri#Tac26",
+        "proto": "tacacs"
+       }
+      ],
+      "users": [
+       {
+        "username": "netadmin",
+        "password": "Tac#Admin26",
+        "privilege": 15
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "TAC2",
+   "type": "server",
+   "x": 540,
+   "y": 500,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.12",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "ADMIN|FastEthernet0",
+   "b": "HQ-R1|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/1",
+   "b": "HQ-SW|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/2",
+   "b": "BS-R1|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "TAC1|FastEthernet0",
+   "b": "HQ-SW|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "TAC2|FastEthernet0",
+   "b": "HQ-SW|FastEthernet0/2",
+   "dce": "a"
+  }
+ ]
+}

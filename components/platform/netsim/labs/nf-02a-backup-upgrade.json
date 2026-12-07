@@ -1,0 +1,160 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NF 2-1 — TFTP 설정 백업·복원과 IOS 업그레이드",
+  "notes": "[상황] 누리마켓 부산 물류센터 라우터 BR1의 IOS를 15.1(4)M4에서 15.5(3)M4a로 올린다. 작업 전후의 설정은 본사 서버 대역의 TFTP 서버 SRV에 보관한다. 본사 라우터 HQ는 서버 대역으로 들어가는 트래픽을 ACL DC-OUT으로 제한하고 있어서, 지금은 부산에서 SRV로 TFTP 전송이 되지 않는다. 주소와 경로는 모두 설정되어 있다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| BR1 | Gi0/0 | 10.255.0.1/30 | HQ 쪽 |\n| BR1 | Gi0/1 | 10.30.10.1/24 | 부산 LAN |\n| HQ | Gi0/0 | 10.255.0.2/30 | BR1 쪽 |\n| HQ | Gi0/1 | 10.20.100.1/24 | 본사 서버 대역, DC-OUT(out) 적용 |\n| SW-BR | Vlan1 | 10.30.10.2/24, GW .1 | 부산 스위치 관리 주소 |\n| SRV | | 10.20.100.10/24, GW .1 | TFTP 서버 |\n\n[SRV의 TFTP 파일]\n- c2900-universalk9-mz.SPA.155-3.M4a.bin (108,140,024 바이트): 새 IOS 이미지\n- BR1-update.cfg: 본사가 배포한 공통 설정(도메인 이름, NTP 서버, Syslog 서버)\n- 그 밖의 IOS 이미지\n\n[과제]\n1. HQ의 DC-OUT에 부산 쪽 대역(10.255.0.0/30, 10.30.10.0/24)에서 SRV(10.20.100.10)로 가는 UDP를 허용하는 항목을 deny 항목 앞에 넣는다. TFTP는 첫 요청만 UDP 69로 보내고 파일 데이터는 양쪽이 고른 임시 포트로 주고받는다. 목적지 포트를 69로 한정하면 전송이 끝나지 않는다.\n2. 작업 전 백업: BR1의 running-config를 SRV에 BR1-confg 라는 이름으로 올린다. SW-BR의 startup-config를 SRV에 SW-BR-confg 라는 이름으로 올린다.\n3. 새 IOS 이미지를 SRV에서 BR1의 flash로 내려받는다. 기존 이미지는 지우지 않는다.\n4. BR1-update.cfg를 BR1의 running-config에 합친다.\n5. BR1이 새 이미지로 부팅하도록 boot system을 설정한다. 새 이미지를 읽지 못할 때를 대비해 기존 이미지(c2900-universalk9-mz.SPA.151-4.M4.bin)를 두 번째 boot system으로 둔다.\n6. 설정을 저장하고 BR1을 재시작한다. 부팅할 때 읽는 boot system은 startup-config에 있는 것이다.\n7. 작업 후 백업: 재시작한 BR1의 running-config를 SRV에 BR1-after.cfg 라는 이름으로 올린다.\n\n[확인]\n- show flash: 로 두 이미지와 남은 용량을 본다.\n- 재시작 후 show version에서 Version 15.5(3)M4a와 System image file을 확인한다.\n- SRV 창의 TFTP 탭에서 올라온 파일과 내용을 확인한다.",
+  "id": "nf-02a-backup-upgrade",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "TFTP",
+   "copy running-config tftp:",
+   "copy tftp: flash:",
+   "boot system",
+   "show flash:",
+   "show version",
+   "reload",
+   "ACL"
+  ]
+ },
+ "devices": [
+  {
+   "id": "BR1",
+   "type": "router",
+   "x": 360,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BR1\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.30.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BR1\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.30.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ",
+   "type": "router",
+   "x": 620,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.20.100.1 255.255.255.0\n ip access-group DC-OUT out\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 10.30.10.0 255.255.255.0 10.255.0.1\n!\nip access-list extended DC-OUT\n permit tcp any host 10.20.100.10 eq www\n permit icmp any any\n deny ip any any\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.20.100.1 255.255.255.0\n ip access-group DC-OUT out\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 10.30.10.0 255.255.255.0 10.255.0.1\n!\nip access-list extended DC-OUT\n permit tcp any host 10.20.100.10 eq www\n permit icmp any any\n deny ip any any\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-DC",
+   "type": "switch",
+   "x": 860,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-DC\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-DC\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SRV",
+   "type": "server",
+   "x": 1060,
+   "y": 300,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.10",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false,
+     "tftp": {
+      "enabled": true,
+      "files": [
+       {
+        "name": "c2900-universalk9-mz.SPA.151-4.M4.bin",
+        "size": 33591768,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2900-universalk9-mz.SPA.155-3.M4a.bin",
+        "size": 108140024,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.150-2.SE4.bin",
+        "size": 4670455,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c2960-lanbasek9-mz.152-2.E6.bin",
+        "size": 12963328,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE4.bin",
+        "size": 13832269,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "c3560-ipservicesk9-mz.150-2.SE11.bin",
+        "size": 18874368,
+        "kind": "image",
+        "date": 1394141604000
+       },
+       {
+        "name": "BR1-update.cfg",
+        "size": 87,
+        "kind": "text",
+        "date": 1796553053610,
+        "content": "ip domain-name bs.nurimarket.example\nntp server 10.20.100.10\nlogging host 10.20.100.10\n"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "SW-BR",
+   "type": "switch",
+   "x": 360,
+   "y": 480,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-BR\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n ip address 10.30.10.2 255.255.255.0\n!\nip default-gateway 10.30.10.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-BR\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n ip address 10.30.10.2 255.255.255.0\n!\nip default-gateway 10.30.10.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  }
+ ],
+ "links": [
+  {
+   "a": "BR1|GigabitEthernet0/0",
+   "b": "HQ|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ|GigabitEthernet0/1",
+   "b": "SW-DC|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SRV|FastEthernet0",
+   "b": "SW-DC|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "BR1|GigabitEthernet0/1",
+   "b": "SW-BR|GigabitEthernet0/1",
+   "dce": "a"
+  }
+ ]
+}

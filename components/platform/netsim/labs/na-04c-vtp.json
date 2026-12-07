@@ -1,0 +1,263 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NA 4-3 — VTP 도메인 구성과 새 스위치 안전하게 추가하기",
+  "notes": "[상황] 누리마켓 본사 사무동 스위치 다섯 대에 VTP를 적용해 VLAN을 SW-CORE 한 곳에서 관리한다. 스위치 사이 링크는 모두 802.1Q 트렁크로 설정되어 있다. PC 주소는 이미 들어가 있다.\nSW-NEW는 다른 지점에서 쓰던 중고 스위치이고, 그 지점도 같은 VTP 도메인 이름과 암호를 썼다. SW-NEW는 SW-ACC2 Gi0/2에 케이블로 연결되어 있지만 SW-ACC2 Gi0/2는 shutdown 상태다. 이 포트는 SW-NEW 준비가 끝난 뒤에 연다.\n\n[연결]\n| 링크 | 비고 |\n|---|---|\n| SW-CORE Gi0/1 ↔ SW-ACC1 Gi0/1 | 트렁크 |\n| SW-CORE Gi0/2 ↔ SW-TEST Gi0/1 | 트렁크 |\n| SW-TEST Gi0/2 ↔ SW-ACC2 Gi0/1 | 트렁크 |\n| SW-ACC2 Gi0/2 ↔ SW-NEW Gi0/1 | 트렁크, SW-ACC2 쪽 shutdown |\n\n[VTP 계획]\n| 스위치 | VTP 모드 |\n|---|---|\n| SW-CORE | server |\n| SW-ACC1, SW-ACC2, SW-NEW | client |\n| SW-TEST | transparent (시험용 장비 전용 VLAN을 따로 둔다) |\n- 도메인 이름 NURI-HQ, 암호 vtpKey26. 다섯 대 모두 같게 설정한다. 버전은 기본값(1)을 쓴다.\n\n[VLAN 계획]\n| VLAN | 이름 | 서브넷 |\n|---|---|---|\n| 10 | SALES | 10.20.10.0/24 |\n| 20 | DEV | 10.20.20.0/24 |\n| 99 | MGMT | 스위치 관리용(이번 실습에서는 VLAN만 만든다) |\n| 900 | TESTBED | SW-TEST 에만 있는 로컬 VLAN |\n\n[access 포트] SW-ACC1·SW-ACC2는 설치 업체가 VTP client 모드로 바꾸고 PC 포트에 아래 VLAN 번호를 지정해 두었다. 도메인과 암호는 설정하지 않았고, VLAN이 아직 없어서 PC 포트는 비활성 상태다.\n| 스위치 | 포트 | 장치 | VLAN | 주소 |\n|---|---|---|---|---|\n| SW-ACC1 | Fa0/1 | PC-11 | 10 | 10.20.10.11/24 |\n| SW-ACC1 | Fa0/2 | PC-12 | 20 | 10.20.20.12/24 |\n| SW-ACC2 | Fa0/1 | PC-21 | 10 | 10.20.10.21/24 |\n| SW-ACC2 | Fa0/2 | PC-22 | 20 | 10.20.20.22/24 |\n| SW-NEW | Fa0/1 | PC-31 | 10 | 10.20.10.31/24 |\n| SW-TEST | Fa0/10 | (시험 장비 자리) | 900 | - |\n\n[과제]\n1. SW-CORE를 VTP server로 두고 도메인과 암호를 설정한 다음 VLAN 10, 20, 99를 이름과 함께 만든다. 도메인 이름을 바꾸면 리비전 번호가 0으로 돌아가므로, VLAN은 도메인을 설정한 뒤에 만든다.\n2. SW-ACC1, SW-ACC2에 도메인과 암호를 설정하고(모드는 client 유지) VLAN이 전파되었는지 show vtp status, show vlan brief로 확인한다. client에서는 VLAN을 만들 수 없다.\n3. SW-TEST를 transparent로 설정하고 도메인 이름과 암호도 맞춘다. transparent 스위치는 VTP 정보를 전달만 하고 자기 VLAN 데이터베이스에는 반영하지 않는다. SW-TEST를 지나가야 하는 VLAN 10, 20, 99와 로컬 VLAN 900을 SW-TEST에서 직접 만든다. VLAN 900은 다른 스위치로 전파되면 안 된다.\n4. SW-ACC1·SW-ACC2의 PC 포트가 VLAN 전파 뒤에 활성 상태가 되었는지 show vlan brief로 확인한다. SW-TEST Fa0/10은 VLAN 900 access 포트로 설정한다.\n5. SW-NEW를 추가한다. SW-NEW는 예전 지점의 VLAN과 높은 설정 리비전 번호를 가지고 있어서, 그대로 연결하면 SW-CORE를 포함한 도메인 전체의 VLAN이 SW-NEW의 것으로 바뀐다. 연결하기 전에 SW-NEW의 리비전 번호를 0으로 만들고 client로 바꾼다. 그다음 SW-ACC2 Gi0/2를 열고, SW-NEW Fa0/1을 VLAN 10에 넣는다.\n\n[확인]\n- show vtp status: 도메인, 모드, 설정 리비전 번호\n- PC-11 ↔ PC-21, PC-12 ↔ PC-22, PC-31 → PC-11 ping 성공\n- SW-CORE의 VLAN 목록에 10, 20, 99가 그대로 있고 SW-NEW의 예전 VLAN이나 VLAN 900은 없다.",
+  "id": "na-04c-vtp",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "VTP 도메인·암호",
+   "VTP server/client/transparent",
+   "설정 리비전 번호",
+   "VLAN 전파",
+   "투명 모드 로컬 VLAN",
+   "show vtp status"
+  ]
+ },
+ "devices": [
+  {
+   "id": "SW-CORE",
+   "type": "switch",
+   "x": 480,
+   "y": 90,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-CORE\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n switchport mode trunk\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-ACC1",
+   "type": "switch",
+   "x": 220,
+   "y": 280,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-ACC1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vtp": {
+    "domain": "",
+    "mode": "client",
+    "password": null,
+    "version": 1
+   }
+  },
+  {
+   "id": "SW-TEST",
+   "type": "switch",
+   "x": 740,
+   "y": 230,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-TEST\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n switchport mode trunk\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-ACC2",
+   "type": "switch",
+   "x": 740,
+   "y": 400,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-ACC2\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n switchport mode trunk\n shutdown\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vtp": {
+    "domain": "",
+    "mode": "client",
+    "password": null,
+    "version": 1
+   }
+  },
+  {
+   "id": "SW-NEW",
+   "type": "switch",
+   "x": 480,
+   "y": 520,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-NEW\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 610\n switchport mode access\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 610,
+     "name": "OLD-POS"
+    },
+    {
+     "id": 620,
+     "name": "OLD-CCTV"
+    }
+   ],
+   "vtpRevision": 22,
+   "vtp": {
+    "domain": "NURI-HQ",
+    "mode": "server",
+    "password": "vtpKey26",
+    "version": 1
+   }
+  },
+  {
+   "id": "PC-11",
+   "type": "pc",
+   "x": 120,
+   "y": 470,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.11",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-12",
+   "type": "pc",
+   "x": 300,
+   "y": 470,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.12",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-21",
+   "type": "pc",
+   "x": 760,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.21",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-22",
+   "type": "pc",
+   "x": 920,
+   "y": 560,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.22",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-31",
+   "type": "pc",
+   "x": 480,
+   "y": 680,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.31",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "SW-CORE|GigabitEthernet0/1",
+   "b": "SW-ACC1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SW-CORE|GigabitEthernet0/2",
+   "b": "SW-TEST|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SW-TEST|GigabitEthernet0/2",
+   "b": "SW-ACC2|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SW-ACC2|GigabitEthernet0/2",
+   "b": "SW-NEW|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-11|FastEthernet0",
+   "b": "SW-ACC1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-12|FastEthernet0",
+   "b": "SW-ACC1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC-21|FastEthernet0",
+   "b": "SW-ACC2|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-22|FastEthernet0",
+   "b": "SW-ACC2|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC-31|FastEthernet0",
+   "b": "SW-NEW|FastEthernet0/1",
+   "dce": "a"
+  }
+ ]
+}

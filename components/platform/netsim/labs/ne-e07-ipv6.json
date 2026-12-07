@@ -1,0 +1,291 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NE E-07 — IPv6 이중 스택 사내망",
+  "notes": "[과제 안내] 제한 시간 4시간. IPv4로 운영 중인 본사·지사 망에 IPv6을 더해 이중 스택으로 만든다. IPv4 주소, VLAN·트렁크, OSPFv2(프로세스 1), R-HQ의 IPv4 PAT는 구성되어 있으며 바꾸지 않는다. ISP6은 통신사 장비이므로 수정하지 않는다(회사 /48로 가는 경로, 외부 주소 2001:db8:ffff::1, 예비 직렬 회선의 DCE clock rate가 이미 들어 있다). 회사에 할당된 IPv6 대역은 2001:db8:10::/48이다. 배점은 맨 아래 표와 같다.\n\n[IPv6 주소]\n| 장비 | 인터페이스 | IPv6 주소 | 링크 로컬 | IPv4 (설정됨) |\n|---|---|---|---|---|\n| R-HQ | Gi0/0 (MLS) | 2001:db8:10:ff01::1/64 | 자동 | 10.1.1.1/30 |\n| R-HQ | Gi0/1 (R-BR) | 2001:db8:10:ff02::1/64 | 자동 | 10.1.1.5/30 |\n| R-HQ | Gi0/2 (ISP6 주 회선) | 2001:db8:f0::2/64 | 자동 | 203.0.113.2/30 |\n| R-HQ | Se0/1/0 (ISP6 예비 회선) | 2001:db8:f1::2/64 | 자동 | 203.0.113.6/30 |\n| MLS | Gi0/1 (R-HQ) | 2001:db8:10:ff01::2/64 | 자동 | 10.1.1.2/30 |\n| MLS | VLAN 10 직원 | 2001:db8:10:10::1/64 | fe80::1 | 172.16.10.1/24 |\n| MLS | VLAN 20 손님 | 2001:db8:10:20::1/64 | fe80::1 | 172.16.20.1/24 |\n| MLS | VLAN 100 서버 | 2001:db8:10:100::1/64 | fe80::1 | 172.16.100.1/24 |\n| R-BR | Gi0/1 (R-HQ) | 2001:db8:10:ff02::2/64 | 자동 | 10.1.1.6/30 |\n| R-BR | Gi0/0 지사 LAN | 2001:db8:10:50::/64 EUI-64 | fe80::1 | 172.16.50.1/24 |\n| ISP6 | Gi0/0 / Se0/1/0 | 2001:db8:f0::1 / 2001:db8:f1::1 | | 203.0.113.1 / 203.0.113.5 |\n\n| 단말 | 위치 | IPv6 | IPv4 (설정됨) |\n|---|---|---|---|\n| PC-ST | VLAN 10 (SW1 Fa0/1) | SLAAC | 172.16.10.10 |\n| PC-GU | VLAN 20 (SW1 Fa0/11) | SLAAC | 172.16.20.10 |\n| SRV | VLAN 100 (MLS Fa0/1) | 2001:db8:10:100::100/64, 게이트웨이 fe80::1 | 172.16.100.100 |\n| PC-BR1, PC-BR2 | 지사 LAN (SW-BR) | SLAAC | 172.16.50.10, .11 |\n\n[요구사항]\n1. IPv6 라우팅: R-HQ, MLS, R-BR에서 IPv6 유니캐스트 라우팅을 켠다.\n2. 주소: 위 표대로 IPv6 주소를 넣는다. 게이트웨이 역할 인터페이스(MLS VLAN 10·20·100, R-BR Gi0/0)의 링크 로컬 주소는 fe80::1로 고정한다. R-BR Gi0/0의 전역 주소는 접두사 2001:db8:10:50::/64에서 EUI-64로 만든다.\n3. 단말: PC-ST, PC-GU, PC-BR1, PC-BR2는 SLAAC로 주소와 게이트웨이를 받게 한다. SRV에는 표의 고정 주소와 게이트웨이를 넣는다.\n4. OSPFv3\n   - 프로세스 6. router-id는 R-HQ 10.255.255.1, MLS 10.255.255.2, R-BR 10.255.255.3.\n   - 영역 0: R-HQ Gi0/0, MLS Gi0/1과 VLAN 10·20·100. 영역 1: R-HQ Gi0/1, R-BR Gi0/1과 Gi0/0.\n   - 단말·서버 쪽 인터페이스(MLS VLAN 10·20·100, R-BR Gi0/0)에서는 hello를 보내지 않는다.\n   - ISP6 쪽 링크는 OSPFv3에 넣지 않는다.\n5. 기본 경로\n   - R-HQ에 ISP6 주 회선(2001:db8:f0::1)으로 가는 IPv6 기본 경로를 둔다.\n   - 주 회선이 끊기면 예비 회선(2001:db8:f1::1)으로 넘어가도록 관리 거리 200의 예비 기본 경로를 둔다.\n   - R-HQ는 기본 경로를 OSPFv3로 전파한다. 기본 경로가 없을 때는 전파하지 않는다.\n   - 채점기는 망을 복사해 R-HQ Gi0/2를 shutdown한 상태에서 예비 경로 항목을 시험한다.\n6. 필터 (MLS): 손님 VLAN 20은 서버 VLAN 100에 IPv4·IPv6 모두 닿지 못하게 하고, 나머지 통신은 허용한다. IPv6 ACL 이름은 GUEST6-IN, IPv4 확장 ACL 이름은 GUEST4-IN으로 하고 둘 다 VLAN 20 인터페이스 들어오는 방향에 건다.\n7. R-HQ, MLS, R-BR의 설정을 저장한다.\n\n[확인]\n- show ipv6 interface brief, show ipv6 ospf neighbor, show ipv6 protocols, show ipv6 route, show ipv6 ospf interface\n- PC에서 ipv6config, ping 2001:db8:10:100::100, ping 2001:db8:ffff::1\n- 손님 PC에서 서버로 IPv4·IPv6 ping이 모두 실패하는지, 외부로는 되는지 본다. show ipv6 access-list, show access-lists\n\n[배점]\n| 영역 | 배점 |\n|---|---|\n| 1. IPv6 주소와 링크 로컬 | 16 |\n| 2. 단말 주소(SLAAC·고정) | 13 |\n| 3. OSPFv3 | 21 |\n| 4. 기본 경로와 예비 경로 | 18 |\n| 5. 도달과 필터 | 23 |\n| 6. 마감 | 9 |\n| 합계 | 100 |",
+  "id": "ne-e07-ipv6",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "IPv6 이중 스택",
+   "ipv6 unicast-routing",
+   "링크 로컬 주소",
+   "EUI-64",
+   "SLAAC",
+   "OSPFv3 다중 영역",
+   "router-id",
+   "::/0 기본 경로",
+   "default-information originate",
+   "플로팅 정적 경로",
+   "IPv6 ACL",
+   "ipv6 traffic-filter"
+  ]
+ },
+ "devices": [
+  {
+   "id": "ISP6",
+   "type": "router",
+   "x": 520,
+   "y": 40,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP6\n!\nipv6 unicast-routing\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n ipv6 address 2001:DB8:F0::1/64\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n ip address 203.0.113.5 255.255.255.252\n ipv6 address 2001:DB8:F1::1/64\n clock rate 2000000\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 198.51.100.1 255.255.255.255\n ipv6 address 2001:DB8:FFFF::1/128\n!\nip classless\nipv6 route 2001:DB8:10::/48 2001:DB8:F0::2\nipv6 route 2001:DB8:10::/48 2001:DB8:F1::2 200\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R-HQ",
+   "type": "router",
+   "x": 520,
+   "y": 180,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R-HQ\n!\ninterface GigabitEthernet0/0\n ip address 10.1.1.1 255.255.255.252\n ip nat inside\n!\ninterface GigabitEthernet0/1\n ip address 10.1.1.5 255.255.255.252\n ip nat inside\n!\ninterface GigabitEthernet0/2\n ip address 203.0.113.2 255.255.255.252\n ip nat outside\n!\ninterface Serial0/1/0\n ip address 203.0.113.6 255.255.255.252\n ip nat outside\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.255.255.1\n log-adjacency-changes\n network 10.1.1.0 0.0.0.3 area 0\n network 10.1.1.4 0.0.0.3 area 1\n default-information originate\n!\nip nat inside source list 1 interface GigabitEthernet0/2 overload\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.1\nip route 0.0.0.0 0.0.0.0 203.0.113.5 200\n!\naccess-list 1 permit 172.16.0.0 0.0.255.255\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "MLS",
+   "type": "l3switch",
+   "x": 300,
+   "y": 320,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname MLS\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n no switchport\n ip address 10.1.1.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 172.16.10.1 255.255.255.0\n!\ninterface Vlan20\n ip address 172.16.20.1 255.255.255.0\n!\ninterface Vlan100\n ip address 172.16.100.1 255.255.255.0\n!\nrouter ospf 1\n router-id 10.255.255.2\n log-adjacency-changes\n passive-interface Vlan10\n passive-interface Vlan20\n passive-interface Vlan100\n network 10.1.1.0 0.0.0.3 area 0\n network 172.16.0.0 0.0.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "STAFF"
+    },
+    {
+     "id": 20,
+     "name": "GUEST"
+    },
+    {
+     "id": 100,
+     "name": "SERVER"
+    }
+   ],
+   "vtpRevision": 6
+  },
+  {
+   "id": "SW1",
+   "type": "switch",
+   "x": 200,
+   "y": 470,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "STAFF"
+    },
+    {
+     "id": 20,
+     "name": "GUEST"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "SRV",
+   "type": "server",
+   "x": 440,
+   "y": 470,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.100.100",
+    "prefix": 24,
+    "gateway": "172.16.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "PC-ST",
+   "type": "pc",
+   "x": 100,
+   "y": 620,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.10.10",
+    "prefix": 24,
+    "gateway": "172.16.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-GU",
+   "type": "pc",
+   "x": 300,
+   "y": 620,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.20.10",
+    "prefix": 24,
+    "gateway": "172.16.20.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "R-BR",
+   "type": "router",
+   "x": 760,
+   "y": 320,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R-BR\n!\ninterface GigabitEthernet0/0\n ip address 172.16.50.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.1.1.6 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.255.255.3\n log-adjacency-changes\n passive-interface GigabitEthernet0/0\n network 10.1.1.4 0.0.0.3 area 1\n network 172.16.50.0 0.0.0.255 area 1\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-BR",
+   "type": "switch",
+   "x": 760,
+   "y": 470,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-BR\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-BR1",
+   "type": "pc",
+   "x": 660,
+   "y": 620,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.50.10",
+    "prefix": 24,
+    "gateway": "172.16.50.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-BR2",
+   "type": "pc",
+   "x": 860,
+   "y": 620,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.50.11",
+    "prefix": 24,
+    "gateway": "172.16.50.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "R-HQ|GigabitEthernet0/2",
+   "b": "ISP6|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "R-HQ|Serial0/1/0",
+   "b": "ISP6|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "R-HQ|GigabitEthernet0/0",
+   "b": "MLS|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "R-HQ|GigabitEthernet0/1",
+   "b": "R-BR|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "MLS|GigabitEthernet0/2",
+   "b": "SW1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "MLS|FastEthernet0/1",
+   "b": "SRV|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "PC-ST|FastEthernet0",
+   "b": "SW1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-GU|FastEthernet0",
+   "b": "SW1|FastEthernet0/11",
+   "dce": "a"
+  },
+  {
+   "a": "R-BR|GigabitEthernet0/0",
+   "b": "SW-BR|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-BR1|FastEthernet0",
+   "b": "SW-BR|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-BR2|FastEthernet0",
+   "b": "SW-BR|FastEthernet0/2",
+   "dce": "a"
+  }
+ ]
+}

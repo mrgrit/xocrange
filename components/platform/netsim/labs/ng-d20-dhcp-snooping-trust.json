@@ -1,0 +1,231 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NG D-20 — DHCP 스누핑 trust 누락",
+  "notes": "[상황] 운영 티켓 INC-D20(신고: 교육 담당자). \"교육실 PC들이 오늘 아침 주소를 못 받는다. 지난달 불법 공유기 사건 뒤로 보안 설정을 했는데, 어제 스위치 업링크 포트를 교체 작업하며 설정을 다시 넣었다.\" 불법 공유기 ROGUE는 아직 교육실 포트에 꽂혀 있다.\n\n[설계] 교육실은 영업 VLAN 10(10.20.10.0/24)을 같이 쓴다. 정상 DHCP 서버는 게이트웨이 라우터 EDU-GW(풀 SALES)다. CLASS-SW는 VLAN 10에 DHCP 스누핑과 DAI를 켜고, 정상 서버로 가는 업링크 Gi0/1만 신뢰 포트로 둔다. EDU-GW는 Gi0/0에서 릴레이 정보(옵션 82)를 신뢰한다. 고정 주소 NVR은 ARP ACL NVR-STATIC으로 허용한다.\n| 장비 | CLASS-SW 포트 | 주소 |\n|---|---|---|\n| EDU-GW Gi0/0 | Gi0/1 (업링크) | 10.20.10.1 (DHCP 서버, 풀 SALES) |\n| PC-01, PC-02, PC-03 | Fa0/1, Fa0/2, Fa0/3 | DHCP |\n| ROGUE | Fa0/7 | 불법 DHCP 서버 (건드리지 말 것) |\n| NVR (CCTV 녹화기) | Fa0/12 | 10.20.10.50 고정, MAC 0032.7D62.2401 |\n\n[과제]\n1. 티켓의 증상을 직접 재현해 확인한다.\n2. 확인 명령으로 가설을 하나씩 버리거나 남기며 원인을 찾는다. 원인은 한 곳이다.\n3. 위 설계를 기준으로 원인이 된 설정만 고친다. 스누핑·DAI를 끄지 않는다. 고친 뒤 PC-01~03이 주소를 다시 받게 한다.\n4. 증상이 사라졌는지, 스누핑 바인딩에 세 PC가 올라왔는지 확인하고 설정을 저장한다. 장애 보고서(증상, 확인한 명령과 결과, 원인, 조치, 재발 확인)를 남긴다.\n\n[확인]\n- PC-01~03: ipconfig, ping 10.20.10.1\n- CLASS-SW: show logging, show ip dhcp snooping, show ip dhcp snooping binding, show ip arp inspection vlan 10",
+  "id": "ng-d20-dhcp-snooping-trust",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 25,
+  "topics": [
+   "장애 처리",
+   "DHCP snooping",
+   "신뢰/비신뢰 포트",
+   "DAI",
+   "show ip dhcp snooping",
+   "show logging",
+   "장애 보고서"
+  ]
+ },
+ "devices": [
+  {
+   "id": "EDU-GW",
+   "type": "router",
+   "x": 480,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname EDU-GW\n!\nip dhcp excluded-address 10.20.10.1 10.20.10.99\n!\nip dhcp pool SALES\n network 10.20.10.0 255.255.255.0\n default-router 10.20.10.1\n dns-server 10.20.10.1\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.1 255.255.255.0\n ip dhcp relay information trusted\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "CLASS-SW",
+   "type": "switch",
+   "x": 480,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname CLASS-SW\n!\nspanning-tree mode pvst\n!\nip dhcp snooping vlan 10\nip dhcp snooping\nip arp inspection vlan 10\nip arp inspection filter NVR-STATIC vlan 10\n!\narp access-list NVR-STATIC\n permit ip host 10.20.10.50 mac host 0032.7d62.2401\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/3\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/4\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/5\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/6\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/7\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/8\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/9\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/10\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/11\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/12\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/13\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/14\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/15\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/16\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/17\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/18\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/19\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/20\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/21\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/22\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/23\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/24\n switchport access vlan 10\n switchport mode access\n!\ninterface GigabitEthernet0/1\n switchport access vlan 10\n switchport mode access\n ip arp inspection trust\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    }
+   ],
+   "vtpRevision": 2
+  },
+  {
+   "id": "ROGUE",
+   "type": "server",
+   "x": 820,
+   "y": 260,
+   "host": {
+    "ipMode": "static",
+    "ip": "192.168.0.1",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": true,
+      "pools": [
+       {
+        "name": "HOME",
+        "gateway": "192.168.0.1",
+        "dns": "192.168.0.1",
+        "start": "192.168.0.100",
+        "prefix": 24,
+        "max": 50
+       }
+      ]
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "NVR",
+   "type": "server",
+   "x": 140,
+   "y": 260,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.50",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "PC-01",
+   "type": "pc",
+   "x": 300,
+   "y": 500,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-02",
+   "type": "pc",
+   "x": 480,
+   "y": 500,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-03",
+   "type": "pc",
+   "x": 660,
+   "y": 500,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "EDU-GW|GigabitEthernet0/0",
+   "b": "CLASS-SW|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-01|FastEthernet0",
+   "b": "CLASS-SW|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-02|FastEthernet0",
+   "b": "CLASS-SW|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC-03|FastEthernet0",
+   "b": "CLASS-SW|FastEthernet0/3",
+   "dce": "a"
+  },
+  {
+   "a": "ROGUE|FastEthernet0",
+   "b": "CLASS-SW|FastEthernet0/7",
+   "dce": "a"
+  },
+  {
+   "a": "NVR|FastEthernet0",
+   "b": "CLASS-SW|FastEthernet0/12",
+   "dce": "a"
+  }
+ ]
+}

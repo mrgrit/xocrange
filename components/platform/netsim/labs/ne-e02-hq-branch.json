@@ -1,0 +1,427 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NE E-02 — 본사·지사 라우팅과 인터넷 연결",
+  "notes": "[과제 안내] 제한 시간 4시간. 본사와 지사 두 곳을 잇고 인터넷 연결과 접근 제어를 구성한다. 지사 BR1은 전용 직렬선으로, 지사 BR2는 인터넷 회선뿐이라 ISP를 거치는 GRE 터널로 본사에 붙는다. 모든 장비의 호스트 이름과 서버·ADMIN의 고정 주소는 넣어 두었다. ISP 라우터와 INET 서버는 통신사 장비이므로 수정하지 않는다(ISP는 사설 대역 경로를 갖고 있지 않다). 지사 스위치는 설정하지 않아도 된다. 배점은 맨 아래 표와 같다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 연결·용도 |\n|---|---|---|---|\n| HQ-R | Gi0/0 | 172.16.255.1/30 | HQ-MLS Gi0/1 |\n| HQ-R | Gi0/1 | 203.0.113.2/29 | ISP Gi0/0 (203.0.113.1) |\n| HQ-R | Se0/1/0 (DCE) | 10.0.12.1/30 | BR1-R Se0/1/0 |\n| HQ-R | Tunnel0 | 10.0.13.1/30 | BR2-R로 가는 GRE 터널 |\n| HQ-MLS | Gi0/1 (라우티드) | 172.16.255.2/30 | HQ-R |\n| HQ-MLS | Vlan10 / Vlan99 / Vlan100 | 172.16.10.1 / 172.16.99.1 / 172.16.100.1 (/24) | USER / MGMT / SERVER |\n| BR1-R | Se0/1/0 | 10.0.12.2/30 | HQ-R |\n| BR1-R | Gi0/0 | 192.168.1.1/24 | 지사 1 LAN |\n| BR2-R | Gi0/1 | 198.51.100.2/30 | ISP Gi0/1 (198.51.100.1) |\n| BR2-R | Tunnel0 | 10.0.13.2/30 | HQ-R로 가는 GRE 터널 |\n| BR2-R | Gi0/0 | 192.168.2.1/24 | 지사 2 LAN |\n| DNS / WEB | NIC | 172.16.100.10 / 172.16.100.20 | 본사 서버 (HQ-MLS Fa0/10, Fa0/11) |\n| ADMIN | NIC | 172.16.99.10 | 관리 PC (HQ-SW Fa0/2) |\n| HQ-PC | NIC | DHCP | 본사 사용자 (HQ-SW Fa0/1) |\n| BR1-PC1·2 / BR2-PC1·2 | NIC | DHCP | 지사 사용자 |\n| INET | NIC | 192.0.2.100 | 인터넷 서버 |\n\n[요구사항]\n1. 본사 스위칭\n   - HQ-MLS와 HQ-SW에 VLAN 10 USER, 99 MGMT, 100 SERVER를 만든다.\n   - HQ-SW Fa0/1은 VLAN 10, Fa0/2는 VLAN 99 액세스 포트로 둔다. HQ-MLS Fa0/10·Fa0/11은 VLAN 100 액세스 포트다.\n   - HQ-SW Gi0/1 ↔ HQ-MLS Fa0/1은 802.1Q 트렁크로 한다.\n   - HQ-MLS는 라우팅을 켜고 위 표의 SVI와 라우티드 포트 주소를 넣는다.\n2. WAN 링크\n   - HQ-R–BR1-R 직렬 링크는 PPP로 캡슐화하고 양방향 CHAP 인증을 건다. 공유 암호는 WanLink26이다. DCE 쪽에 clock rate 128000을 넣는다.\n   - HQ-R과 BR2-R 사이에 GRE 터널(Tunnel0)을 만든다. 출발지는 각자의 ISP 쪽 인터페이스, 목적지는 상대의 ISP 쪽 주소다.\n   - HQ-R은 ISP(203.0.113.1)로 가는 정적 기본 경로를 둔다. BR2-R은 터널 목적지(HQ-R 공인 주소) 하나로 가는 /32 정적 경로만 ISP 쪽에 두고, 기본 경로는 본사에서 받는다.\n3. 라우팅\n   - OSPF 프로세스 1, 영역 0: HQ-R, HQ-MLS, BR1-R, BR2-R. router-id는 HQ-R 1.1.1.1, HQ-MLS 2.2.2.2, BR1-R 3.3.3.3, BR2-R 4.4.4.4.\n   - 직렬·터널·본사 내부 링크와 모든 사내 LAN을 광고한다. ISP 쪽 인터페이스는 OSPF에 넣지 않는다.\n   - 사용자·서버 LAN 쪽 인터페이스(HQ-MLS의 SVI 셋, 지사 라우터 Gi0/0)는 hello를 보내지 않는다.\n   - HQ-R은 기본 경로를 OSPF로 전파한다.\n4. DHCP·DNS·NAT\n   - HQ-R: 풀 HQ-USER(172.16.10.0/24, 게이트웨이 .1). HQ-MLS는 VLAN 10의 요청을 HQ-R 172.16.255.1로 중계한다.\n   - BR1-R: 풀 BR1-LAN(192.168.1.0/24, 게이트웨이 .1). BR2-R: 풀 BR2-LAN(192.168.2.0/24, 게이트웨이 .1).\n   - 모든 풀은 DNS 서버 172.16.100.10, 도메인 ws.example을 알려 주고 각 대역의 .1 ~ .10은 나눠 주지 않는다. 풀을 고친 뒤에는 PC에서 ipconfig /renew로 주소를 다시 받는다.\n   - DNS 서버에 A 레코드 www.ws.example → 172.16.100.20, inet.ws.example → 192.0.2.100을 넣는다.\n   - HQ-R: 사내 대역(172.16.0.0/16, 192.168.0.0/16)을 Gi0/1 주소로 PAT 변환한다. NAT 내부는 Gi0/0, Se0/1/0, Tunnel0이다.\n   - WEB(172.16.100.20)을 공인 주소 203.0.113.5로 정적 변환한다.\n5. 접근 제어·장비 보안\n   - 확장 이름 ACL BLOCK-MGMT: 지사 LAN에서 본사 관리 VLAN(172.16.99.0/24)으로 가는 IP를 막고 나머지는 허용한다. 두 지사 라우터의 LAN 인터페이스(Gi0/0)에 들어오는 방향으로 건다.\n   - 확장 이름 ACL INET-IN을 HQ-R Gi0/1에 들어오는 방향으로 건다. 인터넷에서 새로 들어오는 연결은 WEB 공인 주소의 HTTP(TCP 80)만 허용한다. 단, BR2-R과의 GRE 터널, 사내에서 시작한 TCP 연결의 응답, 사내에서 보낸 ping의 응답은 들어와야 한다.\n   - HQ-R, BR1-R, BR2-R: enable secret En4ble26, 로컬 사용자 netadmin / secret Adm1nPass, 도메인 ws.example, RSA 키 1024비트, SSH 버전 2. VTY 0-15는 로컬 로그인·SSH만 허용하고, 표준 ACL로 관리 VLAN(172.16.99.0/24)에서만 접속을 받는다.\n6. 마감: HQ-R, HQ-MLS, BR1-R, BR2-R의 설정을 저장한다.\n\n[확인]\n- show interfaces serial 0/1/0, show interfaces tunnel 0, show ip ospf neighbor (HQ-R 이웃 3개)\n- 지사 라우터 show ip route의 O*E2 기본 경로, PC의 ipconfig /all\n- 지사 PC에서 ping www.ws.example, ping inet.ws.example\n- show ip nat translations (PAT 항목과 WEB 정적 항목), INET에서 telnet 203.0.113.5 80\n- 지사 PC → ADMIN ping 실패, ADMIN에서 ssh -l netadmin 172.16.255.1 성공, HQ-PC에서는 거부\n- show access-lists 일치 횟수\n\n[배점]\n| 영역 | 배점 |\n|---|---|\n| 1. 본사 스위칭·주소 | 13 |\n| 2. WAN 링크 | 16 |\n| 3. 라우팅 | 18 |\n| 4. DHCP·DNS·NAT | 28 |\n| 5. 접근 제어·장비 보안 | 21 |\n| 6. 마감 | 4 |\n| 합계 | 100 |",
+  "id": "ne-e02-hq-branch",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "VLAN·트렁크",
+   "L3 스위치",
+   "PPP CHAP",
+   "GRE 터널",
+   "OSPF",
+   "passive-interface",
+   "default-information originate",
+   "DHCP 서버·릴레이",
+   "DNS",
+   "PAT",
+   "정적 NAT",
+   "표준 ACL",
+   "확장 이름 ACL",
+   "SSH",
+   "설정 저장"
+  ]
+ },
+ "devices": [
+  {
+   "id": "INET",
+   "type": "server",
+   "x": 520,
+   "y": 30,
+   "host": {
+    "ipMode": "static",
+    "ip": "192.0.2.100",
+    "prefix": 24,
+    "gateway": "192.0.2.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 520,
+   "y": 140,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.248\n!\ninterface GigabitEthernet0/1\n ip address 198.51.100.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 192.0.2.1 255.255.255.0\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-R",
+   "type": "router",
+   "x": 300,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BR1-R",
+   "type": "router",
+   "x": 80,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BR1-R\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BR2-R",
+   "type": "router",
+   "x": 780,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BR2-R\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-MLS",
+   "type": "l3switch",
+   "x": 300,
+   "y": 390,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-MLS\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-SW",
+   "type": "switch",
+   "x": 200,
+   "y": 520,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-SW\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "DNS",
+   "type": "server",
+   "x": 400,
+   "y": 520,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.100.10",
+    "prefix": 24,
+    "gateway": "172.16.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "WEB",
+   "type": "server",
+   "x": 520,
+   "y": 520,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.100.20",
+    "prefix": 24,
+    "gateway": "172.16.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "HQ-PC",
+   "type": "pc",
+   "x": 120,
+   "y": 650,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "ADMIN",
+   "type": "pc",
+   "x": 280,
+   "y": 650,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.99.10",
+    "prefix": 24,
+    "gateway": "172.16.99.1",
+    "dns": "172.16.100.10",
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "BR1-SW",
+   "type": "switch",
+   "x": 80,
+   "y": 400,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BR1-SW\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BR1-PC1",
+   "type": "pc",
+   "x": 20,
+   "y": 530,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "BR1-PC2",
+   "type": "pc",
+   "x": 140,
+   "y": 530,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "BR2-SW",
+   "type": "switch",
+   "x": 780,
+   "y": 400,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BR2-SW\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BR2-PC1",
+   "type": "pc",
+   "x": 720,
+   "y": 530,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "BR2-PC2",
+   "type": "pc",
+   "x": 840,
+   "y": 530,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 16,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "INET|FastEthernet0",
+   "b": "ISP|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/0",
+   "b": "HQ-R|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/1",
+   "b": "BR2-R|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R|Serial0/1/0",
+   "b": "BR1-R|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R|GigabitEthernet0/0",
+   "b": "HQ-MLS|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-MLS|FastEthernet0/1",
+   "b": "HQ-SW|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "DNS|FastEthernet0",
+   "b": "HQ-MLS|FastEthernet0/10",
+   "dce": "a"
+  },
+  {
+   "a": "WEB|FastEthernet0",
+   "b": "HQ-MLS|FastEthernet0/11",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-PC|FastEthernet0",
+   "b": "HQ-SW|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "ADMIN|FastEthernet0",
+   "b": "HQ-SW|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "BR1-R|GigabitEthernet0/0",
+   "b": "BR1-SW|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "BR1-PC1|FastEthernet0",
+   "b": "BR1-SW|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "BR1-PC2|FastEthernet0",
+   "b": "BR1-SW|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "BR2-R|GigabitEthernet0/0",
+   "b": "BR2-SW|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "BR2-PC1|FastEthernet0",
+   "b": "BR2-SW|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "BR2-PC2|FastEthernet0",
+   "b": "BR2-SW|FastEthernet0/2",
+   "dce": "a"
+  }
+ ]
+}

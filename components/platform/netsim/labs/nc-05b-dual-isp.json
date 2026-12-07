@@ -1,0 +1,165 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NC 5-2 — 누리마켓 두 ISP 연결",
+  "notes": "[상황] ISP2 회선이 개통되었다. 누리마켓(AS 64500)의 공인 대역 192.0.2.0/28(공개 서버 PUB이 있는 HQ-D1의 VLAN 100)을 두 ISP에 알리고, 두 경계 라우터가 서로 상대 ISP의 경로를 알게 한다. 본사 안은 OSPF 영역 0으로 루프백과 장비 사이 링크, 공인 대역을 이미 나르고 있다. HQ-R1·HQ-R2의 정적 기본 경로와 OSPF 기본 경로 광고는 그대로 둔다. ISP1·ISP2·INET은 사업자 장비라 수정하지 않는다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| HQ-R1 | Lo0 | 10.0.20.1/32 | |\n| HQ-R1 | Gi0/0 (ISP1) / Gi0/1 (HQ-D1) | 203.0.113.2/30, 10.255.0.1/30 | |\n| HQ-R2 | Lo0 | 10.0.20.4/32 | |\n| HQ-R2 | Gi0/0 (ISP2) / Gi0/1 (HQ-D1) | 198.51.100.10/30, 10.255.0.5/30 | |\n| HQ-D1 | Lo0 / Vlan100 | 10.0.20.2/32, 192.0.2.1/28 | 공인 대역 |\n| ISP1 (AS 64501) | Gi0/0 (HQ-R1) / Gi0/1 (INET LAN) | 203.0.113.1/30, 203.0.113.129/25 | 203.0.113.128/25 광고 |\n| ISP2 (AS 64502) | Gi0/0 (HQ-R2) / Lo1 | 198.51.100.9/30, 198.51.100.129/25 | 198.51.100.128/25 광고 |\n| PUB | 공개 서버 | 192.0.2.10/28, GW 192.0.2.1 | |\n| INET | 인터넷 시험 호스트 | 203.0.113.200/25, GW 203.0.113.129 | |\n\n[과제]\n1. HQ-R1은 ISP1(203.0.113.1, AS 64501)과, HQ-R2는 ISP2(198.51.100.9, AS 64502)와 eBGP 이웃을 맺는다. 라우터 ID는 각자 Lo0 주소로 정한다.\n2. HQ-R1과 HQ-R2는 서로의 Lo0 주소로 iBGP 이웃을 맺고, 두 라우터 모두 BGP 연결의 출발 주소를 Lo0으로 정한다. ISP 연결 링크는 OSPF에 넣지 않는다.\n3. iBGP로 받은 ISP 경로를 상대 라우터가 바로 쓸 수 있게, 각 경계 라우터는 iBGP 이웃에게 광고하는 다음 홉을 자신으로 바꾼다.\n4. 두 경계 라우터 모두 공인 대역 192.0.2.0/28을 BGP로 광고한다. BGP network 명령은 라우팅 표에 있는 경로만 광고한다는 점을 확인한다.\n5. 두 ISP의 BGP 표에서 누리마켓 대역이 어떤 AS 경로로 보이는지 확인한다.\n\n[확인]\n- show ip bgp summary (HQ-R1, HQ-R2): 이웃 줄 끝이 숫자(받은 접두사 수)인지\n- show ip bgp (HQ-R1, HQ-R2, ISP1, ISP2)\n- PUB에서 INET(203.0.113.200)으로 ping",
+  "id": "nc-05b-dual-isp",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 2,
+  "minutes": 50,
+  "topics": [
+   "eBGP",
+   "iBGP",
+   "update-source",
+   "next-hop-self",
+   "network mask",
+   "다중 ISP",
+   "show ip bgp"
+  ]
+ },
+ "devices": [
+  {
+   "id": "ISP1",
+   "type": "router",
+   "x": 200,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP1\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.129 255.255.255.128\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter bgp 64501\n bgp router-id 203.0.113.129\n bgp log-neighbor-changes\n neighbor 203.0.113.2 remote-as 64500\n network 203.0.113.128 mask 255.255.255.128\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "INET",
+   "type": "server",
+   "x": 40,
+   "y": 80,
+   "host": {
+    "ipMode": "static",
+    "ip": "203.0.113.200",
+    "prefix": 25,
+    "gateway": "203.0.113.129",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ISP2",
+   "type": "router",
+   "x": 700,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP2\n!\ninterface GigabitEthernet0/0\n ip address 198.51.100.9 255.255.255.252\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback1\n ip address 198.51.100.129 255.255.255.128\n!\nrouter bgp 64502\n bgp router-id 198.51.100.129\n bgp log-neighbor-changes\n neighbor 198.51.100.10 remote-as 64500\n network 198.51.100.128 mask 255.255.255.128\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-R1",
+   "type": "router",
+   "x": 200,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R1\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.20.1 255.255.255.255\n!\nrouter ospf 1\n router-id 10.0.20.1\n log-adjacency-changes\n network 10.0.20.1 0.0.0.0 area 0\n network 10.255.0.0 0.0.0.3 area 0\n default-information originate\n!\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-R2",
+   "type": "router",
+   "x": 700,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R2\n!\ninterface GigabitEthernet0/0\n ip address 198.51.100.10 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.5 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.20.4 255.255.255.255\n!\nrouter ospf 1\n router-id 10.0.20.4\n log-adjacency-changes\n network 10.0.20.4 0.0.0.0 area 0\n network 10.255.0.4 0.0.0.3 area 0\n default-information originate metric 50\n!\nip classless\nip route 0.0.0.0 0.0.0.0 198.51.100.9\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-D1",
+   "type": "l3switch",
+   "x": 450,
+   "y": 420,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D1\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n no switchport\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no switchport\n ip address 10.255.0.6 255.255.255.252\n!\ninterface Loopback0\n ip address 10.0.20.2 255.255.255.255\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan100\n ip address 192.0.2.1 255.255.255.240\n!\nrouter ospf 1\n router-id 10.0.20.2\n log-adjacency-changes\n passive-interface Vlan100\n network 10.0.20.2 0.0.0.0 area 0\n network 10.255.0.0 0.0.0.7 area 0\n network 192.0.2.0 0.0.0.15 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 100,
+     "name": "PUBLIC"
+    }
+   ],
+   "vtpRevision": 2
+  },
+  {
+   "id": "PUB",
+   "type": "server",
+   "x": 450,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "192.0.2.10",
+    "prefix": 28,
+    "gateway": "192.0.2.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "ISP1|GigabitEthernet0/0",
+   "b": "HQ-R1|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "ISP1|GigabitEthernet0/1",
+   "b": "INET|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "ISP2|GigabitEthernet0/0",
+   "b": "HQ-R2|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/1",
+   "b": "HQ-D1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R2|GigabitEthernet0/1",
+   "b": "HQ-D1|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-D1|FastEthernet0/1",
+   "b": "PUB|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

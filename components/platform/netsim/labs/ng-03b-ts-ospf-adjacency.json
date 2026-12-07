@@ -1,0 +1,95 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NG 3-2 — OSPF 인접 실패 원인 찾기",
+  "notes": "[상황] 누리마켓 본사의 중앙 라우터 CORE에 사이트 라우터 다섯 대가 붙어 있다. 사이트 라우터 설정을 새 담당자가 넣은 뒤로 CORE의 show ip ospf neighbor에 이웃이 하나도 보이지 않는다. CORE는 설계대로 설정되어 있으므로 고치지 않는다. 사이트마다 원인이 다르고, 한 사이트는 원인이 두 가지다.\n\n[설계]\n- OSPF 프로세스 32, 모든 인터페이스 영역 0. 타이머는 기본값(hello 10초, dead 40초).\n- router-id: CORE 10.0.20.1, R1 10.0.30.1(부산), R2 10.0.40.1(데이터센터), R3 10.0.60.1(대전), R4 10.0.70.1(광주), R5 10.0.80.1(물류 캠퍼스)\n- CORE–R3 링크만 MD5 인증을 쓴다: 인터페이스에서 ip ospf authentication message-digest, 키 번호 1, 키 Os32Md5.\n- 사이트 라우터의 Loopback0(10.s.10.1/24, s는 사이트 번호)은 그 사이트의 LAN을 대신한다. ip ospf network point-to-point로 /24 그대로 광고한다.\n\n| 링크 | CORE 쪽 | 사이트 쪽 |\n|---|---|---|\n| CORE–R1 | Gi0/0 10.255.1.1/30 | R1 Gi0/0 10.255.1.2/30 |\n| CORE–R2 | Gi0/1 10.255.2.1/30 | R2 Gi0/0 10.255.2.2/30 |\n| CORE–R3 | Gi0/2 10.255.3.1/30 | R3 Gi0/0 10.255.3.2/30 |\n| CORE–R4 | Se0/1/0 10.255.4.1/30 | R4 Se0/1/0 10.255.4.2/30 |\n| CORE–R5 | Se0/1/1 10.255.5.1/30 | R5 Se0/1/0 10.255.5.2/30 |\n\n[도구]\n- show ip ospf interface [brief], show ip protocols, show ip ospf, show running-config\n- debug ip ospf adj, debug ip ospf hello: 이웃이 되지 못한 이유가 메시지로 나온다. 영역 불일치와 router-id 중복은 %OSPF-4 로그로 보인다.\n- 이웃이 있는 프로세스에서 router-id를 바꾸면 clear ip ospf process를 해야 새 값이 쓰인다. 이웃이 하나도 없으면 바로 쓰인다. show ip ospf의 \"with ID\" 로 확인한다.\n\n[과제]\n1. 사이트 라우터 다섯 대의 설정을 설계와 맞추어 CORE와 모두 FULL 상태가 되게 한다.\n2. 사이트별로 찾은 원인과 고친 명령을 정리해 둔다.\n\n[확인]\n- CORE의 show ip ospf neighbor에 이웃 다섯이 FULL\n- CORE의 라우팅 테이블에 10.30.10.0/24, 10.40.10.0/24, 10.60.10.0/24, 10.70.10.0/24, 10.80.10.0/24가 O로 들어옴\n- R1에서 R5의 Loopback0(10.80.10.1)으로 ping 성공",
+  "id": "ng-03b-ts-ospf-adjacency",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "장애 처리",
+   "OSPF 인접 조건",
+   "영역 불일치",
+   "hello/dead 타이머",
+   "서브넷 마스크 불일치",
+   "MD5 인증",
+   "passive-interface",
+   "router-id 중복",
+   "debug ip ospf adj",
+   "debug ip ospf hello"
+  ]
+ },
+ "devices": [
+  {
+   "id": "CORE",
+   "type": "router",
+   "x": 500,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname CORE\n!\ninterface GigabitEthernet0/0\n ip address 10.255.1.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.2.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 10.255.3.1 255.255.255.252\n ip ospf authentication message-digest\n ip ospf message-digest-key 1 md5 Os32Md5\n!\ninterface Serial0/1/0\n ip address 10.255.4.1 255.255.255.252\n clock rate 128000\n!\ninterface Serial0/1/1\n ip address 10.255.5.1 255.255.255.252\n clock rate 128000\n!\ninterface Loopback0\n ip address 10.0.20.1 255.255.255.255\n!\nrouter ospf 32\n router-id 10.0.20.1\n log-adjacency-changes\n network 10.0.0.0 0.255.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R1",
+   "type": "router",
+   "x": 180,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R1\n!\ninterface GigabitEthernet0/0\n ip address 10.255.1.2 255.255.255.248\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.30.10.1 255.255.255.0\n ip ospf network point-to-point\n!\nrouter ospf 32\n router-id 10.0.30.1\n log-adjacency-changes\n network 10.30.10.0 0.0.0.255 area 0\n network 10.255.1.0 0.0.0.7 area 1\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R2",
+   "type": "router",
+   "x": 500,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R2\n!\ninterface GigabitEthernet0/0\n ip address 10.255.2.2 255.255.255.252\n ip ospf hello-interval 5\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.40.10.1 255.255.255.0\n ip ospf network point-to-point\n!\nrouter ospf 32\n router-id 10.0.40.1\n log-adjacency-changes\n network 10.0.0.0 0.255.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R3",
+   "type": "router",
+   "x": 820,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R3\n!\ninterface GigabitEthernet0/0\n ip address 10.255.3.2 255.255.255.252\n ip ospf authentication message-digest\n ip ospf message-digest-key 1 md5 os32md5\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.60.10.1 255.255.255.0\n ip ospf network point-to-point\n!\nrouter ospf 32\n router-id 10.0.60.1\n log-adjacency-changes\n network 10.0.0.0 0.255.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R4",
+   "type": "router",
+   "x": 220,
+   "y": 520,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R4\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n ip address 10.255.4.2 255.255.255.252\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.70.10.1 255.255.255.0\n ip ospf network point-to-point\n!\nrouter ospf 32\n router-id 10.0.70.1\n log-adjacency-changes\n passive-interface Serial0/1/0\n network 10.0.0.0 0.255.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R5",
+   "type": "router",
+   "x": 780,
+   "y": 520,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R5\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n ip address 10.255.5.2 255.255.255.252\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.80.10.1 255.255.255.0\n ip ospf network point-to-point\n!\nrouter ospf 32\n router-id 10.0.20.1\n log-adjacency-changes\n network 10.0.0.0 0.255.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  }
+ ],
+ "links": [
+  {
+   "a": "CORE|GigabitEthernet0/0",
+   "b": "R1|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "CORE|GigabitEthernet0/1",
+   "b": "R2|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "CORE|GigabitEthernet0/2",
+   "b": "R3|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "CORE|Serial0/1/0",
+   "b": "R4|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "CORE|Serial0/1/1",
+   "b": "R5|Serial0/1/0",
+   "dce": "a"
+  }
+ ]
+}

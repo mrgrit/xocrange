@@ -1,0 +1,169 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NC 9-2 — 누리마켓 협력사 두 곳 연결",
+  "notes": "[티켓] \"물류 협력사 PT-A(EIGRP 사용)와 PT-B(정적 경로만 가능) 연결 요청. 두 회사 모두 내부망이 172.16.10.0/24이고 HQ-R1 쪽 링크 주소도 둘 다 10.255.10.0/30으로 받기를 원함. PT-B 쪽 장비는 자주 멈추므로(링크는 살아 있으나 응답 없음) 멈추면 그쪽 경로를 거둘 것. 협력사는 사내망에 들어오지 못해야 함.\"\n\n[상황] 협력사 라우터 PT-A·PT-B와 협력사 PC는 이미 설정되어 있고 수정하지 않는다. PT-A는 classic EIGRP AS 10으로 172.16.10.0/24를 알리고, PT-B는 HQ-R1 쪽 기본 경로만 가지고 있다. HQ-R1의 협력사 쪽 인터페이스(Gi0/0, Gi0/1)에는 주소가 없다. 사내 쪽(HQ-R1–HQ-D1, OSPF)은 구성되어 있다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| HQ-R1 | Gi0/0 (PT-A) | 10.255.10.1/30 | VRF PT-A, rd 64500:11 |\n| HQ-R1 | Gi0/1 (PT-B) | 10.255.10.1/30 | VRF PT-B, rd 64500:12 |\n| HQ-R1 | Gi0/2 (HQ-D1) | 10.255.0.1/30 | 전역 |\n| PT-A / PT-B | Gi0/0 (HQ-R1) | 10.255.10.2/30 | |\n| PT-A / PT-B | Gi0/1 (협력사 LAN) | 172.16.10.1/24 | |\n| PC-A / PC-B | 협력사 PC | 172.16.10.10/24, GW 172.16.10.1 | |\n| PC-HQ | 사내 PC | 10.20.10.10/24, GW 10.20.10.1 | |\n\n[과제]\n1. HQ-R1에 VRF PT-A(rd 64500:11)와 PT-B(rd 64500:12)를 IPv4 주소 계열로 만든다.\n2. Gi0/0은 PT-A, Gi0/1은 PT-B에 넣고 둘 다 10.255.10.1/30을 준다.\n3. PT-A와는 EIGRP named mode(이름 NURI) 안에서 VRF PT-A용 주소 계열을 AS 10으로 만들어 이웃을 맺는다.\n4. PT-B 쪽은 IP SLA 5로 VRF PT-B 안의 PT-B 주소(10.255.10.2)에 icmp-echo를 보내고(지금 시작, 계속), track 5가 그 reachability를 따르게 한다.\n5. VRF PT-B에 172.16.10.0/24 정적 경로를 PT-B 쪽으로 만들고 track 5에 묶는다.\n6. 협력사 경로는 전역 라우팅 표에 나타나지 않아야 한다.\n\n[확인]\n- show vrf, show ip route vrf PT-A, show ip route vrf PT-B, show ip route\n- ping vrf PT-A 172.16.10.10, ping vrf PT-B 172.16.10.10\n- show ip sla statistics, show track 5\n- PC-HQ에서 172.16.10.10으로 ping(실패해야 함)",
+  "id": "nc-09b-partner-vrf",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "VRF-lite",
+   "vrf definition",
+   "rd",
+   "EIGRP named mode VRF",
+   "IP SLA vrf",
+   "track",
+   "ip route vrf",
+   "ping vrf"
+  ]
+ },
+ "devices": [
+  {
+   "id": "PT-A",
+   "type": "router",
+   "x": 150,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname PT-A\n!\ninterface GigabitEthernet0/0\n ip address 10.255.10.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 172.16.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter eigrp 10\n passive-interface GigabitEthernet0/1\n network 10.255.10.0 0.0.0.3\n network 172.16.10.0 0.0.0.255\n no auto-summary\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PT-B",
+   "type": "router",
+   "x": 750,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname PT-B\n!\ninterface GigabitEthernet0/0\n ip address 10.255.10.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 172.16.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.10.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-A",
+   "type": "pc",
+   "x": 40,
+   "y": 280,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.10.10",
+    "prefix": 24,
+    "gateway": "172.16.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-B",
+   "type": "pc",
+   "x": 860,
+   "y": 280,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.10.10",
+    "prefix": 24,
+    "gateway": "172.16.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "HQ-R1",
+   "type": "router",
+   "x": 450,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R1\n!\ninterface GigabitEthernet0/0\n no ip address\n!\ninterface GigabitEthernet0/1\n no ip address\n!\ninterface GigabitEthernet0/2\n ip address 10.255.0.1 255.255.255.252\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.20.1 255.255.255.255\n!\nrouter ospf 1\n router-id 10.0.20.1\n log-adjacency-changes\n network 10.0.20.1 0.0.0.0 area 0\n network 10.255.0.0 0.0.0.3 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-D1",
+   "type": "l3switch",
+   "x": 450,
+   "y": 430,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D1\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n no switchport\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 10.20.10.1 255.255.255.0\n!\nrouter ospf 1\n router-id 10.0.20.2\n log-adjacency-changes\n passive-interface Vlan10\n network 10.255.0.0 0.0.0.3 area 0\n network 10.20.10.0 0.0.0.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    }
+   ],
+   "vtpRevision": 2
+  },
+  {
+   "id": "PC-HQ",
+   "type": "pc",
+   "x": 450,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ-R1|GigabitEthernet0/0",
+   "b": "PT-A|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/1",
+   "b": "PT-B|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/2",
+   "b": "HQ-D1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PT-A|GigabitEthernet0/1",
+   "b": "PC-A|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "PT-B|GigabitEthernet0/1",
+   "b": "PC-B|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-D1|FastEthernet0/1",
+   "b": "PC-HQ|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

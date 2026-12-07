@@ -5,12 +5,22 @@ import { h, debounce, TYPE_LABEL } from './dom.js';
 import { iconSvg } from './icons.js';
 import { createCanvas } from './canvas.js';
 import { createWindows } from './windows.js';
+import { renderNotes } from './notes.js';
+import { createSim } from './sim.js'; // [sim]
+import { untraced } from '../../src/sim.js'; // [sim]
 
-const TYPES = ['router', 'switch', 'l3switch', 'pc', 'server'];
+import { WIFI_TYPES } from './wireless.js'; // [wifi]
+
+const TYPES = ['router', 'switch', 'l3switch', 'pc', 'server', 'phone', ...WIFI_TYPES]; // [voip] phone [wifi]
+import { ASA_TYPES } from './asa.js'; // [asa] ASA firewall (icon + label)
+TYPES.push(...ASA_TYPES); // [asa]
+import { THREAT_TYPES } from './threat.js'; // [threat] test host (simulated misbehaving PC)
+TYPES.push(...THREAT_TYPES); // [threat]
 
 /**
  * @param {HTMLElement} root container (should have a height)
- * @param {{lab?:object|string, readonly?:boolean, assistant?:boolean, toolbar?:boolean, tools?:Node[], onChange?:(net)=>void}} opts
+ * @param {{lab?:object|string, readonly?:boolean, assistant?:boolean, theme?:'light'|'dark'|'auto', toolbar?:boolean, tools?:Node[], onChange?:(net)=>void, sim?:boolean, onSim?:(s:{on:boolean, events:object[]})=>void}} opts
+ *   sim: start in simulation mode; onSim: recorded packet events (debounced)  // [sim]
  *   tools: extra controls of the host page, placed in the top bar after "저장" (toolbar mode only)
  */
 export function createEditor(root, opts = {}) {
@@ -40,7 +50,9 @@ export function createEditor(root, opts = {}) {
     notesText, notesEdit);
   const notesTab = h('button', { type: 'button', class: 'ns-notes-tab', onclick: () => toggleNotes(true) }, '과제');
   const main = h('div', { class: 'ns-main' });
-  const el = h('div', { class: `nsim${readonly ? ' ro' : ''}`, tabindex: '-1' }, main);
+  // theme: 'light' (xOC workspace, default) | 'dark' (xOC facility views) | 'auto' (follow the OS)
+  const theme = ['light', 'dark', 'auto'].includes(opts.theme) ? opts.theme : 'light';
+  const el = h('div', { class: `nsim${readonly ? ' ro' : ''}`, tabindex: '-1', 'data-theme': theme }, main);
   root.replaceChildren(el);
 
   let popTimer = 0;
@@ -67,6 +79,8 @@ export function createEditor(root, opts = {}) {
 
   const canvas = createCanvas(ed);
   const wins = createWindows(ed);
+  const sim = createSim(ed, canvas, opts); // [sim]
+  cleanups.push(() => sim.destroy()); // [sim]
   const zb = (label, title, fn) => h('button', { type: 'button', title, 'aria-label': title, onclick: fn }, label);
   zoomBar.append(zb('+', '확대', () => canvas.zoom(1.2)), zb('−', '축소', () => canvas.zoom(1 / 1.2)), zb('⤢', '전체 보기', () => canvas.fit()));
   stage.append(canvas.el, emptyEl, zoomBar, hintEl, toastEl, wins.el, popEl);
@@ -89,6 +103,57 @@ export function createEditor(root, opts = {}) {
     if (TYPES.includes(t) && !readonly) { e.preventDefault(); canvas.addAt(t, e.clientX, e.clientY); }
   });
 
+  // ---------- lab catalogue and grading (optional modules) ----------
+  let checks = null; // the loaded lab's grading checks (kept when saving)
+  const gradeBtn = h('button', { type: 'button', title: '과제 채점', hidden: true, onclick: () => runGrade() }, '채점');
+  const modal = h('div', { class: 'ns-modal', hidden: true, role: 'dialog', 'aria-modal': 'true' });
+  modal.addEventListener('pointerdown', (e) => { if (e.target === modal) modal.hidden = true; });
+  function showModal(title, body) {
+    modal.replaceChildren(h('div', { class: 'ns-modal-box' },
+      h('div', { class: 'ns-modal-head' }, h('strong', {}, title), h('span', { class: 'ns-spacer' }),
+        h('button', { type: 'button', class: 'ns-x', 'aria-label': '닫기', onclick: () => { modal.hidden = true; } }, '×')),
+      h('div', { class: 'ns-modal-body' }, body)));
+    modal.hidden = false;
+  }
+  const labsIndex = opts.labsIndex || new URL('../../labs/index.json', import.meta.url).href;
+  async function openCatalog() {
+    let list;
+    try { list = await (await fetch(labsIndex)).json(); } catch (e) { ed.toast(`실습 목록을 불러오지 못했습니다: ${e.message}`); return; }
+    const groups = new Map();
+    for (const l of list) { if (!groups.has(l.track)) groups.set(l.track, []); groups.get(l.track).push(l); }
+    const body = [];
+    for (const [track, labs] of groups) {
+      body.push(h('h3', { class: 'ns-cat-track' }, `${track} (${labs.length})`));
+      for (const l of labs) {
+        body.push(h('button', { type: 'button', class: 'ns-cat-item', onclick: async () => {
+          try {
+            const data = await (await fetch(new URL(l.file, labsIndex).href)).json();
+            modal.hidden = true;
+            load(data);
+            ed.toast(`"${l.title}" 을(를) 열었습니다`);
+          } catch (e) { ed.toast(`열기 실패: ${e.message}`); }
+        } },
+        h('span', { class: 'ns-cat-title' }, l.title),
+        h('span', { class: 'ns-cat-meta' }, `${'★'.repeat(l.level || 1)}${'☆'.repeat(3 - (l.level || 1))} · ${l.minutes || '?'}분${l.points != null ? ` · ${l.points}점` : ''}`),   // no score where the index has none (a host that does not grade)
+        h('span', { class: 'ns-cat-topics' }, (l.topics || []).join(' · '))));
+      }
+    }
+    showModal('실습 목록', body);
+  }
+  let grader = null;
+  async function runGrade() {
+    if (!checks?.length) return;
+    try { grader ||= await import('../../src/grader/index.js'); } catch { gradeBtn.hidden = true; ed.toast('채점 모듈이 없는 환경입니다'); return; }
+    const r = untraced(net, () => grader.grade(net, checks)); // [sim] grading pings are not recorded
+    showModal(`채점 결과 ${r.score} / ${r.total}점 (${r.percent}%)`, [
+      h('div', { class: 'ns-grade-bar' }, h('span', { style: `width:${r.percent}%` })),
+      ...r.results.map((x) => h('div', { class: `ns-grade-row ${x.ok ? 'ok' : 'no'}` },
+        h('span', { class: 'ns-grade-mark' }, x.ok ? '✓' : '✗'),
+        h('span', { class: 'ns-grade-title' }, x.title),
+        h('span', { class: 'ns-grade-pts' }, `${x.points}/${x.max}`))),
+    ]);
+  }
+
   // ---------- top bar (full editor only) ----------
   let nameInput = null;
   if (opts.toolbar) {
@@ -107,17 +172,23 @@ export function createEditor(root, opts = {}) {
       btn('새 랩', () => { if (confirm('현재 랩을 지우고 새로 시작할까요?')) load({ meta: { name: '새 랩' } }); }),
       btn('열기', () => file.click(), 'JSON 파일 열기'),
       btn('저장', () => download(), 'JSON 파일로 저장'),
+      btn('실습', () => openCatalog(), '실습 목록에서 랩 열기'),
+      gradeBtn,
+      sim.button, // [sim]
       nameInput, file, ...(opts.tools || []),
       h('span', { class: 'ns-spacer' }),
       notesTab, aiTab));
   } else {
     stage.append(notesTab, aiTab);
+    stage.append(sim.button); sim.button.classList.add('float'); // [sim]
     notesTab.classList.add('float');
     aiTab.classList.add('float');
   }
 
   if (!readonly) main.append(palette);
   main.append(stage, notesPanel, aiPanel);
+  main.append(sim.panel); // [sim]
+  el.append(modal);
 
   function toggleNotes(open) {
     notesPanel.classList.toggle('closed', !open);
@@ -131,7 +202,11 @@ export function createEditor(root, opts = {}) {
     notesEditBtn.textContent = on ? '완료' : '편집';
     if (on) { notesEdit.value = net.meta.notes || ''; notesEdit.focus(); } else showNotes();
   }
-  function showNotes() { notesText.textContent = net.meta.notes || (readonly ? '' : '과제 내용이 없습니다. "편집"으로 적을 수 있습니다.'); notesText.classList.toggle('empty', !net.meta.notes); }
+  function showNotes() {
+    if (net.meta.notes) renderNotes(notesText, net.meta.notes);
+    else notesText.textContent = readonly ? '' : '과제 내용이 없습니다. "편집"으로 적을 수 있습니다.';
+    notesText.classList.toggle('empty', !net.meta.notes);
+  }
 
   function toggleAi(open, remember = true) {
     aiPanel.classList.toggle('closed', !open);
@@ -174,6 +249,9 @@ export function createEditor(root, opts = {}) {
     wins.closeAll();
     canvas.cancel();
     net.load(data || {});
+    sim.clear(); // [sim] a newly opened lab starts with an empty record
+    checks = Array.isArray(data?.checks) && data.checks.length ? data.checks : null;
+    gradeBtn.hidden = !checks || opts.grading === false;
     if (nameInput) nameInput.value = net.meta.name;
     editNotes(false);
     toggleNotes(!!net.meta.notes && window.innerWidth >= 900);   // a lab with a task opens with the task in view
@@ -181,7 +259,7 @@ export function createEditor(root, opts = {}) {
     requestAnimationFrame(() => canvas.fit());
     notify();
   }
-  function exportLab() { return net.toJSON(); }
+  function exportLab() { const j = net.toJSON(); if (checks) j.checks = checks; return j; }
   function download() {
     const blob = new Blob([JSON.stringify(exportLab(), null, 2)], { type: 'application/json' });
     const a = h('a', { href: URL.createObjectURL(blob), download: `${(net.meta.name || 'lab').replace(/[\\/:*?"<>|]+/g, '_')}.json` });
@@ -193,6 +271,8 @@ export function createEditor(root, opts = {}) {
 
   return {
     net, el, load,
+    setTheme(t) { if (['light', 'dark', 'auto'].includes(t)) el.dataset.theme = t; },
+    sim: sim.api, // [sim] {on, enable(v), events(), clear(), pdu(from, to)}
     export: exportLab,
     download,
     destroy() { cleanups.forEach((f) => f()); notify.cancel(); canvas.destroy(); wins.closeAll(); el.remove(); },

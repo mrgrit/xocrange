@@ -1,0 +1,247 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NB 6-1 — 와일드카드와 순서 번호",
+  "notes": "[상황] 누리마켓 본사 영업 LAN(10.20.10.0/24)의 PC 일부만 프린터와 사내 웹 서버를 쓰게 하는 정책을 손본다. 앞 담당자가 만든 이름 확장 ACL SRV-IN이 R1의 서버 쪽 인터페이스(Gi0/2, 나가는 방향)에 이미 걸려 있다. ACL을 지우고 새로 만들지 말고, 순서 번호로 항목을 끼워 넣거나 지워서 고친다.\n[시작 상태] R1의 SRV-IN 항목은 다음과 같다. 프린터 쪽 인터페이스에는 ACL이 없다.\n    10 permit tcp 10.20.10.0 0.0.0.255 host 10.20.100.80 eq www\n    20 deny ip 10.20.10.0 0.0.0.255 10.20.100.0 0.0.0.255\n    30 permit ip any any\n    40 deny ip host 10.20.10.200 any\n\n[주소]\n| 장비 | 주소 | 비고 |\n|---|---|---|\n| R1 Gi0/0 / Gi0/1 / Gi0/2 | 10.20.10.1/24 / 10.20.200.1/24 / 10.20.100.1/24 | 영업 LAN / 프린터 LAN / 서버 LAN |\n| PC-A, PC-B, PC-C, PC-D | 10.20.10.10, .70, .130, .200 (/24) | 영업 LAN |\n| PRN | 10.20.200.10/24 | 프린터 |\n| WEB | 10.20.100.80/24 | 사내 웹 서버(TCP 80) |\n\n[정책]\n- 웹 서버: PC-B(10.20.10.70)는 웹 서버의 웹(TCP 80)을 쓰지 못한다. 다른 영업 PC는 지금처럼 웹만 쓴다.\n- 프린터: 영업 LAN에서는 10.20.10.0 ~ 10.20.10.63과 10.20.10.200만 프린터 LAN에 닿는다.\n\n[과제]\n1. SRV-IN의 10번 항목보다 앞에, 순서 번호 5로 PC-B의 웹 접속을 막는 항목을 끼워 넣는다.\n2. SRV-IN에서 어떤 패킷도 맞을 수 없는 항목 하나를 찾아 순서 번호로 지운다. 왜 맞을 수 없는지 첫 일치 규칙으로 설명한다.\n3. 프린터 정책은 이름 표준 ACL PRN-ALLOW로 만든다. 첫 줄에 remark로 정책을 한 줄 적고, 와일드카드 마스크 하나로 .0 ~ .63을 지정한다. 표준 ACL은 출발지만 보므로 목적지에 가까운 곳(프린터 쪽 인터페이스, 나가는 방향)에 건다.\n4. PC마다 웹 서버(웹 브라우저 또는 명령 프롬프트의 telnet 10.20.100.80 80)와 프린터(ping 10.20.200.10)를 시험하고, show access-lists의 적중 수를 본다.\n\n[확인]\n- show access-lists SRV-IN의 첫 줄이 5번 항목인지, 지운 항목이 없는지\n- PC-A·PC-C 웹 허용, PC-B 웹 거부\n- PC-A·PC-D 프린터 허용, PC-B·PC-C 프린터 거부",
+  "id": "nb-06a-acl-wildcard-seq",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "와일드카드 마스크",
+   "첫 일치",
+   "암묵적 deny",
+   "순서 번호",
+   "이름 ACL 편집",
+   "표준 ACL 위치",
+   "remark",
+   "show access-lists"
+  ]
+ },
+ "devices": [
+  {
+   "id": "R1",
+   "type": "router",
+   "x": 460,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R1\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.20.200.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n ip address 10.20.100.1 255.255.255.0\n ip access-group SRV-IN out\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nip access-list extended SRV-IN\n permit tcp 10.20.10.0 0.0.0.255 host 10.20.100.80 eq www\n deny ip 10.20.10.0 0.0.0.255 10.20.100.0 0.0.0.255\n permit ip any any\n deny ip host 10.20.10.200 any\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-OFF",
+   "type": "switch",
+   "x": 200,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-OFF\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-A",
+   "type": "pc",
+   "x": 40,
+   "y": 80,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-B",
+   "type": "pc",
+   "x": 40,
+   "y": 200,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.70",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-C",
+   "type": "pc",
+   "x": 40,
+   "y": 320,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.130",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-D",
+   "type": "pc",
+   "x": 40,
+   "y": 440,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.200",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PRN",
+   "type": "server",
+   "x": 720,
+   "y": 120,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.200.10",
+    "prefix": 24,
+    "gateway": "10.20.200.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "WEB",
+   "type": "server",
+   "x": 720,
+   "y": 400,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.80",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "R1|GigabitEthernet0/0",
+   "b": "SW-OFF|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-A|FastEthernet0",
+   "b": "SW-OFF|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-B|FastEthernet0",
+   "b": "SW-OFF|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "PC-C|FastEthernet0",
+   "b": "SW-OFF|FastEthernet0/3",
+   "dce": "a"
+  },
+  {
+   "a": "PC-D|FastEthernet0",
+   "b": "SW-OFF|FastEthernet0/4",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/1",
+   "b": "PRN|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R1|GigabitEthernet0/2",
+   "b": "WEB|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

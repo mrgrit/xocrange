@@ -1,0 +1,558 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NE E-03 — 무선 LAN 통합",
+  "notes": "[과제 안내] 제한 시간 4시간. 본사 무선(WLC와 경량 AP), 회의실 단독 AP, 매장 무선 공유기를 한 번에 정비한다. 이미 구성된 것: EDGE(인터넷 연결과 PAT), MLS1의 VLAN·SVI·라우팅, MLS1과 SW1·SW2 사이 트렁크, 서버 주소. ISP·INET은 통신사 장비이므로 수정하지 않는다. 노트북 OUT-NB는 퇴직자 장비이므로 수정하지 않는다. 무선 장비(WR-SHOP, AP1, WLC1, LAP)와 노트북은 장비를 더블클릭해 여는 설정 창에서 구성한다. 배점은 맨 아래 표와 같다.\n\n[주소]\n| VLAN | 이름 | 서브넷 | 게이트웨이(MLS1 SVI) | 용도 |\n|---|---|---|---|---|\n| 10 | STAFF | 172.16.10.0/24 | 172.16.10.1 | 직원 무선 |\n| 20 | GUEST | 172.16.20.0/24 | 172.16.20.1 | 손님 무선 |\n| 30 | CONF | 172.16.30.0/24 | 172.16.30.1 | 회의실 무선 |\n| 99 | AP-MGMT | 172.16.99.0/24 | 172.16.99.1 | AP 관리 |\n| 100 | SERVER | 172.16.100.0/24 | 172.16.100.1 | 서버·WLC |\n\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| SRV1 | Fa0 | 172.16.100.10/24 | DHCP·RADIUS 서버, MLS1 Fa0/2 |\n| WLC1 | 관리 | 172.16.100.5/24, GW 172.16.100.1, VLAN 100(태그) | MLS1 Fa0/1 |\n| WLC1 | 동적 staff / guest | 172.16.10.5/24 (VLAN 10) / 172.16.20.5/24 (VLAN 20) | 게이트웨이는 각 VLAN의 .1 |\n| AP1 | 관리 | 172.16.99.10/24, GW 172.16.99.1 | SW2 Fa0/1, 태그 없이 |\n| LAP1, LAP2 | Gi0 | DHCP (172.16.99.0/24) | SW1 Fa0/1, Fa0/2 |\n| WR-SHOP | Internet0 | 203.0.113.6/30, GW 203.0.113.5 | ISP Gi0/2 |\n| WR-SHOP | LAN | 192.168.10.1/24 | 매장 |\n| INET | Fa0 | 198.51.100.100/24 | 인터넷 웹·DNS 서버 |\n\n[계정·키]\n| 항목 | 값 |\n|---|---|\n| RADIUS 공유 키(WLC1·AP1 ↔ SRV1, 포트 1812) | WsRad#2026 |\n| 직원 사용자 | hong / Hong#2026 (STAFF-NB), choi / Choi#2026 (CONF-NB) |\n| WS-GUEST 암호 | Guest#2026 |\n| WS-BOARD 암호 | Board#2026 |\n| WS-SHOP 암호 | Shop#2026 |\n| 공용 DNS | 198.51.100.100 (www.ws.example) |\n\n[요구사항]\n1. 유선 스위칭\n   - SW1: VLAN 99 이름 AP-MGMT를 만들고 Fa0/1·Fa0/2(LAP)를 VLAN 99 access로 둔다. Gi0/1(MLS1 쪽)은 트렁크로 한다.\n   - SW2: VLAN 10·30·99를 이름표대로 만들고 Gi0/1(MLS1 쪽)은 트렁크로 한다. Fa0/1(AP1)은 802.1Q 트렁크로 하고, native VLAN은 99, 허용 VLAN은 10,30,99만 둔다.\n   - MLS1 Fa0/1(WLC1)은 802.1Q 트렁크로 하고 허용 VLAN은 10,20,100만 둔다.\n   - MLS1, SW1, SW2의 설정을 저장한다.\n2. 매장 무선 공유기 WR-SHOP\n   - WAN은 정적 주소(주소표), DNS 198.51.100.100. LAN 192.168.10.1/24, DHCP는 192.168.10.50부터 30개, DNS 198.51.100.100. NAT를 켠다.\n   - SSID WS-SHOP, WPA2-PSK, 채널 1.\n   - SHOP-NB는 무선으로, SHOP-PC는 유선(Ethernet1)으로 DHCP 주소를 받는다.\n3. 회의실 단독 AP AP1\n   - 관리 주소는 주소표대로 정적으로 두고, 채널 11을 쓴다.\n   - SSID WS-CONF: WPA2-Enterprise, VLAN 30, RADIUS 서버 SRV1.\n   - SSID WS-BOARD: WPA2-PSK, VLAN 10, 방송하지 않는다(숨김).\n   - CONF-NB는 choi 계정으로 WS-CONF에, BOARD-NB는 WS-BOARD에 연결하고 DHCP로 주소를 받는다.\n4. WLC와 경량 AP\n   - MLS1에 AP용 DHCP 풀(VLAN 99, 게이트웨이 172.16.99.1)을 만들고 172.16.99.1 ~ 172.16.99.20은 나눠 주지 않는다. AP가 다른 서브넷의 WLC1을 찾도록 옵션 43(TLV, 유형 f1)으로 WLC1 관리 주소를 준다.\n   - WLC1에 관리 인터페이스, 동적 인터페이스 staff·guest, RADIUS 서버 SRV1을 주소표대로 설정한다.\n   - WLC1 WLAN: SSID WS-STAFF(WPA2-Enterprise, 인터페이스 staff), SSID WS-GUEST(WPA2-PSK, 인터페이스 guest). WLAN ID·프로필 이름은 자유다.\n   - LAP1·LAP2가 WLC1에 가입해야 한다. STAFF-NB는 hong 계정으로 WS-STAFF에, GUEST-NB는 WS-GUEST에 연결하고 DHCP로 주소를 받는다.\n5. 서비스와 손님 격리\n   - SRV1의 DHCP 서비스에 풀 세 개를 만든다: STAFF(172.16.10.100부터 100개), GUEST(172.16.20.100부터 100개), CONF(172.16.30.100부터 100개). 게이트웨이는 각 VLAN의 .1, DNS는 198.51.100.100.\n   - MLS1의 VLAN 10·20·30 SVI는 DHCP 요청을 SRV1로 중계한다.\n   - SRV1의 AAA 서비스를 켜고 RADIUS 클라이언트 WLC1·AP1(키 WsRad#2026)과 직원 사용자 hong, choi를 등록한다. 퇴직자 kang은 등록하지 않는다.\n   - 손님 VLAN 20에서 사내 대역 172.16.0.0/16으로 가는 IP는 모두 막고 나머지(인터넷)는 허용한다. 확장 ACL을 출발지에 가장 가까운 L3 인터페이스에 건다.\n\n[확인]\n- 노트북에서 netsh wlan show interfaces(SSID·AP), ipconfig(서브넷), ping www.ws.example\n- WLC1 설정 창의 AP·클라이언트 목록, AP1 설정 창의 SSID·VLAN\n- SW2·MLS1에서 show interfaces trunk, MLS1에서 show ip dhcp pool, show access-lists\n- GUEST-NB에서 SRV1 ping 실패, INET 웹(TCP 80) 접속 성공\n\n[배점]\n| 영역 | 배점 |\n|---|---|\n| 1. 유선 스위칭 | 18 |\n| 2. 매장 무선 공유기 | 16 |\n| 3. 회의실 AP | 18 |\n| 4. WLC와 경량 AP | 24 |\n| 5. 서비스와 손님 격리 | 24 |\n| 합계 | 100 |",
+  "id": "ne-e03-wireless",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "무선 공유기",
+   "WPA2-PSK",
+   "단독 AP",
+   "SSID-VLAN 대응",
+   "숨긴 SSID",
+   "WLC",
+   "경량 AP",
+   "DHCP 옵션 43",
+   "WPA2-Enterprise",
+   "RADIUS",
+   "서버 DHCP·릴레이",
+   "트렁크 native VLAN",
+   "손님망 격리 ACL"
+  ]
+ },
+ "devices": [
+  {
+   "id": "INET",
+   "type": "server",
+   "x": 100,
+   "y": 60,
+   "host": {
+    "ipMode": "static",
+    "ip": "198.51.100.100",
+    "prefix": 24,
+    "gateway": "198.51.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": true,
+      "records": [
+       {
+        "name": "www.ws.example",
+        "type": "A",
+        "addr": "198.51.100.100"
+       }
+      ]
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ISP",
+   "type": "router",
+   "x": 340,
+   "y": 60,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP\n!\ninterface GigabitEthernet0/0\n ip address 198.51.100.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 203.0.113.5 255.255.255.252\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "EDGE",
+   "type": "router",
+   "x": 560,
+   "y": 60,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname EDGE\n!\ninterface GigabitEthernet0/0\n ip address 10.1.1.1 255.255.255.252\n ip nat inside\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.2 255.255.255.252\n ip nat outside\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip nat inside source list 1 interface GigabitEthernet0/1 overload\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.1\nip route 172.16.0.0 255.255.0.0 10.1.1.2\n!\naccess-list 1 permit 172.16.0.0 0.0.255.255\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "WR-SHOP",
+   "type": "wrouter",
+   "x": 1160,
+   "y": 160,
+   "wireless": {
+    "wan": {
+     "mode": "dhcp",
+     "ip": "",
+     "gateway": "",
+     "dns": ""
+    },
+    "lan": {
+     "ip": "192.168.0.1/24"
+    },
+    "dhcp": {
+     "enabled": true,
+     "start": "192.168.0.100",
+     "count": 50,
+     "dns": ""
+    },
+    "nat": true,
+    "radio": {
+     "enabled": true,
+     "ssid": "Default",
+     "security": "open",
+     "psk": "",
+     "radiusIp": "",
+     "radiusSecret": "",
+     "channel": 6,
+     "hidden": false,
+     "macFilter": "off",
+     "macs": []
+    },
+    "range": 450
+   }
+  },
+  {
+   "id": "SHOP-PC",
+   "type": "pc",
+   "x": 1040,
+   "y": 330,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "SHOP-NB",
+   "type": "laptop",
+   "x": 1220,
+   "y": 330,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "wifi": {
+     "ssid": "",
+     "security": "open",
+     "psk": "",
+     "user": "",
+     "password": ""
+    },
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "WLC1",
+   "type": "wlc",
+   "x": 300,
+   "y": 200,
+   "wireless": {
+    "mgmt": {
+     "ip": "",
+     "gateway": "",
+     "vlan": 0
+    },
+    "ifaces": [],
+    "wlans": [],
+    "radius": []
+   }
+  },
+  {
+   "id": "MLS1",
+   "type": "l3switch",
+   "x": 560,
+   "y": 200,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname MLS1\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/3\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface FastEthernet0/4\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n no switchport\n ip address 10.1.1.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 172.16.10.1 255.255.255.0\n!\ninterface Vlan20\n ip address 172.16.20.1 255.255.255.0\n!\ninterface Vlan30\n ip address 172.16.30.1 255.255.255.0\n!\ninterface Vlan99\n ip address 172.16.99.1 255.255.255.0\n!\ninterface Vlan100\n ip address 172.16.100.1 255.255.255.0\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.1.1.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "STAFF"
+    },
+    {
+     "id": 20,
+     "name": "GUEST"
+    },
+    {
+     "id": 30,
+     "name": "CONF"
+    },
+    {
+     "id": 99,
+     "name": "AP-MGMT"
+    },
+    {
+     "id": 100,
+     "name": "SERVER"
+    }
+   ],
+   "vtpRevision": 10
+  },
+  {
+   "id": "SRV1",
+   "type": "server",
+   "x": 800,
+   "y": 200,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.100.10",
+    "prefix": 24,
+    "gateway": "172.16.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "SW1",
+   "type": "switch",
+   "x": 380,
+   "y": 360,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW2",
+   "type": "switch",
+   "x": 780,
+   "y": 360,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW2\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "LAP1",
+   "type": "lap",
+   "x": 240,
+   "y": 500,
+   "wireless": {
+    "mode": "dhcp",
+    "ip": "",
+    "gateway": "",
+    "wlcIp": "",
+    "channel": null,
+    "range": 450
+   }
+  },
+  {
+   "id": "LAP2",
+   "type": "lap",
+   "x": 520,
+   "y": 500,
+   "wireless": {
+    "mode": "dhcp",
+    "ip": "",
+    "gateway": "",
+    "wlcIp": "",
+    "channel": null,
+    "range": 450
+   }
+  },
+  {
+   "id": "AP1",
+   "type": "ap",
+   "x": 840,
+   "y": 520,
+   "wireless": {
+    "mgmt": {
+     "mode": "none",
+     "ip": "",
+     "gateway": ""
+    },
+    "enabled": true,
+    "channel": 1,
+    "nativeVlan": 1,
+    "ssids": [
+     {
+      "ssid": "Default",
+      "security": "open",
+      "psk": "",
+      "vlan": null,
+      "hidden": false
+     }
+    ],
+    "radius": {
+     "ip": "",
+     "secret": ""
+    },
+    "range": 450
+   }
+  },
+  {
+   "id": "STAFF-NB",
+   "type": "laptop",
+   "x": 200,
+   "y": 640,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "wifi": {
+     "ssid": "",
+     "security": "open",
+     "psk": "",
+     "user": "",
+     "password": ""
+    },
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "OUT-NB",
+   "type": "laptop",
+   "x": 340,
+   "y": 680,
+   "host": {
+    "ipMode": "dhcp",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "wifi": {
+     "ssid": "WS-STAFF",
+     "security": "wpa2-ent",
+     "psk": "",
+     "user": "kang",
+     "password": "Kang#2026"
+    },
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "GUEST-NB",
+   "type": "laptop",
+   "x": 560,
+   "y": 640,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "wifi": {
+     "ssid": "",
+     "security": "open",
+     "psk": "",
+     "user": "",
+     "password": ""
+    },
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "CONF-NB",
+   "type": "laptop",
+   "x": 780,
+   "y": 660,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "wifi": {
+     "ssid": "",
+     "security": "open",
+     "psk": "",
+     "user": "",
+     "password": ""
+    },
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "BOARD-NB",
+   "type": "laptop",
+   "x": 920,
+   "y": 660,
+   "host": {
+    "ipMode": "static",
+    "ip": null,
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "wifi": {
+     "ssid": "",
+     "security": "open",
+     "psk": "",
+     "user": "",
+     "password": ""
+    },
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "INET|FastEthernet0",
+   "b": "ISP|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/1",
+   "b": "EDGE|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "ISP|GigabitEthernet0/2",
+   "b": "WR-SHOP|Internet0",
+   "dce": "a"
+  },
+  {
+   "a": "SHOP-PC|FastEthernet0",
+   "b": "WR-SHOP|Ethernet1",
+   "dce": "a"
+  },
+  {
+   "a": "EDGE|GigabitEthernet0/0",
+   "b": "MLS1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "WLC1|GigabitEthernet0/1",
+   "b": "MLS1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SRV1|FastEthernet0",
+   "b": "MLS1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "MLS1|FastEthernet0/3",
+   "b": "SW1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "MLS1|FastEthernet0/4",
+   "b": "SW2|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "LAP1|GigabitEthernet0",
+   "b": "SW1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "LAP2|GigabitEthernet0",
+   "b": "SW1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "AP1|GigabitEthernet0",
+   "b": "SW2|FastEthernet0/1",
+   "dce": "a"
+  }
+ ]
+}

@@ -1,0 +1,221 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NA 7-1 — LACP·PAgP 이더채널",
+  "notes": "[상황] 누리마켓 본사 분배 스위치 HUB와 1층 스위치 LIB-SW, 2층 스위치 GYM-SW는 층마다 케이블 두 가닥으로 연결되어 있다. 지금은 STP가 한 가닥씩 막고 있어 대역폭이 절반만 쓰인다. 두 가닥을 이더채널로 묶어 하나의 논리 링크로 쓰게 하고, 그 위로 영업·개발 VLAN을 트렁크로 넘긴다. VLAN과 PC 포트는 이미 구성되어 있다.\n\n[연결]\n| 묶음 | 포트 | 프로토콜과 모드 |\n|---|---|---|\n| Port-channel 1 | HUB Fa0/21-22 ↔ LIB-SW Fa0/21-22 | LACP. HUB active, LIB-SW passive |\n| Port-channel 2 | HUB Fa0/23-24 ↔ GYM-SW Fa0/23-24 | PAgP. HUB desirable, GYM-SW auto |\n\n[VLAN과 주소]\n| VLAN | 이름 | 서브넷 | PC |\n|---|---|---|---|\n| 10 | SALES | 10.20.10.0/24 | LIB-T 10.20.10.11, GYM-T 10.20.10.12 |\n| 20 | DEV | 10.20.20.0/24 | LIB-S 10.20.20.11, GYM-S 10.20.20.12 |\n\n[과제]\n1. HUB–LIB-SW 두 링크를 LACP 채널 그룹 1로 묶는다. 모드는 위 표대로 정한다.\n2. HUB–GYM-SW 두 링크를 PAgP 채널 그룹 2로 묶는다. 모드는 위 표대로 정한다.\n3. 네 스위치 쪽 Port-channel 인터페이스(HUB의 Po1·Po2, LIB-SW Po1, GYM-SW Po2)를 802.1Q 트렁크로 고정하고 VLAN 10, 20만 허용한다.\n   멤버 포트를 따로 설정하지 말고 Port-channel 인터페이스에서 설정한다.\n4. 두 채널 모두 멤버 두 개가 (P) 상태로 묶였는지 확인한다.\n\n[확인]\n- HUB에서 show etherchannel summary: Po1(SU) LACP, Po2(SU) PAgP, 멤버 (P)\n- show interfaces trunk에 Po1, Po2가 trunking\n- LIB-T ↔ GYM-T, LIB-S ↔ GYM-S ping 성공",
+  "id": "na-07a-etherchannel",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "EtherChannel",
+   "LACP active/passive",
+   "PAgP desirable/auto",
+   "Port-channel 트렁크",
+   "show etherchannel summary"
+  ]
+ },
+ "devices": [
+  {
+   "id": "HUB",
+   "type": "switch",
+   "x": 500,
+   "y": 140,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HUB\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "LIB-SW",
+   "type": "switch",
+   "x": 260,
+   "y": 360,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname LIB-SW\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "GYM-SW",
+   "type": "switch",
+   "x": 740,
+   "y": 360,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname GYM-SW\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "LIB-T",
+   "type": "pc",
+   "x": 150,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.11",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "LIB-S",
+   "type": "pc",
+   "x": 370,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.11",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "GYM-T",
+   "type": "pc",
+   "x": 630,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.12",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "GYM-S",
+   "type": "pc",
+   "x": 850,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.12",
+    "prefix": 24,
+    "gateway": null,
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HUB|FastEthernet0/21",
+   "b": "LIB-SW|FastEthernet0/21",
+   "dce": "a"
+  },
+  {
+   "a": "HUB|FastEthernet0/22",
+   "b": "LIB-SW|FastEthernet0/22",
+   "dce": "a"
+  },
+  {
+   "a": "HUB|FastEthernet0/23",
+   "b": "GYM-SW|FastEthernet0/23",
+   "dce": "a"
+  },
+  {
+   "a": "HUB|FastEthernet0/24",
+   "b": "GYM-SW|FastEthernet0/24",
+   "dce": "a"
+  },
+  {
+   "a": "LIB-T|FastEthernet0",
+   "b": "LIB-SW|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "LIB-S|FastEthernet0",
+   "b": "LIB-SW|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "GYM-T|FastEthernet0",
+   "b": "GYM-SW|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "GYM-S|FastEthernet0",
+   "b": "GYM-SW|FastEthernet0/2",
+   "dce": "a"
+  }
+ ]
+}

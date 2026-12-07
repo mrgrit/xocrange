@@ -1,0 +1,275 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NB 6-2 — 표준·확장·이름 ACL과 VTY 접근 제한",
+  "notes": "[상황] 누리마켓 본사망에 보안 정책을 적용한다. 서버 대역은 웹과 DNS만 열고, 경영지원팀 LAN은 게스트가 들어갈 수 없게 막고, 라우터 원격 접속은 관리자 PC 한 대로만 제한한다. 주소와 정적 경로는 모두 설정되어 있어 지금은 모든 PC가 서로 통신된다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| CORE | Gi0/0 | 10.20.10.1/24 | 직원 LAN(영업 VLAN 10) |\n| CORE | Gi0/1 | 10.20.40.1/24 | 게스트 LAN(손님 VLAN 40) |\n| CORE | Gi0/2 | 10.255.0.1/30 | SRVGW 쪽 |\n| SRVGW | Gi0/2 | 10.255.0.2/30 | CORE 쪽 |\n| SRVGW | Gi0/0 | 10.20.100.1/24 | 서버 대역 |\n| SRVGW | Gi0/1 | 10.20.30.1/24 | 경영지원팀 LAN(VLAN 30) |\n| PC-STAFF | | 10.20.10.10/24 | 직원 |\n| PC-ADMIN | | 10.20.10.100/24 | 관리자 |\n| PC-GUEST | | 10.20.40.10/24 | 게스트 |\n| PC-HR | | 10.20.30.10/24 | 경영지원팀 |\n| WEB | | 10.20.100.80/24 | 웹 서버 |\n| DNS | | 10.20.100.53/24 | portal.nurimarket.example → 10.20.100.80 |\n\n[과제]\n1. (표준 ACL, 목적지 가까이) SRVGW에 번호 ACL 15를 만든다: 게스트 LAN 10.20.40.0/24를 거부하고 나머지는 모두 허용. 경영지원팀 LAN으로 나가는 인터페이스에 적용한다.\n2. (이름 확장 ACL, 출발지 가까이) CORE에 SRV-POLICY를 다음 순서로 만든다.\n   - 서버 대역 10.20.100.0/24로 가는 TCP www(80) 허용\n   - 서버 대역으로 가는 TCP 443 허용\n   - DNS 서버 10.20.100.53으로 가는 UDP domain(53) 허용\n   - 서버 대역으로 가는 나머지 IP 거부\n   - 그 밖의 모든 IP 허용\n   직원 LAN과 게스트 LAN 인터페이스의 들어오는 방향에 적용한다.\n3. (VTY) CORE의 vty 0 4에 암호 Nuri!vty와 로그인을 걸고 텔넷만 허용한다. 이름 표준 ACL MGMT-HOSTS로 PC-ADMIN(10.20.10.100)만 허용하고 access-class로 vty에 건다.\n\n[확인]\n- PC-STAFF → PC-HR은 되고, PC-GUEST → PC-HR은 막힌다.\n- PC-STAFF·PC-GUEST에서 서버로 ping은 막히지만 nslookup portal.nurimarket.example은 답이 온다. PC-HR → WEB ping은 된다(정책 대상 아님).\n- PC-STAFF → PC-GUEST 통신은 그대로 된다.\n- PC-ADMIN에서 telnet 10.20.10.1은 열리고, PC-STAFF·PC-GUEST에서는 거부된다.\n- show access-lists로 적중 수를 본다.",
+  "id": "nb-06b-acl",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "표준 ACL",
+   "확장 ACL",
+   "이름 ACL",
+   "ACL 배치 원칙",
+   "access-class",
+   "Telnet"
+  ]
+ },
+ "devices": [
+  {
+   "id": "CORE",
+   "type": "router",
+   "x": 300,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname CORE\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.20.40.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n ip address 10.255.0.1 255.255.255.252\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 10.20.100.0 255.255.255.0 10.255.0.2\nip route 10.20.30.0 255.255.255.0 10.255.0.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SRVGW",
+   "type": "router",
+   "x": 700,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SRVGW\n!\ninterface GigabitEthernet0/0\n ip address 10.20.100.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.20.30.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n ip address 10.255.0.2 255.255.255.252\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 10.20.10.0 255.255.255.0 10.255.0.1\nip route 10.20.40.0 255.255.255.0 10.255.0.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SW-STAFF",
+   "type": "switch",
+   "x": 160,
+   "y": 440,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-STAFF\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-STAFF",
+   "type": "pc",
+   "x": 100,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": "10.20.100.53",
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-ADMIN",
+   "type": "pc",
+   "x": 260,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.100",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": "10.20.100.53",
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-GUEST",
+   "type": "pc",
+   "x": 420,
+   "y": 480,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.40.10",
+    "prefix": 24,
+    "gateway": "10.20.40.1",
+    "dns": "10.20.100.53",
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "SW-SRV",
+   "type": "switch",
+   "x": 700,
+   "y": 100,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname SW-SRV\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "WEB",
+   "type": "server",
+   "x": 560,
+   "y": 60,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.80",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "DNS",
+   "type": "server",
+   "x": 860,
+   "y": 60,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.53",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": true,
+      "records": [
+       {
+        "name": "portal.nurimarket.example",
+        "type": "A",
+        "addr": "10.20.100.80"
+       }
+      ]
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "PC-HR",
+   "type": "pc",
+   "x": 800,
+   "y": 480,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.30.10",
+    "prefix": 24,
+    "gateway": "10.20.30.1",
+    "dns": "10.20.100.53",
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "CORE|GigabitEthernet0/2",
+   "b": "SRVGW|GigabitEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "CORE|GigabitEthernet0/0",
+   "b": "SW-STAFF|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-STAFF|FastEthernet0",
+   "b": "SW-STAFF|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "PC-ADMIN|FastEthernet0",
+   "b": "SW-STAFF|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "CORE|GigabitEthernet0/1",
+   "b": "PC-GUEST|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "SRVGW|GigabitEthernet0/0",
+   "b": "SW-SRV|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "WEB|FastEthernet0",
+   "b": "SW-SRV|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "DNS|FastEthernet0",
+   "b": "SW-SRV|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "SRVGW|GigabitEthernet0/1",
+   "b": "PC-HR|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

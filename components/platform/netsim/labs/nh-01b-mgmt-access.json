@@ -1,0 +1,131 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NH 1-2 — SSH 전용 VTY와 관리 출발지 제한",
+  "notes": "[상황] 보안 감사 보고서의 장비 접근 지적 3·4·5번을 조치한다.\n- 지적 3: 경계 라우터 HQ-R1과 분배 스위치 HQ-D1의 VTY가 텔넷을 받는다. 관리자 암호가 평문으로 네트워크를 지나간다.\n- 지적 4: 영업 VLAN의 PC에서도, 인터넷 쪽에서도 VTY 접속을 시도할 수 있다. 장비 관리는 관리 VLAN 99(10.20.99.0/24)에서만 해야 한다.\n- 지적 5: HQ-R1이 ISP 쪽 인터페이스로 CDP를 보내 장비 이름·플랫폼·주소를 통신사 장비에 알린다.\n주소와 경로, 로컬 계정 netadmin(1장 1절에서 만든 것)은 이미 설정되어 있다. ISP1은 통신사 장비이므로 수정하지 않는다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| HQ-R1 | Gi0/0 | 10.255.0.1/30 | HQ-D1 쪽 |\n| HQ-R1 | Gi0/1 | 203.0.113.2/30 | ISP1 쪽(바깥) |\n| HQ-D1 | Gi0/1 (라우티드 포트) | 10.255.0.2/30 | HQ-R1 쪽 |\n| HQ-D1 | Vlan10 | 10.20.10.1/24 | 영업 |\n| HQ-D1 | Vlan99 | 10.20.99.1/24 | 관리 |\n| ISP1 | Gi0/0 | 203.0.113.1/30 | 통신사 |\n| ADMIN | HQ-D1 Fa0/1 (VLAN 99) | 10.20.99.100/24, GW .1 | 관리자 PC |\n| SALES-PC | HQ-D1 Fa0/2 (VLAN 10) | 10.20.10.10/24, GW .1 | 영업 PC |\n\n[과제] (HQ-R1, HQ-D1 공통. 4는 HQ-R1만)\n1. SSH 준비: 도메인 이름 hq.nurimarket.example, RSA 키 1024비트, SSH 버전 2.\n2. VTY 0 15는 로컬 계정으로 로그인하고 SSH 접속만 받는다.\n3. 표준 이름 ACL MGMT-ONLY를 만들어 관리 VLAN 99 대역에서 오는 접속만 허용하고, VTY에 들어오는 방향으로 건다.\n4. HQ-R1의 ISP 쪽 인터페이스에서만 CDP를 끈다. 사내 쪽(HQ-D1과의 링크) CDP는 그대로 둔다.\n5. 통과·차단 시험표를 만든다: ADMIN → HQ-R1·HQ-D1 SSH(통과), ADMIN → 텔넷(차단), SALES-PC → SSH(차단).\n\n[확인]\n- show ip ssh, show running-config | section line vty, show access-lists(차단 시험 뒤 적중 수)\n- ADMIN 명령 프롬프트: ssh -l netadmin 10.255.0.1, telnet 10.255.0.1\n- SALES-PC 명령 프롬프트: ssh -l netadmin 10.20.10.1\n- HQ-R1: show cdp neighbors (ISP1이 목록에서 빠지고 HQ-D1은 남는다)",
+  "id": "nh-01b-mgmt-access",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "SSH v2",
+   "RSA 키",
+   "transport input ssh",
+   "login local",
+   "표준 ACL",
+   "access-class",
+   "관리 VLAN",
+   "CDP 정보 노출",
+   "통과·차단 시험"
+  ]
+ },
+ "devices": [
+  {
+   "id": "ISP1",
+   "type": "router",
+   "x": 420,
+   "y": 60,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP1\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-R1",
+   "type": "router",
+   "x": 420,
+   "y": 220,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R1\n!\nenable secret 5 $1$BhId$9Xt5qlTK3anfNjFnirQk6W\n!\nusername netadmin secret 5 $1$vuWP$Qj/8FrgbGeRHVTbf9j6BRX\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.1\nip route 10.20.0.0 255.255.0.0 10.255.0.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password Vty2026\n login\nline vty 5 15\n password Vty2026\n login\n!\nend"
+  },
+  {
+   "id": "HQ-D1",
+   "type": "l3switch",
+   "x": 420,
+   "y": 380,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D1\n!\nenable secret 5 $1$BhId$9Xt5qlTK3anfNjFnirQk6W\n!\nip routing\n!\nusername netadmin secret 5 $1$vuWP$Qj/8FrgbGeRHVTbf9j6BRX\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 99\n switchport mode access\n!\ninterface FastEthernet0/2\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n no switchport\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 10.20.10.1 255.255.255.0\n!\ninterface Vlan99\n ip address 10.20.99.1 255.255.255.0\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password Vty2026\n login\nline vty 5 15\n password Vty2026\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "ADMIN",
+   "type": "pc",
+   "x": 260,
+   "y": 560,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.99.100",
+    "prefix": 24,
+    "gateway": "10.20.99.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "SALES-PC",
+   "type": "pc",
+   "x": 580,
+   "y": 560,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ-R1|GigabitEthernet0/1",
+   "b": "ISP1|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/0",
+   "b": "HQ-D1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "ADMIN|FastEthernet0",
+   "b": "HQ-D1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SALES-PC|FastEthernet0",
+   "b": "HQ-D1|FastEthernet0/2",
+   "dce": "a"
+  }
+ ]
+}

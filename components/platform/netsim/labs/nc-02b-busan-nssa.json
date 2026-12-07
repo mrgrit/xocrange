@@ -1,0 +1,138 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NC 2-2 — 부산 설비망 NSSA와 ASBR 요약",
+  "notes": "[상황] 부산 물류센터에 분류기 설비 컨트롤러 FAC이 들어왔다. FAC은 OSPF를 쓰지 못하고, 설비 대역 두 개(10.30.200.0/24, 10.30.201.0/24)를 가지고 있다. 본사 관제 서버 MON이 이 두 대역에 접속해야 한다. 부산 영역 30은 지금 totally stubby 영역이고, 지사 라우터의 경로를 작게 유지하는 원칙은 그대로 지켜야 한다. FAC은 이미 설정되어 있고(BS-R2 쪽 기본 경로만 있음) 수정하지 않는다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 영역 |\n|---|---|---|---|\n| HQ-R1 | Gi0/1 (BS-R1) | 10.255.0.13/30 | 0 |\n| HQ-R1 | Gi0/2 (본사 서버 LAN) | 10.20.100.1/24 | 0 |\n| BS-R1 | Gi0/0 (HQ-R1) | 10.255.0.14/30 | 0 |\n| BS-R1 | Gi0/1 (BS-R2) | 10.255.0.17/30 | 30 |\n| BS-R2 | Gi0/0 (BS-R1) | 10.255.0.18/30 | 30 |\n| BS-R2 | Gi0/2 (부산 영업 LAN) | 10.30.10.1/24 | 30 |\n| BS-R2 | Gi0/1 (FAC) | 10.255.0.21/30 | OSPF 밖 |\n| FAC | Gi0/0 (BS-R2) | 10.255.0.22/30 | 설비 라우터 |\n| FAC | Lo1 / Lo2 | 10.30.200.1/24, 10.30.201.1/24 | 설비 대역 |\n| MON | 본사 관제 서버 | 10.20.100.20/24, GW 10.20.100.1 | |\n| PC-BS | 부산 PC | 10.30.10.10/24, GW 10.30.10.1 | |\n\n라우터 ID: HQ-R1 10.0.20.1, BS-R1 10.0.30.1, BS-R2 10.0.30.2\n\n[과제]\n1. 바꾸기 전에 HQ-R1, BS-R1, BS-R2의 show ip route ospf를 기록한다.\n2. 영역 30을 NSSA로 바꾼다. 영역 간 경로를 막던 totally stubby의 성질은 유지해서, BS-R2는 영역 밖 경로를 기본 경로 하나로만 받아야 한다.\n3. BS-R2에서 FAC 뒤 설비 대역 두 개로 가는 정적 경로를 만들고 OSPF로 재분배한다.\n4. BS-R2는 설비 대역 두 개를 10.30.200.0/23 한 줄로 요약해 알린다.\n5. 1번 기록과 비교해 세 라우터에서 설비 대역이 어떤 코드로, 몇 줄로 보이는지 정리한다.\n\n[확인]\n- show ip ospf neighbor, show ip route ospf (세 라우터)\n- show ip ospf database nssa-external (BS-R1)\n- MON에서 10.30.200.1, 10.30.201.1로 ping",
+  "id": "nc-02b-busan-nssa",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "NSSA",
+   "nssa no-summary",
+   "Type 7 LSA",
+   "O N2",
+   "O E2",
+   "summary-address",
+   "redistribute static"
+  ]
+ },
+ "devices": [
+  {
+   "id": "HQ-R1",
+   "type": "router",
+   "x": 200,
+   "y": 150,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R1\n!\ninterface GigabitEthernet0/0\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.13 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 10.20.100.1 255.255.255.0\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.0.20.1\n log-adjacency-changes\n passive-interface GigabitEthernet0/2\n network 10.255.0.12 0.0.0.3 area 0\n network 10.20.100.0 0.0.0.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "MON",
+   "type": "server",
+   "x": 200,
+   "y": 330,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.20",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "BS-R1",
+   "type": "router",
+   "x": 450,
+   "y": 150,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BS-R1\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.14 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.17 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.0.30.1\n log-adjacency-changes\n area 30 stub no-summary\n network 10.255.0.12 0.0.0.3 area 0\n network 10.255.0.16 0.0.0.3 area 30\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BS-R2",
+   "type": "router",
+   "x": 700,
+   "y": 150,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BS-R2\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.18 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.21 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 10.30.10.1 255.255.255.0\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.0.30.2\n log-adjacency-changes\n area 30 stub\n passive-interface GigabitEthernet0/2\n network 10.255.0.16 0.0.0.3 area 30\n network 10.30.10.0 0.0.0.255 area 30\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-BS",
+   "type": "pc",
+   "x": 700,
+   "y": 330,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.10.10",
+    "prefix": 24,
+    "gateway": "10.30.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "FAC",
+   "type": "router",
+   "x": 920,
+   "y": 150,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname FAC\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.22 255.255.255.252\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback1\n ip address 10.30.200.1 255.255.255.0\n!\ninterface Loopback2\n ip address 10.30.201.1 255.255.255.0\n!\nip classless\nip route 0.0.0.0 0.0.0.0 10.255.0.21\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ-R1|GigabitEthernet0/1",
+   "b": "BS-R1|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/2",
+   "b": "MON|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "BS-R1|GigabitEthernet0/1",
+   "b": "BS-R2|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "BS-R2|GigabitEthernet0/1",
+   "b": "FAC|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "BS-R2|GigabitEthernet0/2",
+   "b": "PC-BS|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

@@ -1,9 +1,2848 @@
-{
- "labs": [
-  {
-   "id": "skills-2026",
-   "title": "2026 지방기능경기 모의과제 — 사내 네트워크 구축",
-   "devices": 12
-  }
- ]
-}
+[
+ {
+  "id": "na-01a-device-basics",
+  "title": "NA 1-1 — 장비 기본 설정과 SSH 원격 관리",
+  "track": "NA 기초·스위칭",
+  "level": 1,
+  "minutes": 30,
+  "topics": [
+   "hostname",
+   "enable secret",
+   "콘솔·VTY 암호",
+   "SSH",
+   "배너",
+   "스위치 관리 SVI",
+   "default-gateway"
+  ],
+  "file": "na-01a-device-basics.json"
+ },
+ {
+  "id": "na-01b-save-reload",
+  "title": "NA 1-2 — 설정을 저장하고 재시작해도 남게 하기",
+  "track": "NA 기초·스위칭",
+  "level": 1,
+  "minutes": 20,
+  "topics": [
+   "running-config",
+   "startup-config",
+   "copy running-config startup-config",
+   "reload",
+   "enable secret",
+   "콘솔 암호",
+   "관리 SVI"
+  ],
+  "file": "na-01b-save-reload.json"
+ },
+ {
+  "id": "na-02a-mac-arp",
+  "title": "NA 2-1 — 평면망에서 ARP와 MAC 주소 표 관찰",
+  "track": "NA 기초·스위칭",
+  "level": 1,
+  "minutes": 30,
+  "topics": [
+   "시뮬레이션 모드",
+   "ARP 요청·응답",
+   "MAC 주소 표",
+   "플러딩",
+   "서브넷 마스크",
+   "arp -a",
+   "show mac address-table"
+  ],
+  "file": "na-02a-mac-arp.json"
+ },
+ {
+  "id": "na-02b-broadcast-domain",
+  "title": "NA 2-2 — 브로드캐스트 도메인 나누기",
+  "track": "NA 기초·스위칭",
+  "level": 1,
+  "minutes": 25,
+  "topics": [
+   "브로드캐스트 도메인",
+   "ARP 브로드캐스트",
+   "라우터 인터페이스",
+   "기본 게이트웨이",
+   "show arp",
+   "show mac address-table"
+  ],
+  "file": "na-02b-broadcast-domain.json"
+ },
+ {
+  "id": "na-03a-subnet-split",
+  "title": "NA 3-1 — 같은 크기로 나누기",
+  "track": "NA 기초·스위칭",
+  "level": 1,
+  "minutes": 25,
+  "topics": [
+   "서브넷 나누기",
+   "접두사 길이",
+   "네트워크·브로드캐스트 주소",
+   "첫 사용 가능 주소",
+   "기본 게이트웨이"
+  ],
+  "file": "na-03a-subnet-split.json"
+ },
+ {
+  "id": "na-03b-vlsm",
+  "title": "NA 3-2 — VLSM 주소 설계와 적용",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 50,
+  "topics": [
+   "VLSM",
+   "서브넷 크기 계산",
+   "주소 블록 배치",
+   "겹침 없는 설계",
+   "OSPF로 검증"
+  ],
+  "file": "na-03b-vlsm.json"
+ },
+ {
+  "id": "na-04a-vlan-trunk",
+  "title": "NA 4-1 — VLAN과 802.1Q 트렁크",
+  "track": "NA 기초·스위칭",
+  "level": 1,
+  "minutes": 40,
+  "topics": [
+   "VLAN 생성·이름",
+   "access 포트",
+   "802.1Q 트렁크",
+   "native VLAN",
+   "allowed VLAN",
+   "voice VLAN",
+   "관리 SVI"
+  ],
+  "file": "na-04a-vlan-trunk.json"
+ },
+ {
+  "id": "na-04b-dtp-native",
+  "title": "NA 4-2 — DTP 협상과 native VLAN 불일치 고치기",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "DTP",
+   "dynamic auto/desirable",
+   "switchport nonegotiate",
+   "native VLAN",
+   "허용 VLAN 목록",
+   "show interfaces switchport",
+   "show interfaces trunk",
+   "관리 SVI"
+  ],
+  "file": "na-04b-dtp-native.json"
+ },
+ {
+  "id": "na-04c-vtp",
+  "title": "NA 4-3 — VTP 도메인 구성과 새 스위치 안전하게 추가하기",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "VTP 도메인·암호",
+   "VTP server/client/transparent",
+   "설정 리비전 번호",
+   "VLAN 전파",
+   "투명 모드 로컬 VLAN",
+   "show vtp status"
+  ],
+  "file": "na-04c-vtp.json"
+ },
+ {
+  "id": "na-05a-router-on-a-stick",
+  "title": "NA 5-1 — Router-on-a-stick VLAN 간 라우팅",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "서브인터페이스",
+   "encapsulation dot1Q",
+   "native VLAN 서브인터페이스",
+   "트렁크",
+   "VLAN 간 라우팅",
+   "기본 게이트웨이"
+  ],
+  "file": "na-05a-router-on-a-stick.json"
+ },
+ {
+  "id": "na-05b-l3-switch-intervlan",
+  "title": "NA 5-2 — L3 스위치 VLAN 간 라우팅과 라우티드 업링크",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "ip routing",
+   "SVI",
+   "라우티드 포트(no switchport)",
+   "trunk encapsulation dot1q",
+   "기본 경로",
+   "VLAN 간 라우팅"
+  ],
+  "file": "na-05b-l3-switch-intervlan.json"
+ },
+ {
+  "id": "na-05c-hq-svi",
+  "title": "NA 5-3 — 누리마켓 본사 게이트웨이를 SVI로",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 35,
+  "topics": [
+   "L3 스위치",
+   "SVI",
+   "ip routing",
+   "트렁크 캡슐화",
+   "native VLAN",
+   "허용 VLAN 목록",
+   "관리 SVI",
+   "ip default-gateway"
+  ],
+  "file": "na-05c-hq-svi.json"
+ },
+ {
+  "id": "na-06a-stp-tuning",
+  "title": "NA 6-1 — Rapid-PVST 루트 조정과 엣지 포트 보호",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "Rapid-PVST+",
+   "root primary/secondary",
+   "VLAN별 부하 분산",
+   "포트 역할·상태",
+   "PortFast",
+   "BPDU Guard"
+  ],
+  "file": "na-06a-stp-tuning.json"
+ },
+ {
+  "id": "na-06b-root-cost",
+  "title": "NA 6-2 — 누리마켓 본사 루트 배치와 링크 비용",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "Rapid-PVST+",
+   "루트 브리지 배치",
+   "root primary/secondary",
+   "경로 비용 계산",
+   "spanning-tree cost",
+   "PortFast",
+   "BPDU Guard",
+   "err-disabled"
+  ],
+  "file": "na-06b-root-cost.json"
+ },
+ {
+  "id": "na-07a-etherchannel",
+  "title": "NA 7-1 — LACP·PAgP 이더채널",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "EtherChannel",
+   "LACP active/passive",
+   "PAgP desirable/auto",
+   "Port-channel 트렁크",
+   "show etherchannel summary"
+  ],
+  "file": "na-07a-etherchannel.json"
+ },
+ {
+  "id": "na-07b-channel-mismatch",
+  "title": "NA 7-2 — 분배 스위치 사이 묶음 고치기",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "EtherChannel",
+   "LACP active/passive",
+   "mode on",
+   "멤버 상태 플래그(P·s·I)",
+   "Port-channel 트렁크",
+   "Port-channel STP 비용"
+  ],
+  "file": "na-07b-channel-mismatch.json"
+ },
+ {
+  "id": "na-08a-wireless-soho",
+  "title": "NA 8-1 — 무선 공유기(SOHO) WPA2-PSK와 DHCP",
+  "track": "NA 기초·스위칭",
+  "level": 1,
+  "minutes": 30,
+  "topics": [
+   "무선 공유기",
+   "SSID",
+   "WPA2-PSK",
+   "채널",
+   "DHCP 범위",
+   "NAT(PAT)",
+   "netsh wlan"
+  ],
+  "file": "na-08a-wireless-soho.json"
+ },
+ {
+  "id": "na-08b-wlc-enterprise",
+  "title": "NA 8-2 — WLC와 경량 AP, 직원 WPA2-Enterprise·손님 WPA2-PSK",
+  "track": "NA 기초·스위칭",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "WLC",
+   "경량 AP(CAPWAP)",
+   "DHCP 옵션 43",
+   "동적 인터페이스",
+   "WLAN",
+   "WPA2-Enterprise",
+   "RADIUS",
+   "WPA2-PSK",
+   "트렁크"
+  ],
+  "file": "na-08b-wlc-enterprise.json"
+ },
+ {
+  "id": "na-09a-slaac-linklocal",
+  "title": "NA 9-1 — 누리마켓 본사 SVI에 IPv6 올리기",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "IPv6 주소 표기",
+   "ipv6 unicast-routing",
+   "SVI IPv6",
+   "링크 로컬 주소",
+   "SLAAC",
+   "EUI-64",
+   "NDP(NS·NA)",
+   "이중 스택"
+  ],
+  "file": "na-09a-slaac-linklocal.json"
+ },
+ {
+  "id": "na-09b-ipv6",
+  "title": "NA 9-2 — IPv6 듀얼 스택과 정적 경로",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "IPv6 주소",
+   "EUI-64",
+   "링크 로컬",
+   "SLAAC",
+   "ipv6 unicast-routing",
+   "IPv6 정적 경로",
+   "IPv6 기본 경로",
+   "듀얼 스택"
+  ],
+  "file": "na-09b-ipv6.json"
+ },
+ {
+  "id": "na-10a-basics-assessment",
+  "title": "NA 10-1 — 실기 평가 1 — 기초 장비 설정(IPv4·IPv6, SSH, 설정 저장)",
+  "track": "NA 기초·스위칭",
+  "level": 1,
+  "minutes": 60,
+  "topics": [
+   "서브넷 계산",
+   "hostname",
+   "enable secret",
+   "콘솔 암호",
+   "service password-encryption",
+   "배너",
+   "SSH",
+   "IPv4",
+   "IPv6 링크 로컬",
+   "스위치 관리 SVI",
+   "설정 저장"
+  ],
+  "file": "na-10a-basics-assessment.json"
+ },
+ {
+  "id": "na-10b-switching-assessment",
+  "title": "NA 10-2 — 실기 평가 2 — 스위칭 종합(VLAN, 트렁크, EtherChannel, DHCPv4, 포트 보안, STP)",
+  "track": "NA 기초·스위칭",
+  "level": 2,
+  "minutes": 90,
+  "topics": [
+   "VLAN",
+   "트렁크",
+   "native VLAN",
+   "DTP",
+   "EtherChannel LACP",
+   "Router-on-a-stick",
+   "DHCPv4",
+   "포트 보안",
+   "Rapid PVST+",
+   "PortFast",
+   "BPDU Guard"
+  ],
+  "file": "na-10b-switching-assessment.json"
+ },
+ {
+  "id": "na-10c-hq-l2-build",
+  "title": "NA 10-3 — 누리마켓 본사 2계층 구축(종합 평가 1)",
+  "track": "NA 기초·스위칭",
+  "level": 3,
+  "minutes": 60,
+  "topics": [
+   "VLAN",
+   "액세스·미사용 포트",
+   "802.1Q 트렁크",
+   "native VLAN",
+   "LACP EtherChannel",
+   "Rapid-PVST 루트 배치",
+   "Port-channel 비용",
+   "PortFast·BPDU Guard",
+   "관리 SVI",
+   "설정 저장"
+  ],
+  "file": "na-10c-hq-l2-build.json"
+ },
+ {
+  "id": "na-10d-hq-l3-complete",
+  "title": "NA 10-4 — 누리마켓 본사 3계층·무선·IPv6 완성(종합 평가 2)",
+  "track": "NA 기초·스위칭",
+  "level": 3,
+  "minutes": 60,
+  "topics": [
+   "L3 스위치 SVI 라우팅",
+   "WLC",
+   "경량 AP 정적 컨트롤러",
+   "WLAN–VLAN 대응",
+   "WPA2-Enterprise",
+   "WPA2-PSK",
+   "SVI IPv6",
+   "SLAAC",
+   "이중 스택",
+   "설정 저장"
+  ],
+  "file": "na-10d-hq-l3-complete.json"
+ },
+ {
+  "id": "nb-01a-route-lookup",
+  "title": "NB 1-1 — 라우팅 표 읽기와 최장 일치",
+  "track": "NB 라우팅·서비스",
+  "level": 1,
+  "minutes": 30,
+  "topics": [
+   "라우팅 표",
+   "show ip route <주소>",
+   "최장 일치",
+   "기본 경로",
+   "돌아오는 경로",
+   "ECMP"
+  ],
+  "file": "nb-01a-route-lookup.json"
+ },
+ {
+  "id": "nb-01b-static-routing",
+  "title": "NB 1-2 — 정적 경로와 플로팅 백업 경로",
+  "track": "NB 라우팅·서비스",
+  "level": 1,
+  "minutes": 40,
+  "topics": [
+   "정적 경로",
+   "기본 경로",
+   "요약 정적 경로",
+   "플로팅 정적 경로",
+   "관리 거리(AD)"
+  ],
+  "file": "nb-01b-static-routing.json"
+ },
+ {
+  "id": "nb-01c-hq-edge",
+  "title": "NB 1-3 — 누리마켓 경계 라우터 붙이기",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 35,
+  "topics": [
+   "정적 경로",
+   "요약 경로",
+   "기본 경로",
+   "ECMP",
+   "L3 스위치 라우티드 포트",
+   "show ip route <주소>"
+  ],
+  "file": "nb-01c-hq-edge.json"
+ },
+ {
+  "id": "nb-02a-ripv2",
+  "title": "NB 2-1 — RIPv2와 불연속 네트워크",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "RIPv2",
+   "classful network 명령",
+   "auto-summary와 불연속 네트워크",
+   "passive-interface",
+   "default-information originate",
+   "show ip protocols"
+  ],
+  "file": "nb-02a-ripv2.json"
+ },
+ {
+  "id": "nb-02b-rip-hopcount",
+  "title": "NB 2-2 — 홉 수만 보는 경로 선택",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "RIPv2",
+   "홉 수",
+   "같은 홉 수 경로",
+   "대역폭",
+   "관리 거리",
+   "정적 경로",
+   "tracert"
+  ],
+  "file": "nb-02b-rip-hopcount.json"
+ },
+ {
+  "id": "nb-03a-ospf-single-area",
+  "title": "NB 3-1 — 단일 영역 OSPF와 DR/BDR 제어",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 50,
+  "topics": [
+   "OSPFv2",
+   "router-id",
+   "와일드카드 마스크",
+   "passive-interface",
+   "DR/BDR",
+   "ip ospf priority",
+   "reference-bandwidth",
+   "default-information originate"
+  ],
+  "file": "nb-03a-ospf-single-area.json"
+ },
+ {
+  "id": "nb-03b-ospf-cost-p2p",
+  "title": "NB 3-2 — 점대점 링크와 OSPF 비용 조정",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "ip ospf <pid> area",
+   "라우터 ID 선택",
+   "루프백",
+   "ip ospf network point-to-point",
+   "ip ospf cost",
+   "SPF 경로 선택"
+  ],
+  "file": "nb-03b-ospf-cost-p2p.json"
+ },
+ {
+  "id": "nb-03c-ospf-migration",
+  "title": "NB 3-3 — 누리마켓 본사 OSPF",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 35,
+  "topics": [
+   "OSPF 단일 영역",
+   "router-id",
+   "passive-interface default",
+   "관리 거리",
+   "정적 경로 제거",
+   "default-information originate"
+  ],
+  "file": "nb-03c-ospf-migration.json"
+ },
+ {
+  "id": "nb-04a-dhcp",
+  "title": "NB 4-1 — 라우터 DHCP와 DHCP 릴레이",
+  "track": "NB 라우팅·서비스",
+  "level": 1,
+  "minutes": 35,
+  "topics": [
+   "DHCP 서버(IOS)",
+   "excluded-address",
+   "DHCP 풀",
+   "ip helper-address",
+   "서버 DHCP",
+   "DNS 옵션"
+  ],
+  "file": "nb-04a-dhcp.json"
+ },
+ {
+  "id": "nb-04b-dhcp-relay",
+  "title": "NB 4-2 — 누리마켓 중앙 풀과 두 분배 스위치의 릴레이",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 35,
+  "topics": [
+   "DHCP 풀",
+   "excluded-address",
+   "ip helper-address",
+   "DHCP 릴레이",
+   "giaddr",
+   "APIPA",
+   "show ip dhcp binding"
+  ],
+  "file": "nb-04b-dhcp-relay.json"
+ },
+ {
+  "id": "nb-05a-nat",
+  "title": "NB 5-1 — 정적 NAT와 PAT(overload)",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 35,
+  "topics": [
+   "NAT inside/outside",
+   "정적 NAT",
+   "PAT(overload)",
+   "표준 ACL",
+   "show ip nat translations"
+  ],
+  "file": "nb-05a-nat.json"
+ },
+ {
+  "id": "nb-05b-pat-portforward",
+  "title": "NB 5-2 — 누리마켓 인터넷 연결: 풀 소진에서 PAT와 포트 포워딩까지",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "NAT inside/outside",
+   "동적 NAT 풀",
+   "풀 소진",
+   "PAT(overload)",
+   "포트 포워딩",
+   "show ip nat statistics",
+   "show ip nat translations"
+  ],
+  "file": "nb-05b-pat-portforward.json"
+ },
+ {
+  "id": "nb-06a-acl-wildcard-seq",
+  "title": "NB 6-1 — 와일드카드와 순서 번호",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "와일드카드 마스크",
+   "첫 일치",
+   "암묵적 deny",
+   "순서 번호",
+   "이름 ACL 편집",
+   "표준 ACL 위치",
+   "remark",
+   "show access-lists"
+  ],
+  "file": "nb-06a-acl-wildcard-seq.json"
+ },
+ {
+  "id": "nb-06b-acl",
+  "title": "NB 6-2 — 표준·확장·이름 ACL과 VTY 접근 제한",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "표준 ACL",
+   "확장 ACL",
+   "이름 ACL",
+   "ACL 배치 원칙",
+   "access-class",
+   "Telnet"
+  ],
+  "file": "nb-06b-acl.json"
+ },
+ {
+  "id": "nb-06c-guest-acl",
+  "title": "NB 6-3 — 누리마켓 손님 VLAN 격리와 관리 접속 제한",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 35,
+  "topics": [
+   "이름 확장 ACL",
+   "ACL 방향과 위치",
+   "SVI ACL",
+   "암묵적 deny",
+   "VTY access-class",
+   "SSH"
+  ],
+  "file": "nb-06c-guest-acl.json"
+ },
+ {
+  "id": "nb-07a-hsrp",
+  "title": "NB 7-1 — HSRP로 기본 게이트웨이 이중화",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 35,
+  "topics": [
+   "FHRP",
+   "HSRP v2",
+   "가상 IP",
+   "priority",
+   "preempt",
+   "interface tracking",
+   "show standby"
+  ],
+  "file": "nb-07a-hsrp.json"
+ },
+ {
+  "id": "nb-07b-hsrp-svi",
+  "title": "NB 7-2 — 누리마켓 분배 스위치 HSRP",
+  "track": "NB 라우팅·서비스",
+  "level": 3,
+  "minutes": 40,
+  "topics": [
+   "HSRP v2",
+   "SVI HSRP",
+   "VLAN별 Active 분산",
+   "priority",
+   "preempt",
+   "interface tracking",
+   "장애 넘김"
+  ],
+  "file": "nb-07b-hsrp-svi.json"
+ },
+ {
+  "id": "nb-08a-ppp-chap-gre",
+  "title": "NB 8-1 — PPP CHAP 인증과 GRE 터널로 지사 연결",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "PPP 캡슐화",
+   "CHAP 인증",
+   "username password",
+   "GRE 터널",
+   "tunnel source/destination",
+   "터널 위 라우팅"
+  ],
+  "file": "nb-08a-ppp-chap-gre.json"
+ },
+ {
+  "id": "nb-08b-branch-gre",
+  "title": "NB 8-2 — 누리마켓 부산 물류센터 연결",
+  "track": "NB 라우팅·서비스",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "PPP",
+   "CHAP",
+   "PAT",
+   "GRE 터널",
+   "터널 위 OSPF",
+   "재귀 경로",
+   "passive-interface"
+  ],
+  "file": "nb-08b-branch-gre.json"
+ },
+ {
+  "id": "nb-09a-voip-cucme",
+  "title": "NB 9-1 — 음성 VLAN과 CME 전화기 등록",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "switchport voice vlan",
+   "mls qos trust device cisco-phone",
+   "DHCP 옵션 150",
+   "telephony-service",
+   "ephone-dn",
+   "auto assign",
+   "IP 전화기"
+  ],
+  "file": "nb-09a-voip-cucme.json"
+ },
+ {
+  "id": "nb-09b-phone-registration-ts",
+  "title": "NB 9-2 — 등록되지 않은 전화기",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "IP 전화기 등록 문제 해결",
+   "show ephone",
+   "DHCP 옵션 150",
+   "PoE",
+   "show power inline",
+   "CDP 음성 VLAN 알림",
+   "show cdp neighbors"
+  ],
+  "file": "nb-09b-phone-registration-ts.json"
+ },
+ {
+  "id": "nb-10a-skills-assessment",
+  "title": "NB 10-1 — 종합 실기 평가(지점 네트워크 구축)",
+  "track": "NB 라우팅·서비스",
+  "level": 3,
+  "minutes": 90,
+  "topics": [
+   "VLAN",
+   "트렁크",
+   "Router-on-a-stick",
+   "DHCP",
+   "OSPF",
+   "NAT/PAT",
+   "확장 ACL",
+   "SSH",
+   "access-class",
+   "스위치 관리 SVI"
+  ],
+  "file": "nb-10a-skills-assessment.json"
+ },
+ {
+  "id": "nb-10b-routing-security-assessment",
+  "title": "NB 10-2 — 실기 평가 3 — OSPFv2, ACL, NAT/PAT, 기본 경로 전파",
+  "track": "NB 라우팅·서비스",
+  "level": 3,
+  "minutes": 90,
+  "topics": [
+   "OSPFv2 단일 영역",
+   "router-id",
+   "passive-interface",
+   "auto-cost reference-bandwidth",
+   "OSPF 점대점",
+   "default-information originate",
+   "정적 NAT",
+   "NAT 풀 PAT",
+   "표준 ACL",
+   "확장 ACL",
+   "access-class"
+  ],
+  "file": "nb-10b-routing-security-assessment.json"
+ },
+ {
+  "id": "nb-10c-n2-assessment",
+  "title": "NB 10-3 — 누리마켓 n2 종합",
+  "track": "NB 라우팅·서비스",
+  "level": 3,
+  "minutes": 120,
+  "topics": [
+   "요구사항 분석",
+   "주소 계획",
+   "OSPF",
+   "DHCP 릴레이",
+   "PAT",
+   "포트 포워딩",
+   "HSRP",
+   "ACL",
+   "SSH",
+   "PPP CHAP",
+   "GRE",
+   "설정 저장"
+  ],
+  "file": "nb-10c-n2-assessment.json"
+ },
+ {
+  "id": "nc-01a-ospf-multiarea",
+  "title": "NC 1-1 — OSPF 다중 영역과 stub 영역, ABR 요약",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 2,
+  "minutes": 50,
+  "topics": [
+   "OSPF 다중 영역",
+   "stub",
+   "totally stubby",
+   "area range",
+   "ip ospf cost",
+   "redistribute static"
+  ],
+  "file": "nc-01a-ospf-multiarea.json"
+ },
+ {
+  "id": "nc-01b-areas",
+  "title": "NC 1-2 — 누리마켓 데이터센터와 지사 영역 설계",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 2,
+  "minutes": 50,
+  "topics": [
+   "OSPF 다중 영역",
+   "ABR",
+   "area range",
+   "totally stubby",
+   "area default-cost",
+   "show ip route ospf"
+  ],
+  "file": "nc-01b-areas.json"
+ },
+ {
+  "id": "nc-02a-ospf-nssa-vlink",
+  "title": "NC 2-1 — OSPF NSSA와 virtual-link",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "OSPF NSSA",
+   "Type-7 LSA",
+   "N2/E2",
+   "virtual-link",
+   "redistribute static"
+  ],
+  "file": "nc-02a-ospf-nssa-vlink.json"
+ },
+ {
+  "id": "nc-02b-busan-nssa",
+  "title": "NC 2-2 — 부산 설비망 NSSA와 ASBR 요약",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "NSSA",
+   "nssa no-summary",
+   "Type 7 LSA",
+   "O N2",
+   "O E2",
+   "summary-address",
+   "redistribute static"
+  ],
+  "file": "nc-02b-busan-nssa.json"
+ },
+ {
+  "id": "nc-03a-eigrp-named",
+  "title": "NC 3-1 — EIGRP named mode: 요약·stub·variance·인증",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 2,
+  "minutes": 50,
+  "topics": [
+   "EIGRP named mode",
+   "af-interface",
+   "summary-address",
+   "eigrp stub",
+   "variance",
+   "feasible successor",
+   "key chain",
+   "MD5 인증"
+  ],
+  "file": "nc-03a-eigrp-named.json"
+ },
+ {
+  "id": "nc-03b-acquired-eigrp-ts",
+  "title": "NC 3-2 — 인수한 회사망 EIGRP 이웃 진단",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 40,
+  "topics": [
+   "EIGRP 이웃 조건",
+   "AS 번호",
+   "key chain 인증",
+   "passive-interface",
+   "show ip eigrp neighbors",
+   "show ip protocols",
+   "장애 기록"
+  ],
+  "file": "nc-03b-acquired-eigrp-ts.json"
+ },
+ {
+  "id": "nc-04a-redistribution",
+  "title": "NC 4-1 — OSPF·EIGRP 상호 재분배와 태그 필터링",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 60,
+  "topics": [
+   "상호 재분배",
+   "seed metric",
+   "route-map",
+   "route tag",
+   "prefix-list",
+   "O E2",
+   "D EX"
+  ],
+  "file": "nc-04a-redistribution.json"
+ },
+ {
+  "id": "nc-04b-redist-feedback",
+  "title": "NC 4-2 — 재분배 되먹임 찾기와 거리 조정",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "상호 재분배",
+   "되먹임",
+   "관리 거리",
+   "distance ospf external",
+   "D EX",
+   "O E2",
+   "우회 경로",
+   "traceroute",
+   "장애 기록"
+  ],
+  "file": "nc-04b-redist-feedback.json"
+ },
+ {
+  "id": "nc-05a-bgp-basics",
+  "title": "NC 5-1 — BGP 기초: eBGP와 루프백 iBGP",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "eBGP",
+   "iBGP",
+   "update-source",
+   "next-hop-self",
+   "network mask",
+   "show ip bgp"
+  ],
+  "file": "nc-05a-bgp-basics.json"
+ },
+ {
+  "id": "nc-05b-dual-isp",
+  "title": "NC 5-2 — 누리마켓 두 ISP 연결",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 2,
+  "minutes": 50,
+  "topics": [
+   "eBGP",
+   "iBGP",
+   "update-source",
+   "next-hop-self",
+   "network mask",
+   "다중 ISP",
+   "show ip bgp"
+  ],
+  "file": "nc-05b-dual-isp.json"
+ },
+ {
+  "id": "nc-05c-bgp-neighbor-ts",
+  "title": "NC 5-3 — BGP 이웃이 안 붙을 때",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 35,
+  "topics": [
+   "BGP 이웃 상태",
+   "Idle",
+   "Active",
+   "Established",
+   "remote-as",
+   "update-source",
+   "neighbor password",
+   "neighbor shutdown",
+   "장애 기록"
+  ],
+  "file": "nc-05c-bgp-neighbor-ts.json"
+ },
+ {
+  "id": "nc-06a-bgp-path-control",
+  "title": "NC 6-1 — BGP 경로 제어: local-preference·weight·AS-path prepend",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "멀티홈",
+   "local-preference",
+   "weight",
+   "AS-path prepend",
+   "route-map",
+   "BGP 최적 경로 선택"
+  ],
+  "file": "nc-06a-bgp-path-control.json"
+ },
+ {
+  "id": "nc-06b-med-notransit",
+  "title": "NC 6-2 — MED로 입구 정하기와 중계 막기",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "MED",
+   "set metric",
+   "route-map out",
+   "prefix-list out",
+   "중계 차단",
+   "BGP 경로 선택",
+   "show ip bgp <접두사>"
+  ],
+  "file": "nc-06b-med-notransit.json"
+ },
+ {
+  "id": "nc-07a-bgp-route-reflector",
+  "title": "NC 7-1 — BGP route reflector와 경로 집약",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "iBGP 스플릿 호라이즌",
+   "route reflector",
+   "route-reflector-client",
+   "aggregate-address",
+   "summary-only",
+   "next-hop-self"
+  ],
+  "file": "nc-07a-bgp-route-reflector.json"
+ },
+ {
+  "id": "nc-07b-rr-ts",
+  "title": "NC 7-2 — RR 클라이언트 지정 누락 진단과 ISP2 집약",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "route reflector",
+   "route-reflector-client",
+   "비클라이언트 규칙",
+   "aggregate-address summary-only",
+   "prefix-list",
+   "장애 기록"
+  ],
+  "file": "nc-07b-rr-ts.json"
+ },
+ {
+  "id": "nc-08a-pbr-ipsla",
+  "title": "NC 8-1 — IP SLA 추적 기본 경로와 정책 기반 라우팅",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "IP SLA icmp-echo",
+   "track",
+   "플로팅 정적 경로",
+   "PBR",
+   "ip policy route-map",
+   "set ip next-hop"
+  ],
+  "file": "nc-08a-pbr-ipsla.json"
+ },
+ {
+  "id": "nc-08b-sla-default",
+  "title": "NC 8-2 — ISP1 상단 장애와 사내 기본 경로 전환",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "IP SLA",
+   "track",
+   "추적 정적 경로",
+   "default-information originate metric",
+   "조건부 기본 경로 전파",
+   "show track",
+   "장애 전환"
+  ],
+  "file": "nc-08b-sla-default.json"
+ },
+ {
+  "id": "nc-09a-vrf-lite",
+  "title": "NC 9-1 — VRF-lite로 겹치는 고객망 분리",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "VRF-lite",
+   "vrf definition",
+   "rd",
+   "vrf forwarding",
+   "ip route vrf",
+   "router ospf vrf",
+   "ping vrf",
+   "서브인터페이스"
+  ],
+  "file": "nc-09a-vrf-lite.json"
+ },
+ {
+  "id": "nc-09b-partner-vrf",
+  "title": "NC 9-2 — 누리마켓 협력사 두 곳 연결",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "VRF-lite",
+   "vrf definition",
+   "rd",
+   "EIGRP named mode VRF",
+   "IP SLA vrf",
+   "track",
+   "ip route vrf",
+   "ping vrf"
+  ],
+  "file": "nc-09b-partner-vrf.json"
+ },
+ {
+  "id": "nc-10a-fhrp",
+  "title": "NC 10-1 — VRRP와 GLBP, 업링크 객체 추적",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "VRRP",
+   "GLBP",
+   "AVG/AVF",
+   "preempt",
+   "track interface",
+   "decrement",
+   "라우터 온 어 스틱"
+  ],
+  "file": "nc-10a-fhrp.json"
+ },
+ {
+  "id": "nc-10b-mst",
+  "title": "NC 10-2 — MST 리전과 인스턴스별 루트 분산",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "MST",
+   "spanning-tree mst configuration",
+   "instance",
+   "root primary/secondary",
+   "Alternate 포트",
+   "IST"
+  ],
+  "file": "nc-10b-mst.json"
+ },
+ {
+  "id": "nc-10c-mst-region-ts",
+  "title": "NC 10-3 — 새 접근 스위치 뒤 부하 분산 장애",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 40,
+  "topics": [
+   "MST 리전",
+   "리전 경계(Bound)",
+   "MST 리비전",
+   "HSRP 우선순위",
+   "루트·게이트웨이 정렬",
+   "show spanning-tree mst",
+   "장애 기록"
+  ],
+  "file": "nc-10c-mst-region-ts.json"
+ },
+ {
+  "id": "nc-11a-ipv6-ospfv3",
+  "title": "NC 11-1 — 이중 스택과 OSPFv3 다중 영역, SLAAC",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "IPv6 이중 스택",
+   "ipv6 unicast-routing",
+   "OSPFv3",
+   "ABR",
+   "OI 경로",
+   "SLAAC",
+   "링크 로컬 주소"
+  ],
+  "file": "nc-11a-ipv6-ospfv3.json"
+ },
+ {
+  "id": "nc-11b-ipv6-exit",
+  "title": "NC 11-2 — 누리마켓 IPv6 이중 출구",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 40,
+  "topics": [
+   "OSPFv3",
+   "default-information originate metric",
+   "OE2 기본 경로",
+   "IPv6 정적 경로 다음 홉 형태",
+   "재귀 해석",
+   "장애 전환"
+  ],
+  "file": "nc-11b-ipv6-exit.json"
+ },
+ {
+  "id": "nc-12a-voip-two-sites",
+  "title": "NC 12-1 — 두 사이트 CUCME와 VoIP dial-peer",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 55,
+  "topics": [
+   "telephony-service",
+   "DHCP 옵션 150",
+   "dial-peer voice voip",
+   "destination-pattern",
+   "session target",
+   "codec",
+   "OSPF"
+  ],
+  "file": "nc-12a-voip-two-sites.json"
+ },
+ {
+  "id": "nc-12b-three-site-voice",
+  "title": "NC 12-2 — 누리마켓 세 사이트 내선 통화 장애",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "VoIP dial-peer",
+   "show dial-peer voice summary",
+   "들어오는 dial-peer",
+   "코덱 협상",
+   "RTP 경로",
+   "다중 사이트 번호 계획",
+   "장애 기록"
+  ],
+  "file": "nc-12b-three-site-voice.json"
+ },
+ {
+  "id": "nc-final-a-igp",
+  "title": "NC 종합 A — 누리마켓 사내 IGP 통합",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 90,
+  "topics": [
+   "OSPF 다중 영역",
+   "area range",
+   "totally stubby",
+   "NSSA no-summary",
+   "summary-address",
+   "EIGRP MD5",
+   "상호 재분배",
+   "경로 태그",
+   "설정 저장"
+  ],
+  "file": "nc-final-a-igp.json"
+ },
+ {
+  "id": "nc-final-b-edge",
+  "title": "NC 종합 B — 누리마켓 경계와 서비스",
+  "track": "NC 엔터프라이즈 라우팅",
+  "level": 3,
+  "minutes": 120,
+  "topics": [
+   "eBGP·iBGP",
+   "local-preference",
+   "AS-path prepend",
+   "aggregate-address",
+   "중계 차단",
+   "IP SLA",
+   "track",
+   "VRF-lite",
+   "MST",
+   "HSRP",
+   "OSPFv3 기본 경로",
+   "VoIP dial-peer"
+  ],
+  "file": "nc-final-b-edge.json"
+ },
+ {
+  "id": "nd-01a-addressing",
+  "title": "ND 1-1 — 요구사항 문서로 주소 계획을 세워 적용하기",
+  "track": "ND 캠퍼스망",
+  "level": 2,
+  "minutes": 50,
+  "topics": [
+   "요구사항 문서",
+   "주소 계획표",
+   "VLSM",
+   "배정 블록",
+   "SVI",
+   "라우티드 포트",
+   "/30 링크",
+   "정적 경로",
+   "관리 VLAN"
+  ],
+  "file": "nd-01a-addressing.json"
+ },
+ {
+  "id": "nd-02a-layer2",
+  "title": "ND 2-1 — 물류 캠퍼스 2계층 구축 (VLAN, 트렁크, EtherChannel, STP 루트 배치)",
+  "track": "ND 캠퍼스망",
+  "level": 2,
+  "minutes": 70,
+  "topics": [
+   "VLAN",
+   "VTP transparent",
+   "트렁크",
+   "native VLAN",
+   "EtherChannel LACP",
+   "Rapid PVST+",
+   "루트 브리지 배치",
+   "PortFast",
+   "관리 SVI"
+  ],
+  "file": "nd-02a-layer2.json"
+ },
+ {
+  "id": "nd-03a-layer3",
+  "title": "ND 3-1 — 물류 캠퍼스 3계층 구축 (SVI, OSPF, HSRP 이중화)",
+  "track": "ND 캠퍼스망",
+  "level": 3,
+  "minutes": 70,
+  "topics": [
+   "ip routing",
+   "SVI",
+   "라우티드 포트",
+   "전송 VLAN",
+   "HSRP",
+   "preempt",
+   "OSPF",
+   "passive-interface",
+   "ECMP"
+  ],
+  "file": "nd-03a-layer3.json"
+ },
+ {
+  "id": "nd-03b-failover",
+  "title": "ND 3-2 — 코어 업링크 장애 시험과 HSRP 인터페이스 추적",
+  "track": "ND 캠퍼스망",
+  "level": 3,
+  "minutes": 40,
+  "topics": [
+   "HSRP",
+   "인터페이스 추적",
+   "standby track",
+   "preempt",
+   "장애 시험",
+   "tracert",
+   "OSPF",
+   "EtherChannel"
+  ],
+  "file": "nd-03b-failover.json"
+ },
+ {
+  "id": "nd-04a-services",
+  "title": "ND 4-1 — 물류 캠퍼스 서비스 구축 (DHCP, DNS·웹, NAT, NTP·Syslog)",
+  "track": "ND 캠퍼스망",
+  "level": 3,
+  "minutes": 70,
+  "topics": [
+   "DHCP 서버",
+   "ip helper-address",
+   "DNS",
+   "웹 서버",
+   "정적 기본 경로",
+   "default-information originate",
+   "PAT",
+   "포트 포워딩",
+   "NTP",
+   "Syslog"
+  ],
+  "file": "nd-04a-services.json"
+ },
+ {
+  "id": "nd-04b-wireless",
+  "title": "ND 4-2 — 창고 스캐너 무선 붙이기 (VLAN 추가, WLC·경량 AP)",
+  "track": "ND 캠퍼스망",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "VLAN 추가",
+   "switchport trunk allowed vlan add",
+   "HSRP",
+   "DHCP 릴레이",
+   "WLC",
+   "경량 AP(CAPWAP)",
+   "DHCP 옵션 43",
+   "WPA2-PSK"
+  ],
+  "file": "nd-04b-wireless.json"
+ },
+ {
+  "id": "nd-05a-security",
+  "title": "ND 5-1 — 물류 캠퍼스 보안 구축 (포트 보안, DHCP 스누핑·DAI, 관리 접근, VLAN 간 정책)",
+  "track": "ND 캠퍼스망",
+  "level": 3,
+  "minutes": 80,
+  "topics": [
+   "포트 보안",
+   "BPDU Guard",
+   "DHCP snooping",
+   "옵션 82",
+   "DAI",
+   "SSH",
+   "access-class",
+   "확장 ACL",
+   "SVI ACL"
+  ],
+  "file": "nd-05a-security.json"
+ },
+ {
+  "id": "nd-05b-final",
+  "title": "ND 5-2 — 팩 종합 평가: 사무동·창고동 캠퍼스망 구축",
+  "track": "ND 캠퍼스망",
+  "level": 3,
+  "minutes": 150,
+  "topics": [
+   "요구사항 문서",
+   "VLSM",
+   "VLAN·트렁크",
+   "LACP",
+   "Rapid PVST+",
+   "HSRP",
+   "OSPF",
+   "DHCP 릴레이",
+   "DNS",
+   "PAT·포트 포워딩",
+   "NTP·Syslog",
+   "포트 보안"
+  ],
+  "file": "nd-05b-final.json"
+ },
+ {
+  "id": "ne-e01-campus",
+  "title": "NE E-01 — 지방기능경기 모의과제 — 사내 네트워크 구축",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 120,
+  "topics": [
+   "VLAN",
+   "VTP",
+   "EtherChannel",
+   "STP",
+   "L3 스위치",
+   "DHCP 릴레이",
+   "OSPF",
+   "NAT/PAT",
+   "SSH",
+   "포트 보안",
+   "DNS"
+  ],
+  "file": "ne-e01-campus.json"
+ },
+ {
+  "id": "ne-e02-hq-branch",
+  "title": "NE E-02 — 본사·지사 라우팅과 인터넷 연결",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "VLAN·트렁크",
+   "L3 스위치",
+   "PPP CHAP",
+   "GRE 터널",
+   "OSPF",
+   "passive-interface",
+   "default-information originate",
+   "DHCP 서버·릴레이",
+   "DNS",
+   "PAT",
+   "정적 NAT",
+   "표준 ACL"
+  ],
+  "file": "ne-e02-hq-branch.json"
+ },
+ {
+  "id": "ne-e03-wireless",
+  "title": "NE E-03 — 무선 LAN 통합",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "무선 공유기",
+   "WPA2-PSK",
+   "단독 AP",
+   "SSID-VLAN 대응",
+   "숨긴 SSID",
+   "WLC",
+   "경량 AP",
+   "DHCP 옵션 43",
+   "WPA2-Enterprise",
+   "RADIUS",
+   "서버 DHCP·릴레이",
+   "트렁크 native VLAN"
+  ],
+  "file": "ne-e03-wireless.json"
+ },
+ {
+  "id": "ne-e04-voip",
+  "title": "NE E-04 — IP 전화 구축",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "음성 VLAN",
+   "PoE",
+   "auto qos voip",
+   "라우터 하위 인터페이스",
+   "DHCP 옵션 150",
+   "CUCME",
+   "ephone-dn",
+   "auto assign",
+   "소프트폰(CIPC)",
+   "OSPF 또는 정적 경로",
+   "dial-peer voice voip",
+   "codec"
+  ],
+  "file": "ne-e04-voip.json"
+ },
+ {
+  "id": "ne-e05-vpn",
+  "title": "NE E-05 — VPN으로 지사 연결",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "IPsec",
+   "ISAKMP 정책",
+   "transform-set",
+   "crypto map",
+   "crypto ACL",
+   "NAT 제외",
+   "외부 ACL",
+   "GRE over IPsec",
+   "tunnel protection",
+   "OSPF",
+   "VTI",
+   "정적 경로"
+  ],
+  "file": "ne-e05-vpn.json"
+ },
+ {
+  "id": "ne-e06-device-mgmt",
+  "title": "NE E-06 — 장비 관리",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "TFTP",
+   "FTP",
+   "copy running-config tftp:",
+   "IOS 업그레이드",
+   "boot system",
+   "reload",
+   "라우터 암호 복구",
+   "confreg 0x2142",
+   "스위치 암호 복구",
+   "flash_init",
+   "NTP",
+   "Syslog"
+  ],
+  "file": "ne-e06-device-mgmt.json"
+ },
+ {
+  "id": "ne-e07-ipv6",
+  "title": "NE E-07 — IPv6 이중 스택 사내망",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "IPv6 이중 스택",
+   "ipv6 unicast-routing",
+   "링크 로컬 주소",
+   "EUI-64",
+   "SLAAC",
+   "OSPFv3 다중 영역",
+   "router-id",
+   "::/0 기본 경로",
+   "default-information originate",
+   "플로팅 정적 경로",
+   "IPv6 ACL",
+   "ipv6 traffic-filter"
+  ],
+  "file": "ne-e07-ipv6.json"
+ },
+ {
+  "id": "ne-e08-servers",
+  "title": "NE E-08 — 서버 서비스",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "DNS A·CNAME",
+   "서버 DHCP",
+   "ip helper-address",
+   "HTTP·HTTPS",
+   "FTP 계정",
+   "TFTP 백업",
+   "NTP",
+   "Syslog",
+   "RADIUS",
+   "aaa new-model",
+   "정적 NAT",
+   "PAT"
+  ],
+  "file": "ne-e08-servers.json"
+ },
+ {
+  "id": "ne-e09-redundancy",
+  "title": "NE E-09 — 이중화",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "MST",
+   "LACP",
+   "PAgP",
+   "PortFast",
+   "BPDU Guard",
+   "HSRP",
+   "HSRP 인터페이스 추적",
+   "VRRP",
+   "track",
+   "IP SLA",
+   "플로팅 정적 경로",
+   "default-information originate"
+  ],
+  "file": "ne-e09-redundancy.json"
+ },
+ {
+  "id": "ne-e10-bgp",
+  "title": "NE E-10 — ISP 이중 연결과 BGP",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "eBGP",
+   "iBGP",
+   "update-source",
+   "next-hop-self",
+   "prefix-list",
+   "중계 AS 방지",
+   "local-preference",
+   "AS-path prepend",
+   "default-information originate",
+   "NAT 풀 PAT",
+   "ISP 이중화"
+  ],
+  "file": "ne-e10-bgp.json"
+ },
+ {
+  "id": "ne-e11-security",
+  "title": "NE E-11 — 보안",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "enable secret",
+   "service password-encryption",
+   "banner",
+   "SSH v2",
+   "VTY ACL",
+   "AAA",
+   "RADIUS",
+   "TACACS+",
+   "포트 보안",
+   "errdisable recovery",
+   "BPDU Guard",
+   "DHCP 스누핑"
+  ],
+  "file": "ne-e11-security.json"
+ },
+ {
+  "id": "ne-e12-troubleshoot",
+  "title": "NE E-12 — 고장 난 망 복구",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 240,
+  "topics": [
+   "장애 처리",
+   "액세스 VLAN",
+   "트렁크 허용 VLAN",
+   "native VLAN",
+   "EtherChannel LACP",
+   "STP 루트 브리지",
+   "기본 게이트웨이",
+   "OSPF 영역",
+   "passive-interface",
+   "HSRP preempt",
+   "DHCP 릴레이",
+   "NAT inside/outside"
+  ],
+  "file": "ne-e12-troubleshoot.json"
+ },
+ {
+  "id": "nf-01a-backup-restore",
+  "title": "NF 1-1 — 장비 4대 설정 백업과 startup-config 복원",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 35,
+  "topics": [
+   "flash:",
+   "nvram:",
+   "dir nvram:",
+   "copy running-config tftp:",
+   "copy running-config ftp:",
+   "ip ftp username",
+   "write erase",
+   "copy tftp: startup-config",
+   "reload"
+  ],
+  "file": "nf-01a-backup-restore.json"
+ },
+ {
+  "id": "nf-01b-unsaved-reload",
+  "title": "NF 1-2 — 저장하지 않은 변경이 사라진 아침",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 25,
+  "topics": [
+   "running-config",
+   "startup-config",
+   "copy tftp: running-config",
+   "병합",
+   "no shutdown",
+   "copy running-config startup-config",
+   "show version"
+  ],
+  "file": "nf-01b-unsaved-reload.json"
+ },
+ {
+  "id": "nf-02a-backup-upgrade",
+  "title": "NF 2-1 — TFTP 설정 백업·복원과 IOS 업그레이드",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "TFTP",
+   "copy running-config tftp:",
+   "copy tftp: flash:",
+   "boot system",
+   "show flash:",
+   "show version",
+   "reload",
+   "ACL"
+  ],
+  "file": "nf-02a-backup-upgrade.json"
+ },
+ {
+  "id": "nf-02b-flash-space-upgrade",
+  "title": "NF 2-2 — 플래시가 모자란 라우터 업그레이드",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "show flash:",
+   "플래시 용량",
+   "copy flash: tftp:",
+   "delete",
+   "copy tftp: flash:",
+   "boot system",
+   "reload",
+   "show version"
+  ],
+  "file": "nf-02b-flash-space-upgrade.json"
+ },
+ {
+  "id": "nf-03a-password-recovery",
+  "title": "NF 3-1 — 라우터 암호 복구와 설정 레지스터",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "암호 복구",
+   "rommon",
+   "confreg",
+   "config-register",
+   "0x2142",
+   "copy startup-config running-config",
+   "enable secret"
+  ],
+  "file": "nf-03a-password-recovery.json"
+ },
+ {
+  "id": "nf-03b-switch-password-recovery",
+  "title": "NF 3-2 — 접근 스위치 암호 복구",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 25,
+  "topics": [
+   "스위치 암호 복구",
+   "Mode 단추",
+   "boot loader",
+   "flash_init",
+   "config.text",
+   "copy flash:config.text system:running-config",
+   "enable secret",
+   "write memory"
+  ],
+  "file": "nf-03b-switch-password-recovery.json"
+ },
+ {
+  "id": "nf-03c-rommon-image-restore",
+  "title": "NF 3-3 — 플래시가 지워진 라우터 살리기 (ROM 모니터 tftpdnld)",
+  "track": "NF 운영",
+  "level": 3,
+  "minutes": 25,
+  "topics": [
+   "rommon",
+   "dir flash:",
+   "tftpdnld",
+   "IP_ADDRESS",
+   "TFTP_SERVER",
+   "TFTP_FILE",
+   "reset",
+   "boot system",
+   "show version"
+  ],
+  "file": "nf-03c-rommon-image-restore.json"
+ },
+ {
+  "id": "nf-04a-mgmt-services",
+  "title": "NF 4-1 — NTP·Syslog·SNMP·CDP/LLDP·DNS 관리 서비스",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "NTP",
+   "Syslog",
+   "logging trap",
+   "service timestamps",
+   "SNMP community",
+   "CDP",
+   "LLDP",
+   "DNS"
+  ],
+  "file": "nf-04a-mgmt-services.json"
+ },
+ {
+  "id": "nf-04b-ntp-hierarchy",
+  "title": "NF 4-2 — 누리마켓 NTP 계층과 인증",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "NTP",
+   "stratum",
+   "ntp server",
+   "ntp authenticate",
+   "ntp authentication-key",
+   "ntp trusted-key",
+   "clock timezone",
+   "show ntp status",
+   "show ntp associations"
+  ],
+  "file": "nf-04b-ntp-hierarchy.json"
+ },
+ {
+  "id": "nf-04c-syslog-collection",
+  "title": "NF 4-3 — 로그 수집과 경과 재구성",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "Syslog",
+   "심각도",
+   "logging host",
+   "logging trap",
+   "logging source-interface",
+   "service timestamps",
+   "show logging"
+  ],
+  "file": "nf-04c-syslog-collection.json"
+ },
+ {
+  "id": "nf-05b-neighbor-discovery-docs",
+  "title": "NF 5-2 — 이웃 조사로 구성도 복원",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 35,
+  "topics": [
+   "CDP",
+   "show cdp neighbors detail",
+   "LLDP",
+   "lldp run",
+   "no lldp transmit",
+   "no cdp enable",
+   "description",
+   "show interfaces description"
+  ],
+  "file": "nf-05b-neighbor-discovery-docs.json"
+ },
+ {
+  "id": "nf-05c-snmp-standard",
+  "title": "NF 5-3 — SNMP 감시 표준 적용",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 25,
+  "topics": [
+   "SNMP",
+   "커뮤니티",
+   "RO·RW",
+   "표준 ACL",
+   "snmp-server location",
+   "snmp-server contact",
+   "snmp-server host",
+   "snmp-server enable traps",
+   "show snmp community"
+  ],
+  "file": "nf-05c-snmp-standard.json"
+ },
+ {
+  "id": "nf-06a-ssh-mgmt-access",
+  "title": "NF 6-1 — 관리 접속 표준 적용 (SSH, 로컬 계정, VTY 제한)",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "관리 VLAN",
+   "ip domain-name",
+   "crypto key generate rsa",
+   "ip ssh version 2",
+   "username privilege secret",
+   "login local",
+   "transport input ssh",
+   "access-class",
+   "exec-timeout",
+   "show ip ssh"
+  ],
+  "file": "nf-06a-ssh-mgmt-access.json"
+ },
+ {
+  "id": "nf-07a-change-window",
+  "title": "NF 7-1 — 변경 작업 창 수행",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "변경 관리",
+   "작업 전후 백업",
+   "VLAN",
+   "switchport trunk allowed vlan add",
+   "서브인터페이스",
+   "DHCP 풀",
+   "OSPF network",
+   "description",
+   "저장"
+  ],
+  "file": "nf-07a-change-window.json"
+ },
+ {
+  "id": "nf-07b-config-rollback",
+  "title": "NF 7-2 — 실패한 변경 되돌리기",
+  "track": "NF 운영",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "되돌리기 계획",
+   "병합과 교체",
+   "copy tftp: running-config",
+   "copy tftp: startup-config",
+   "reload",
+   "show ip route",
+   "show ip ospf interface"
+  ],
+  "file": "nf-07b-config-rollback.json"
+ },
+ {
+  "id": "nf-08a-ops-review",
+  "title": "NF 8-1 — 운영 표준 적용 종합 평가",
+  "track": "NF 운영",
+  "level": 3,
+  "minutes": 90,
+  "topics": [
+   "작업 전후 백업",
+   "TFTP·FTP",
+   "NTP 계층·인증",
+   "시간대",
+   "Syslog",
+   "LLDP·CDP",
+   "SNMP 표준",
+   "관리 SVI",
+   "SSH·로컬 계정",
+   "access-class",
+   "저장"
+  ],
+  "file": "nf-08a-ops-review.json"
+ },
+ {
+  "id": "ng-02a-l2-troubleshoot",
+  "title": "NG 2-1 — 스위치망 장애 처리",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "장애 처리",
+   "access VLAN",
+   "native VLAN 불일치",
+   "트렁크 모드",
+   "shutdown 포트",
+   "VLAN 데이터베이스",
+   "show interfaces trunk",
+   "show vlan brief"
+  ],
+  "file": "ng-02a-l2-troubleshoot.json"
+ },
+ {
+  "id": "ng-02b-ts-stp-etherchannel",
+  "title": "NG 2-2 — STP·EtherChannel 장애 처리",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "장애 처리",
+   "STP 루트 브리지",
+   "spanning-tree priority",
+   "LACP·PAgP 모드 불일치",
+   "DTP 협상",
+   "허용 VLAN",
+   "show spanning-tree",
+   "show etherchannel summary"
+  ],
+  "file": "ng-02b-ts-stp-etherchannel.json"
+ },
+ {
+  "id": "ng-03a-routing-troubleshoot",
+  "title": "NG 3-1 — 라우팅 네트워크 장애 처리",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "장애 처리",
+   "show ip interface brief",
+   "show ip route",
+   "OSPF 이웃",
+   "서브넷 마스크",
+   "정적 경로",
+   "ACL 적용 위치",
+   "access-class"
+  ],
+  "file": "ng-03a-routing-troubleshoot.json"
+ },
+ {
+  "id": "ng-03b-ts-ospf-adjacency",
+  "title": "NG 3-2 — OSPF 인접 실패 원인 찾기",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "장애 처리",
+   "OSPF 인접 조건",
+   "영역 불일치",
+   "hello/dead 타이머",
+   "서브넷 마스크 불일치",
+   "MD5 인증",
+   "passive-interface",
+   "router-id 중복",
+   "debug ip ospf adj",
+   "debug ip ospf hello"
+  ],
+  "file": "ng-03b-ts-ospf-adjacency.json"
+ },
+ {
+  "id": "ng-03c-ts-dhcp-nat",
+  "title": "NG 3-3 — DHCP·NAT 장애 처리",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "장애 처리",
+   "ip dhcp excluded-address",
+   "DHCP 풀 옵션",
+   "ip helper-address",
+   "ip nat inside/outside",
+   "NAT 대상 ACL",
+   "show ip dhcp binding",
+   "show ip nat translations"
+  ],
+  "file": "ng-03c-ts-dhcp-nat.json"
+ },
+ {
+  "id": "ng-03d-ts-acl-order",
+  "title": "NG 3-4 — ACL 장애 처리(순서·방향·위치·암묵적 deny)",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "장애 처리",
+   "ACL 처리 순서",
+   "암묵적 deny",
+   "ip access-group in/out",
+   "ACL 적용 인터페이스",
+   "access-class in/out",
+   "시퀀스 번호로 ACL 편집",
+   "show access-lists"
+  ],
+  "file": "ng-03d-ts-acl-order.json"
+ },
+ {
+  "id": "ng-d01-access-vlan",
+  "title": "NG D-01 — 액세스 포트 VLAN 오배정",
+  "track": "NG 장애 처리",
+  "level": 1,
+  "minutes": 15,
+  "topics": [
+   "장애 처리",
+   "access VLAN",
+   "show vlan brief",
+   "show interfaces switchport",
+   "장애 보고서"
+  ],
+  "file": "ng-d01-access-vlan.json"
+ },
+ {
+  "id": "ng-d02-trunk-allowed",
+  "title": "NG D-02 — 트렁크 허용 VLAN 누락",
+  "track": "NG 장애 처리",
+  "level": 1,
+  "minutes": 15,
+  "topics": [
+   "장애 처리",
+   "802.1Q 트렁크",
+   "allowed VLAN",
+   "show interfaces trunk",
+   "장애 보고서"
+  ],
+  "file": "ng-d02-trunk-allowed.json"
+ },
+ {
+  "id": "ng-d03-native-vlan",
+  "title": "NG D-03 — native VLAN 불일치",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "native VLAN",
+   "관리 VLAN",
+   "show interfaces trunk",
+   "CDP 로그",
+   "장애 보고서"
+  ],
+  "file": "ng-d03-native-vlan.json"
+ },
+ {
+  "id": "ng-d04-etherchannel-mode",
+  "title": "NG D-04 — EtherChannel 모드 불일치",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "EtherChannel",
+   "LACP active/passive",
+   "show etherchannel summary",
+   "장애 보고서"
+  ],
+  "file": "ng-d04-etherchannel-mode.json"
+ },
+ {
+  "id": "ng-d05-stp-root",
+  "title": "NG D-05 — 의도하지 않은 STP 루트 선출",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "Rapid-PVST+",
+   "루트 브리지",
+   "브리지 우선순위",
+   "show spanning-tree",
+   "장애 보고서"
+  ],
+  "file": "ng-d05-stp-root.json"
+ },
+ {
+  "id": "ng-d06-default-gateway",
+  "title": "NG D-06 — 단말 기본 게이트웨이 오류",
+  "track": "NG 장애 처리",
+  "level": 1,
+  "minutes": 15,
+  "topics": [
+   "장애 처리",
+   "기본 게이트웨이",
+   "ipconfig",
+   "tracert",
+   "arp -a",
+   "장애 보고서"
+  ],
+  "file": "ng-d06-default-gateway.json"
+ },
+ {
+  "id": "ng-d07-static-next-hop",
+  "title": "NG D-07 — 정적 경로 다음 홉 오류",
+  "track": "NG 장애 처리",
+  "level": 1,
+  "minutes": 15,
+  "topics": [
+   "장애 처리",
+   "정적 경로",
+   "다음 홉",
+   "show ip route",
+   "tracert",
+   "장애 보고서"
+  ],
+  "file": "ng-d07-static-next-hop.json"
+ },
+ {
+  "id": "ng-d08-ospf-area",
+  "title": "NG D-08 — OSPF 영역 번호 불일치",
+  "track": "NG 장애 처리",
+  "level": 1,
+  "minutes": 15,
+  "topics": [
+   "장애 처리",
+   "OSPF 이웃 조건",
+   "영역 번호",
+   "show ip ospf interface brief",
+   "debug ip ospf adj",
+   "장애 보고서"
+  ],
+  "file": "ng-d08-ospf-area.json"
+ },
+ {
+  "id": "ng-d09-ospf-timers",
+  "title": "NG D-09 — OSPF hello·dead 타이머 불일치",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "OSPF 이웃 조건",
+   "hello·dead 타이머",
+   "show ip ospf interface",
+   "debug ip ospf hello",
+   "장애 보고서"
+  ],
+  "file": "ng-d09-ospf-timers.json"
+ },
+ {
+  "id": "ng-d10-ospf-passive",
+  "title": "NG D-10 — 잘못 건 passive-interface",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "OSPF 이웃 조건",
+   "passive-interface default",
+   "show ip protocols",
+   "show ip ospf interface",
+   "장애 보고서"
+  ],
+  "file": "ng-d10-ospf-passive.json"
+ },
+ {
+  "id": "ng-d11-hsrp-preempt",
+  "title": "NG D-11 — HSRP preempt 누락",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 25,
+  "topics": [
+   "장애 처리",
+   "HSRP",
+   "preempt",
+   "interface tracking",
+   "show standby",
+   "장애 보고서"
+  ],
+  "file": "ng-d11-hsrp-preempt.json"
+ },
+ {
+  "id": "ng-d12-dhcp-relay",
+  "title": "NG D-12 — DHCP 릴레이 누락",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "DHCP 릴레이",
+   "ip helper-address",
+   "APIPA(169.254)",
+   "ipconfig /all",
+   "장애 보고서"
+  ],
+  "file": "ng-d12-dhcp-relay.json"
+ },
+ {
+  "id": "ng-d13-dhcp-excluded",
+  "title": "NG D-13 — DHCP 제외 범위 누락으로 주소 충돌",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 25,
+  "topics": [
+   "장애 처리",
+   "DHCP excluded-address",
+   "주소 중복",
+   "show ip arp",
+   "show ip dhcp binding",
+   "clear ip dhcp binding",
+   "장애 보고서"
+  ],
+  "file": "ng-d13-dhcp-excluded.json"
+ },
+ {
+  "id": "ng-d14-nat-inside-outside",
+  "title": "NG D-14 — NAT inside·outside 뒤바뀜",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "NAT inside/outside",
+   "PAT",
+   "정적 NAT",
+   "show ip nat statistics",
+   "show ip nat translations",
+   "장애 보고서"
+  ],
+  "file": "ng-d14-nat-inside-outside.json"
+ },
+ {
+  "id": "ng-d15-dns-server",
+  "title": "NG D-15 — DHCP의 DNS 서버 주소 오류",
+  "track": "NG 장애 처리",
+  "level": 1,
+  "minutes": 15,
+  "topics": [
+   "장애 처리",
+   "DHCP 옵션",
+   "dns-server",
+   "nslookup",
+   "ipconfig /all",
+   "장애 보고서"
+  ],
+  "file": "ng-d15-dns-server.json"
+ },
+ {
+  "id": "ng-d16-gre-tunnel",
+  "title": "NG D-16 — GRE 터널 목적지 오류",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "GRE 터널",
+   "tunnel source/destination",
+   "show interfaces tunnel",
+   "장애 보고서"
+  ],
+  "file": "ng-d16-gre-tunnel.json"
+ },
+ {
+  "id": "ng-d17-acl-order",
+  "title": "NG D-17 — ACL 항목 순서 오류",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "확장 ACL",
+   "ACL 처리 순서",
+   "시퀀스 번호",
+   "show access-lists",
+   "장애 보고서"
+  ],
+  "file": "ng-d17-acl-order.json"
+ },
+ {
+  "id": "ng-d18-acl-direction",
+  "title": "NG D-18 — ACL 적용 방향 오류",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "표준 ACL",
+   "ip access-group in/out",
+   "show ip interface",
+   "show access-lists",
+   "장애 보고서"
+  ],
+  "file": "ng-d18-acl-direction.json"
+ },
+ {
+  "id": "ng-d19-port-security",
+  "title": "NG D-19 — 포트 보안 위반으로 err-disabled",
+  "track": "NG 장애 처리",
+  "level": 2,
+  "minutes": 20,
+  "topics": [
+   "장애 처리",
+   "port-security",
+   "sticky MAC",
+   "err-disabled",
+   "show port-security",
+   "장애 보고서"
+  ],
+  "file": "ng-d19-port-security.json"
+ },
+ {
+  "id": "ng-d20-dhcp-snooping-trust",
+  "title": "NG D-20 — DHCP 스누핑 trust 누락",
+  "track": "NG 장애 처리",
+  "level": 3,
+  "minutes": 25,
+  "topics": [
+   "장애 처리",
+   "DHCP snooping",
+   "신뢰/비신뢰 포트",
+   "DAI",
+   "show ip dhcp snooping",
+   "show logging",
+   "장애 보고서"
+  ],
+  "file": "ng-d20-dhcp-snooping-trust.json"
+ },
+ {
+  "id": "nh-01a-device-passwords",
+  "title": "NH 1-1 — 콘솔과 특권 모드 잠그기",
+  "track": "NH 보안",
+  "level": 1,
+  "minutes": 30,
+  "topics": [
+   "보안 감사 지적 사항",
+   "enable secret",
+   "enable password",
+   "로컬 계정",
+   "login local",
+   "service password-encryption",
+   "형식 7",
+   "banner motd",
+   "설정 저장"
+  ],
+  "file": "nh-01a-device-passwords.json"
+ },
+ {
+  "id": "nh-01b-mgmt-access",
+  "title": "NH 1-2 — SSH 전용 VTY와 관리 출발지 제한",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "SSH v2",
+   "RSA 키",
+   "transport input ssh",
+   "login local",
+   "표준 ACL",
+   "access-class",
+   "관리 VLAN",
+   "CDP 정보 노출",
+   "통과·차단 시험"
+  ],
+  "file": "nh-01b-mgmt-access.json"
+ },
+ {
+  "id": "nh-02a-port-security",
+  "title": "NH 2-1 — 포트 보안과 err-disabled 복구",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "port-security",
+   "sticky MAC",
+   "maximum",
+   "violation shutdown/restrict",
+   "고정 보안 MAC",
+   "err-disabled 복구",
+   "errdisable recovery"
+  ],
+  "file": "nh-02a-port-security.json"
+ },
+ {
+  "id": "nh-02b-access-edge-hardening",
+  "title": "NH 2-2 — 접근 스위치 보강",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "빈 포트 shutdown",
+   "주차 VLAN",
+   "port-security maximum",
+   "violation restrict",
+   "PortFast",
+   "BPDU Guard",
+   "switchport protected",
+   "errdisable recovery",
+   "show interfaces status"
+  ],
+  "file": "nh-02b-access-edge-hardening.json"
+ },
+ {
+  "id": "nh-02c-threat-sim-access",
+  "title": "NH 2-3 — 시험 단말로 확인하는 접근 계층 방어",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 45,
+  "topics": [
+   "시험 단말",
+   "MAC 주소 표 채우기",
+   "DHCP 풀 고갈",
+   "port-security maximum",
+   "BPDU Guard",
+   "root guard",
+   "DTP",
+   "switchport mode access",
+   "nonegotiate",
+   "이중 태그",
+   "native VLAN"
+  ],
+  "file": "nh-02c-threat-sim-access.json"
+ },
+ {
+  "id": "nh-03a-dhcp-snooping-dai",
+  "title": "NH 3-1 — DHCP 스누핑과 Dynamic ARP Inspection",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "DHCP snooping",
+   "신뢰/비신뢰 포트",
+   "옵션 82",
+   "snooping binding",
+   "DAI",
+   "ARP ACL",
+   "ipconfig /renew"
+  ],
+  "file": "nh-03a-dhcp-snooping-dai.json"
+ },
+ {
+  "id": "nh-03b-ip-source-guard",
+  "title": "NH 3-2 — IP Source Guard",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 30,
+  "topics": [
+   "IP Source Guard",
+   "ip verify source",
+   "DHCP snooping binding",
+   "ip source binding",
+   "show ip verify source",
+   "고정 주소 장비"
+  ],
+  "file": "nh-03b-ip-source-guard.json"
+ },
+ {
+  "id": "nh-03c-snooping-relay",
+  "title": "NH 3-3 — 두 층에 걸친 스누핑과 릴레이",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "DHCP snooping",
+   "업링크 신뢰",
+   "ip helper-address",
+   "옵션 82",
+   "ip dhcp relay information trust-all",
+   "DAI",
+   "여러 스위치"
+  ],
+  "file": "nh-03c-snooping-relay.json"
+ },
+ {
+  "id": "nh-03d-threat-sim-dhcp-arp",
+  "title": "NH 3-4 — 위장 DHCP·ARP를 막는 설정 확인",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "시험 단말",
+   "가짜 DHCP 서버",
+   "ARP 위장",
+   "IP 위장",
+   "DHCP snooping",
+   "옵션 82",
+   "DAI",
+   "IP Source Guard",
+   "ip source binding",
+   "sim capture"
+  ],
+  "file": "nh-03d-threat-sim-dhcp-arp.json"
+ },
+ {
+  "id": "nh-04a-acl-established",
+  "title": "NH 4-1 — 바깥 ACL 정비와 established",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "이름 ACL",
+   "순번 편집",
+   "remark",
+   "적중 수",
+   "established",
+   "ICMP 응답 허용",
+   "PAT와 바깥 ACL",
+   "통과·차단 시험"
+  ],
+  "file": "nh-04a-acl-established.json"
+ },
+ {
+  "id": "nh-04b-control-plane-auth",
+  "title": "NH 4-2 — 라우팅과 시간의 위조 막기",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 40,
+  "topics": [
+   "제어 평면 보호",
+   "OSPF MD5 인증",
+   "ip ospf message-digest-key",
+   "경로 주입",
+   "관리 평면 보호",
+   "NTP 인증",
+   "ntp trusted-key"
+  ],
+  "file": "nh-04b-control-plane-auth.json"
+ },
+ {
+  "id": "nh-04c-zone-firewall",
+  "title": "NH 4-3 — 영역 기반 방화벽",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "영역 기반 방화벽(ZPF)",
+   "zone security",
+   "zone-pair",
+   "class-map type inspect",
+   "policy-map type inspect",
+   "inspect와 pass",
+   "self 영역",
+   "NAT와 방화벽 순서",
+   "DMZ"
+  ],
+  "file": "nh-04c-zone-firewall.json"
+ },
+ {
+  "id": "nh-04d-asa-edge",
+  "title": "NH 4-4 — ASA 경계 방화벽",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 60,
+  "topics": [
+   "Cisco ASA",
+   "nameif",
+   "security-level",
+   "상태 기반 기본 정책",
+   "object NAT",
+   "PAT",
+   "고정 NAT",
+   "access-group",
+   "실제 주소 ACL(8.3 이후)",
+   "inspect icmp",
+   "SSH 관리 접속",
+   "packet-tracer"
+  ],
+  "file": "nh-04d-asa-edge.json"
+ },
+ {
+  "id": "nh-05a-aaa-ssh",
+  "title": "NH 5-1 — AAA와 RADIUS 인증, SSH 전용 관리",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "aaa new-model",
+   "RADIUS",
+   "method list",
+   "local fallback",
+   "login authentication",
+   "SSH v2",
+   "transport input ssh"
+  ],
+  "file": "nh-05a-aaa-ssh.json"
+ },
+ {
+  "id": "nh-05b-tacacs-fallback",
+  "title": "NH 5-2 — TACACS+ 서버 그룹과 장애 시험",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 40,
+  "topics": [
+   "TACACS+",
+   "tacacs server",
+   "aaa group server tacacs+",
+   "방식 목록",
+   "local 대체",
+   "비상 계정",
+   "ip tacacs source-interface",
+   "서버 장애 시험"
+  ],
+  "file": "nh-05b-tacacs-fallback.json"
+ },
+ {
+  "id": "nh-06a-ipsec-site-to-site",
+  "title": "NH 6-1 — IPsec 사이트 간 VPN(crypto map)과 NAT 예외",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "securityk9 라이선스",
+   "ISAKMP 정책·사전 공유 키",
+   "transform-set",
+   "crypto map",
+   "NAT 예외",
+   "바깥 인터페이스 ACL",
+   "show crypto isakmp sa",
+   "show crypto ipsec sa"
+  ],
+  "file": "nh-06a-ipsec-site-to-site.json"
+ },
+ {
+  "id": "nh-06b-gre-over-ipsec",
+  "title": "NH 6-2 — GRE over IPsec: 터널 위 OSPF와 IPsec 프로파일",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "GRE 터널",
+   "터널 위 OSPF",
+   "재귀 라우팅 방지",
+   "crypto ipsec profile",
+   "tunnel protection",
+   "transport 모드",
+   "show crypto ipsec sa"
+  ],
+  "file": "nh-06b-gre-over-ipsec.json"
+ },
+ {
+  "id": "nh-06c-vti",
+  "title": "NH 6-3 — 본사·부산 VTI",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 40,
+  "topics": [
+   "VTI",
+   "tunnel mode ipsec ipv4",
+   "crypto ipsec profile",
+   "tunnel protection",
+   "ISAKMP 정책",
+   "transform-set 터널 모드",
+   "터널 위 OSPF",
+   "show crypto ipsec sa"
+  ],
+  "file": "nh-06c-vti.json"
+ },
+ {
+  "id": "nh-06d-ipsec-troubleshoot",
+  "title": "NH 6-4 — 고장 난 IPsec VPN 고치기",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 45,
+  "topics": [
+   "IPsec 장애 진단",
+   "show crypto isakmp sa",
+   "MM_NO_STATE",
+   "QM_IDLE",
+   "show crypto ipsec sa",
+   "대칭 crypto ACL",
+   "NAT 예외",
+   "장애 보고서"
+  ],
+  "file": "nh-06d-ipsec-troubleshoot.json"
+ },
+ {
+  "id": "nh-07a-wlan-enterprise",
+  "title": "NH 7-1 — 직원 무선을 WPA2-Enterprise로",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "WPA2-PSK 운영 위험",
+   "WPA2-Enterprise",
+   "802.1X 세 역할",
+   "RADIUS 클라이언트",
+   "자율형 AP",
+   "사용자별 계정",
+   "퇴사자 차단"
+  ],
+  "file": "nh-07a-wlan-enterprise.json"
+ },
+ {
+  "id": "nh-07b-guest-isolation",
+  "title": "NH 7-2 — 손님 무선 격리",
+  "track": "NH 보안",
+  "level": 2,
+  "minutes": 35,
+  "topics": [
+   "손님망 분리",
+   "확장 이름 ACL",
+   "서브인터페이스 ACL",
+   "DHCP 허용",
+   "통과·차단 시험",
+   "WLC 관리 주소 보호"
+  ],
+  "file": "nh-07b-guest-isolation.json"
+ },
+ {
+  "id": "nh-08a-security-audit",
+  "title": "NH 8-1 — 누리마켓 사내망 보안 보강(종합 평가)",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 120,
+  "topics": [
+   "보안 감사",
+   "위험도와 우선순위",
+   "enable secret",
+   "SSH·access-class",
+   "포트 보안",
+   "빈 포트 차단",
+   "DHCP 스누핑",
+   "DAI",
+   "established",
+   "손님망 ACL",
+   "OSPF 인증·passive",
+   "RADIUS와 local 대체"
+  ],
+  "file": "nh-08a-security-audit.json"
+ }
+]

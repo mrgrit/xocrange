@@ -1,0 +1,202 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NH 4-2 — 라우팅과 시간의 위조 막기",
+  "notes": "[상황] 보안 감사 보고서의 지적 12·13번을 조치한다.\n- 지적 12: 본사 OSPF(프로세스 1, 영역 0)에 인증이 없다. 관리 VLAN 99에 누군가 꽂아 둔 라우터 ROGUE-R가 OSPF 이웃이 되어, 데이터센터 서버 대역이라며 10.40.100.0/24를 광고하고 있다.\n- 지적 13: HQ-R1, HQ-D1, HQ-D2가 인증 없는 NTP를 따른다. 로그 시각이 증거가 되려면 시간 출처를 확인할 수 있어야 한다.\nOSPF는 HQ-R1 Gi0/0과 HQ-D1·HQ-D2의 Vlan99 사이(관리 VLAN 99)에서 돈다. ROGUE-R는 건드리지 말고(포트도 그대로 둔다) 인증으로만 떼어 낸다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| HQ-R1 | Gi0/0 | 10.20.99.1/24 | HQ-D1 Fa0/24 (VLAN 99), OSPF |\n| HQ-R1 | Gi0/1 | 10.20.100.1/24 | 서버 대역, OSPF |\n| HQ-D1 | Vlan99 / Vlan10 | 10.20.99.2/24, 10.20.10.1/24 | 분배 1 |\n| HQ-D2 | Vlan99 / Vlan20 | 10.20.99.3/24, 10.20.20.1/24 | 분배 2 (HQ-D1 Gi0/1과 트렁크) |\n| ROGUE-R | Gi0/0 | 10.20.99.66/24 | HQ-D1 Fa0/23 (VLAN 99), 허가하지 않은 라우터 |\n| SRV | | 10.20.100.10/24 | NTP 서버 |\n| SALES-PC / DEV-PC | | 10.20.10.10, 10.20.20.10 | HQ-D1 Fa0/1, HQ-D2 Fa0/1 |\n\n[키]\n| 항목 | 값 |\n|---|---|\n| OSPF MD5 키 | 번호 1, Nuri#Ospf26 |\n| NTP 인증 키 | 번호 1, MD5, Nuri#Time26 |\n\n[과제]\n1. HQ-R1에서 show ip ospf neighbor와 show ip route ospf로 ROGUE-R가 이웃이 되어 경로를 넣고 있는지 확인한다.\n2. HQ-R1 Gi0/0, HQ-D1·HQ-D2 Vlan99에 OSPF MD5 인증을 건다(인터페이스 단위든 영역 단위든 된다). 한 장비만 먼저 걸면 정상 이웃까지 끊긴다는 것을 확인하고 나머지 장비를 맞춘다.\n3. ROGUE-R가 이웃 목록과 라우팅 표에서 사라졌는지, 정상 이웃은 FULL로 돌아왔는지 확인한다.\n4. SRV의 NTP 서비스에 인증 키(번호 1, Nuri#Time26)를 넣는다.\n5. HQ-R1, HQ-D1, HQ-D2에서 NTP 인증을 켜고, 같은 키를 만들어 신뢰 키로 지정한 뒤 그 키로 SRV(10.20.100.10)를 NTP 서버로 지정한다.\n\n[확인]\n- show ip ospf neighbor, show ip route ospf, show running-config | section interface (인증 설정)\n- show ntp status, show ntp associations\n- SALES-PC → DEV-PC ping",
+  "id": "nh-04b-control-plane-auth",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 40,
+  "topics": [
+   "제어 평면 보호",
+   "OSPF MD5 인증",
+   "ip ospf message-digest-key",
+   "경로 주입",
+   "관리 평면 보호",
+   "NTP 인증",
+   "ntp trusted-key"
+  ]
+ },
+ "devices": [
+  {
+   "id": "SRV",
+   "type": "server",
+   "x": 160,
+   "y": 80,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.10",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false,
+     "ntp": {
+      "enabled": true
+     }
+    }
+   }
+  },
+  {
+   "id": "HQ-R1",
+   "type": "router",
+   "x": 420,
+   "y": 80,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R1\n!\ninterface GigabitEthernet0/0\n ip address 10.20.99.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.20.100.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nrouter ospf 1\n router-id 10.0.20.1\n log-adjacency-changes\n network 10.20.99.0 0.0.0.255 area 0\n network 10.20.100.0 0.0.0.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nntp server 10.20.100.10\n!\nend"
+  },
+  {
+   "id": "HQ-D1",
+   "type": "l3switch",
+   "x": 260,
+   "y": 280,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D1\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n switchport access vlan 99\n switchport mode access\n!\ninterface FastEthernet0/24\n switchport access vlan 99\n switchport mode access\n!\ninterface GigabitEthernet0/1\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 10.20.10.1 255.255.255.0\n!\ninterface Vlan99\n ip address 10.20.99.2 255.255.255.0\n!\nrouter ospf 1\n router-id 10.0.20.2\n log-adjacency-changes\n passive-interface Vlan10\n network 10.20.0.0 0.0.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nntp server 10.20.100.10\n!\nend",
+   "vlanDb": [
+    {
+     "id": 99,
+     "name": "MGMT"
+    },
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    }
+   ],
+   "vtpRevision": 6
+  },
+  {
+   "id": "HQ-D2",
+   "type": "l3switch",
+   "x": 600,
+   "y": 280,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D2\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport access vlan 20\n switchport mode access\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n switchport access vlan 99\n switchport mode access\n!\ninterface FastEthernet0/24\n switchport access vlan 99\n switchport mode access\n!\ninterface GigabitEthernet0/1\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan20\n ip address 10.20.20.1 255.255.255.0\n!\ninterface Vlan99\n ip address 10.20.99.3 255.255.255.0\n!\nrouter ospf 1\n router-id 10.0.20.3\n log-adjacency-changes\n passive-interface Vlan20\n network 10.20.0.0 0.0.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nntp server 10.20.100.10\n!\nend",
+   "vlanDb": [
+    {
+     "id": 99,
+     "name": "MGMT"
+    },
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 20,
+     "name": "DEV"
+    }
+   ],
+   "vtpRevision": 6
+  },
+  {
+   "id": "ROGUE-R",
+   "type": "router",
+   "x": 80,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ROGUE-R\n!\ninterface GigabitEthernet0/0\n ip address 10.20.99.66 255.255.255.0\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback1\n ip address 10.40.100.1 255.255.255.0\n ip ospf network point-to-point\n!\nrouter ospf 1\n router-id 10.40.100.1\n log-adjacency-changes\n network 0.0.0.0 255.255.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SALES-PC",
+   "type": "pc",
+   "x": 260,
+   "y": 480,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.10",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "DEV-PC",
+   "type": "pc",
+   "x": 600,
+   "y": 480,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.20.10",
+    "prefix": 24,
+    "gateway": "10.20.20.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ-R1|GigabitEthernet0/1",
+   "b": "SRV|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/0",
+   "b": "HQ-D1|FastEthernet0/24",
+   "dce": "a"
+  },
+  {
+   "a": "ROGUE-R|GigabitEthernet0/0",
+   "b": "HQ-D1|FastEthernet0/23",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-D1|GigabitEthernet0/1",
+   "b": "HQ-D2|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "SALES-PC|FastEthernet0",
+   "b": "HQ-D1|FastEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "DEV-PC|FastEthernet0",
+   "b": "HQ-D2|FastEthernet0/1",
+   "dce": "a"
+  }
+ ]
+}

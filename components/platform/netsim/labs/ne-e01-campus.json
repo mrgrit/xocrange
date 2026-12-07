@@ -2,8 +2,25 @@
  "format": "xoc-netsim",
  "version": 1,
  "meta": {
-  "name": "2026 지방기능경기 모의과제 — 사내 네트워크 구축",
-  "notes": "[과제] 사내 네트워크 구축 (ISP 라우터와 WEB 서버는 이미 구성되어 있으므로 수정하지 마시오)\n\n1. VLAN (SW1, SW2)\n   - VLAN 10 SALES, VLAN 20 ENG, VLAN 99 MGMT\n   - VTP 도메인 SKILLS, 암호 skills. SW1은 서버, SW2는 클라이언트 (VLAN은 SW1에서만 생성)\n   - Fa0/1-10 → VLAN 10, Fa0/11-19 → VLAN 20, Fa0/20 → VLAN 99 (access)\n2. 트렁크와 이더채널\n   - SW1·SW2의 Gi0/1 ↔ MLS1 Fa0/1, Fa0/2 : 802.1Q 트렁크\n   - SW1–SW2 Fa0/23-24 : LACP 이더채널 Port-channel 1, 트렁크\n   - MLS1이 VLAN 1,10,20,99 의 STP 루트 브리지가 되게 할 것\n3. MLS1 (L3 스위치)\n   - ip routing, SVI: VLAN10 192.168.10.1/24, VLAN20 192.168.20.1/24, VLAN99 192.168.99.1/24\n   - Gi0/1 라우티드 포트 10.0.1.2/30 (R1 쪽)\n   - VLAN10·20 SVI에 DHCP 릴레이(R1 10.0.1.1)\n4. R1\n   - Gi0/1 10.0.1.1/30, Gi0/0 10.0.12.1/30\n   - DHCP 풀 V10(192.168.10.0/24, GW .1, DNS 192.168.99.100), V20(192.168.20.0/24, GW .1, DNS 192.168.99.100), 각 풀의 .1~.9 제외\n   - SSH v2만 허용: 도메인 skills.kr, 사용자 admin / 비밀번호 Skills2026!, VLAN 99에서만 접속 허용(access-class)\n5. OSPF 프로세스 1, 영역 0 : R1, R2, MLS1 (사용자 VLAN 인터페이스는 passive)\n6. R2\n   - Gi0/0 10.0.12.2/30, Se0/1/0 203.0.113.1/30\n   - 기본 경로를 ISP(203.0.113.2)로 두고 OSPF로 기본 경로 전파\n   - 192.168.0.0/16 내부 대역 PAT(Se0/1/0 주소 사용)\n7. SRV1 : 192.168.99.100/24, GW 192.168.99.1, DNS 서비스에 www.skills.kr → 8.8.8.8\n8. SW1 Fa0/1-19 포트 보안: 최대 2개, sticky, 위반 시 shutdown\n9. 모든 PC는 DHCP로 주소를 받고, www.skills.kr 로 ping 이 되어야 함"
+  "name": "NE E-01 — 지방기능경기 모의과제 — 사내 네트워크 구축",
+  "notes": "[과제] 사내 네트워크 구축 (ISP 라우터와 WEB 서버는 이미 구성되어 있으므로 수정하지 마시오)\n\n1. VLAN (SW1, SW2)\n   - VLAN 10 SALES, VLAN 20 ENG, VLAN 99 MGMT\n   - VTP 도메인 SKILLS, 암호 skills. SW1은 서버, SW2는 클라이언트 (VLAN은 SW1에서만 생성)\n   - Fa0/1-10 → VLAN 10, Fa0/11-19 → VLAN 20, Fa0/20 → VLAN 99 (access)\n2. 트렁크와 이더채널\n   - SW1·SW2의 Gi0/1 ↔ MLS1 Fa0/1, Fa0/2 : 802.1Q 트렁크\n   - SW1–SW2 Fa0/23-24 : LACP 이더채널 Port-channel 1, 트렁크\n   - MLS1이 VLAN 1,10,20,99의 STP 루트 브리지가 되게 할 것\n3. MLS1 (L3 스위치)\n   - ip routing, SVI: VLAN10 192.168.10.1/24, VLAN20 192.168.20.1/24, VLAN99 192.168.99.1/24\n   - Gi0/1 라우티드 포트 10.0.1.2/30 (R1 쪽)\n   - VLAN10·20 SVI에 DHCP 릴레이(R1 10.0.1.1)\n4. R1\n   - Gi0/1 10.0.1.1/30, Gi0/0 10.0.12.1/30\n   - DHCP 풀 V10(192.168.10.0/24, GW .1, DNS 192.168.99.100), V20(192.168.20.0/24, GW .1, DNS 192.168.99.100), 각 풀의 .1~.9 제외\n   - SSH v2만 허용: 도메인 skills.kr, 사용자 admin / 비밀번호 Skills2026!, VLAN 99에서만 접속 허용(access-class)\n5. OSPF 프로세스 1, 영역 0 : R1, R2, MLS1 (사용자 VLAN 인터페이스는 passive)\n6. R2\n   - Gi0/0 10.0.12.2/30, Se0/1/0 203.0.113.1/30\n   - 기본 경로를 ISP(203.0.113.2)로 두고 OSPF로 기본 경로 전파\n   - 192.168.0.0/16 내부 대역 PAT(Se0/1/0 주소 사용)\n7. SRV1 : 192.168.99.100/24, GW 192.168.99.1, DNS 서비스에 www.skills.kr → 8.8.8.8\n8. SW1 Fa0/1-19 포트 보안: 최대 2개, sticky, 위반 시 shutdown\n9. 모든 PC는 DHCP로 주소를 받고, www.skills.kr로 ping이 되어야 함",
+  "id": "ne-e01-campus",
+  "track": "NE 기능경기",
+  "level": 3,
+  "minutes": 120,
+  "topics": [
+   "VLAN",
+   "VTP",
+   "EtherChannel",
+   "STP",
+   "L3 스위치",
+   "DHCP 릴레이",
+   "OSPF",
+   "NAT/PAT",
+   "SSH",
+   "포트 보안",
+   "DNS"
+  ]
  },
  "devices": [
   {

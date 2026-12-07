@@ -22,39 +22,19 @@ async function account() {
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
 
-async function labs() {
-  try {
-    const response = await fetch('labs/index.json');
-    const list = (await response.json()).labs;
-    return Array.isArray(list) ? list.filter((lab) => /^[a-z0-9][a-z0-9-]{0,40}$/.test(lab.id)) : [];
-  } catch { return []; }
-}
-
-const [name, examples] = await Promise.all([account(), labs()]);
+const name = await account();
 const key = 'xoc-netsim:autosave:' + (name || 'guest');
 const saved = make('span', { class: 'xc-saved', role: 'status' });
-const picker = make('select', { class: 'xc-labs', 'aria-label': '예제 랩 열기' }, make('option', { value: '' }, '예제 랩 열기…'),
-  ...examples.map((lab) => make('option', { value: lab.id }, `${lab.title} (장비 ${lab.devices}대)`)));
-picker.hidden = !examples.length;
 
-let editor = null;
-picker.addEventListener('change', async () => {
-  const lab = examples.find((item) => item.id === picker.value);
-  picker.value = '';
-  if (!lab || !editor) return;
-  if (editor.net.devices.size && !confirm(`지금 랩 대신 "${lab.title}"을(를) 엽니다. 파일로 저장하지 않은 내용은 사라집니다.`)) return;
-  try {
-    const response = await fetch(`labs/${lab.id}.json`);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    editor.load(await response.json());
-  } catch (error) { saved.textContent = `예제 랩을 열지 못했습니다 (${error.message})`; }
-});
-
-editor = createEditor(app, {
+// The labs that come with the Core are opened from the screen's own "실습" list (labs/index.json): tasks without
+// their grading items. The grading button stays off whatever a lab file carries.
+const editor = createEditor(app, {
   lab: read(key),
+  theme: 'light',
   toolbar: true,
   assistant: false,
-  tools: [picker, saved],
+  grading: false,
+  tools: [saved],
   onChange: (net) => {
     saved.textContent = write(key, net.toJSON()) ? '이 브라우저에 자동 저장됨' : '자동 저장하지 못했습니다. "저장"으로 파일에 남기세요.';
   },

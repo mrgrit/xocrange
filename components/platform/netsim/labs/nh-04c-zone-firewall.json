@@ -1,0 +1,211 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NH 4-3 — 영역 기반 방화벽",
+  "notes": "[상황] 4-1에서 정비한 경계 ACL은 상태를 기억하지 못해 established 같은 우회책에 기댄다. 감사팀은 경계 라우터 HQ-R1을 상태 기반 방화벽으로 바꾸라고 권고했다. HQ-R1에 영역 기반 방화벽(Zone-Based Policy Firewall)을 구성해 안쪽(INSIDE), 공개 서버 구역(DMZ), 바깥(OUTSIDE)의 통신을 정책대로 나눈다.\n- DMZ에는 본사 서버 대역 10.20.100.0/24를 쓴다. 공개 웹 서버 WEB-DMZ(10.20.100.10)는 회사 공인 주소 192.0.2.10으로 고정 NAT 되어 있다. HTTP(80)는 공개 서비스이고 FTP(21)는 직원 전용이다.\n- 영업 LAN(10.20.10.0/24)은 HQ-R1의 바깥 주소로 PAT 되어 나간다. 다만 SALES-2(10.20.10.12)는 옛 원격 지원 때문에 공인 주소 192.0.2.12로 고정 NAT 되어 있어, 지금은 인터넷에서 SALES-2에 바로 닿는다. 이 NAT는 다른 부서가 쓰고 있으니 지우지 말고 방화벽으로 막는다.\n- ISP1, INET, 서버, PC는 수정하지 않는다. NAT 설정과 라우팅도 바꾸지 않는다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| HQ-R1 | Gi0/0 | 10.20.10.1/24 | 영업 LAN(VLAN 10), NAT inside, 영역 INSIDE |\n| HQ-R1 | Gi0/2 | 10.20.100.1/24 | 서버 대역 = DMZ, NAT inside, 영역 DMZ |\n| HQ-R1 | Gi0/1 | 203.0.113.2/30 | ISP1 쪽, NAT outside, 영역 OUTSIDE |\n| ISP1 | Gi0/0 / Gi0/1 | 203.0.113.1/30, 203.0.113.193/26 | 통신사(192.0.2.0/28을 HQ-R1로 보냄) |\n| SALES-1 | | 10.20.10.11/24, GW .1, DNS 203.0.113.200 | 영업 PC(PAT) |\n| SALES-2 | | 10.20.10.12/24, GW .1, DNS 203.0.113.200 | 영업 PC(고정 NAT 192.0.2.12) |\n| WEB-DMZ | | 10.20.100.10/24, GW .1 | 공개 웹 서버(고정 NAT 192.0.2.10), 사내용 FTP |\n| INET | | 203.0.113.200/26, GW .193 | 인터넷 시험 호스트(웹, DNS: www.partner.example) |\n\n[과제]\n1. 영역 INSIDE, DMZ, OUTSIDE를 만들고 위 표대로 인터페이스를 넣는다(영역 이름은 표와 같게 쓴다).\n2. INSIDE → OUTSIDE: 웹(HTTP, HTTPS), DNS, ICMP만 검사(inspect)해 내보낸다. 돌아오는 트래픽은 따로 허용하지 않고 검사 세션으로 받는다. 그 밖의 트래픽은 버리고 버린 기록을 로그로 남긴다.\n3. INSIDE → DMZ: 웹과 FTP를 검사해 허용한다.\n4. OUTSIDE → DMZ: 공개 웹 서버의 HTTP만 검사해 허용한다. 서버 지정은 ACL로 한다. 방화벽이 NAT의 어느 쪽 주소를 보는지 생각해서 ACL 주소를 정한다.\n5. OUTSIDE → INSIDE는 아무것도 허용하지 않는다. DMZ에서 먼저 시작하는 연결도 허용하지 않는다.\n6. HQ-R1 자신(self 영역): 바깥에서는 ICMP만 받는다(통신사 장애 확인용). 텔넷 등 나머지는 막는다. 안쪽에서의 관리 접속은 그대로 둔다.\n클래스 맵·정책 맵·영역 쌍의 이름은 자유다.\n\n[확인]\n- show zone security, show zone-pair security, show class-map type inspect, show policy-map type inspect zone-pair sessions\n- SALES-1: ping 203.0.113.200, nslookup www.partner.example, telnet 203.0.113.200 80(통과), telnet 203.0.113.1(차단), telnet 10.20.100.10 21(통과)\n- INET: telnet 192.0.2.10 80(통과), telnet 192.0.2.10 21(차단), ping 192.0.2.12(차단), ping 203.0.113.2(통과), telnet 203.0.113.2(차단)\n- WEB-DMZ: telnet 203.0.113.200 80(차단)",
+  "id": "nh-04c-zone-firewall",
+  "track": "NH 보안",
+  "level": 3,
+  "minutes": 50,
+  "topics": [
+   "영역 기반 방화벽(ZPF)",
+   "zone security",
+   "zone-pair",
+   "class-map type inspect",
+   "policy-map type inspect",
+   "inspect와 pass",
+   "self 영역",
+   "NAT와 방화벽 순서",
+   "DMZ"
+  ]
+ },
+ "devices": [
+  {
+   "id": "INET",
+   "type": "server",
+   "x": 720,
+   "y": 60,
+   "host": {
+    "ipMode": "static",
+    "ip": "203.0.113.200",
+    "prefix": 26,
+    "gateway": "203.0.113.193",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": true,
+      "records": [
+       {
+        "name": "www.partner.example",
+        "type": "A",
+        "addr": "203.0.113.200"
+       }
+      ]
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "ISP1",
+   "type": "router",
+   "x": 460,
+   "y": 60,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP1\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.193 255.255.255.192\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\nip route 192.0.2.0 255.255.255.240 203.0.113.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password Isp2026\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-R1",
+   "type": "router",
+   "x": 460,
+   "y": 240,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R1\n!\nenable secret 5 $1$BhId$9Xt5qlTK3anfNjFnirQk6W\n!\ninterface GigabitEthernet0/0\n ip address 10.20.10.1 255.255.255.0\n ip nat inside\n!\ninterface GigabitEthernet0/1\n ip address 203.0.113.2 255.255.255.252\n ip nat outside\n!\ninterface GigabitEthernet0/2\n ip address 10.20.100.1 255.255.255.0\n ip nat inside\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip nat inside source static 10.20.100.10 192.0.2.10\nip nat inside source static 10.20.10.12 192.0.2.12\nip nat inside source list 1 interface GigabitEthernet0/1 overload\nip classless\nip route 0.0.0.0 0.0.0.0 203.0.113.1\n!\naccess-list 1 permit 10.20.10.0 0.0.0.255\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password Vty2026\n login\nline vty 5 15\n password Vty2026\n login\n!\nend"
+  },
+  {
+   "id": "HQ-A1",
+   "type": "switch",
+   "x": 260,
+   "y": 360,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-A1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SALES-1",
+   "type": "pc",
+   "x": 160,
+   "y": 500,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.11",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": "203.0.113.200",
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "SALES-2",
+   "type": "pc",
+   "x": 360,
+   "y": 500,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.12",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": "203.0.113.200",
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "WEB-DMZ",
+   "type": "server",
+   "x": 680,
+   "y": 400,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.10",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true,
+      "users": [
+       {
+        "username": "cisco",
+        "password": "cisco"
+       }
+      ],
+      "files": []
+     },
+     "telnet": false
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "ISP1|GigabitEthernet0/1",
+   "b": "INET|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/1",
+   "b": "ISP1|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/0",
+   "b": "HQ-A1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-A1|FastEthernet0/1",
+   "b": "SALES-1|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-A1|FastEthernet0/2",
+   "b": "SALES-2|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/2",
+   "b": "WEB-DMZ|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

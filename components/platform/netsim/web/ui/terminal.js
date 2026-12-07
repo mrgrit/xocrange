@@ -111,5 +111,6 @@ export function createTerminal(session, { onTrace } = {}) {
     focus() { inp.focus({ preventScroll: true }); },
     log(msg) { if (busy) queued.push(msg); else write(msg); },
     run: exec,
+    write(text) { write(text); sync(); }, // [ops] output from outside a command (Break, power cycle)
   };
 }

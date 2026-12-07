@@ -1,0 +1,211 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NB 2-1 — RIPv2와 불연속 네트워크",
+  "notes": "[상황] 누리마켓이 인수한 소형 영업소 두 곳(A, B)의 라우터를 본사 라우터 두 대와 함께 RIPv2로 묶는다. 두 영업소 LAN은 예전 회사가 쓰던 같은 클래스 B 주소(172.16.0.0)를 나누어 쓰는데, 그 사이를 사내 링크 대역(10.255.0.0)의 직렬 링크가 가르고 있다(불연속 네트워크). 172.16.0.0은 누리마켓 주소 계획 밖의 예외로, 불연속 네트워크를 보이기 위해 그대로 둔다. 인터넷 연결은 R-EDGE가 맡고, INET은 인터넷을 흉내 낸 라우터다(수정하지 않는다. 사내 대역으로 가는 경로는 이미 있다). 인터페이스 주소는 모두 설정되어 있다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 | 비고 |\n|---|---|---|---|\n| R-EDGE | Gi0/0 | 203.0.113.2/30 | INET 쪽 |\n| R-EDGE | Gi0/1 | 10.255.0.1/30 | R-CORE 쪽 |\n| R-CORE | Gi0/1 | 10.255.0.2/30 | R-EDGE 쪽 |\n| R-CORE | Gi0/0 | 10.20.100.1/24 | 본사 서버 LAN (SRV 10.20.100.10) |\n| R-CORE | Se0/1/0 | 10.255.0.5/30 | R-A 쪽 |\n| R-CORE | Se0/1/1 | 10.255.0.9/30 | R-B 쪽 |\n| R-A | Se0/1/0 | 10.255.0.6/30 | |\n| R-A | Gi0/0 | 172.16.1.1/24 | A 영업소 LAN 1 (PC-A1 172.16.1.10) |\n| R-A | Gi0/1 | 172.16.2.1/25 | A 영업소 LAN 2 (PC-A2 172.16.2.10) |\n| R-B | Se0/1/0 | 10.255.0.10/30 | |\n| R-B | Gi0/0 | 172.16.3.1/24 | B 영업소 LAN (PC-B 172.16.3.10) |\n| INET | Gi0/0 | 203.0.113.1/30 | |\n| INET | Lo0 | 198.51.100.1/32 | 인터넷 시험 주소 |\n\n[과제]\n1. R-EDGE, R-CORE, R-A, R-B에 RIP 버전 2를 켠다. network 명령은 각 라우터에 붙은 사내 클래스 단위 네트워크(10.0.0.0, 172.16.0.0)로 쓴다. 본사 서버 LAN도 10.0.0.0 안에 있다. R-EDGE의 INET 쪽 대역(203.0.113.0)은 RIP에 넣지 않는다.\n2. 네 라우터 모두 자동 요약을 끈다. 자동 요약이 켜져 있으면 R-A와 R-B가 172.16.0.0/16 하나로 요약해 보내므로, R-CORE는 어느 영업소 LAN이 어디에 있는지 구분하지 못한다.\n3. 라우터가 없는 LAN 인터페이스(R-CORE Gi0/0, R-A Gi0/0·Gi0/1, R-B Gi0/0)로는 RIP 업데이트를 보내지 않는다. 그 LAN의 네트워크는 계속 광고되어야 한다.\n4. R-EDGE에 INET(203.0.113.1)으로 가는 정적 기본 경로를 넣고 RIP로 기본 경로를 광고한다.\n\n[확인]\n- R-CORE의 show ip route rip에 172.16.1.0/24, 172.16.2.0/25, 172.16.3.0/24가 각각 따로 보인다.\n- R-A의 라우팅 테이블에 R* 0.0.0.0/0이 있다.\n- show ip protocols에서 버전 2, 자동 요약 꺼짐, passive 인터페이스를 확인한다.\n- PC-A1 ↔ PC-B, PC-A2 → SRV, PC-B → 198.51.100.1 ping 성공",
+  "id": "nb-02a-ripv2",
+  "track": "NB 라우팅·서비스",
+  "level": 2,
+  "minutes": 40,
+  "topics": [
+   "RIPv2",
+   "classful network 명령",
+   "auto-summary와 불연속 네트워크",
+   "passive-interface",
+   "default-information originate",
+   "show ip protocols"
+  ]
+ },
+ "devices": [
+  {
+   "id": "INET",
+   "type": "router",
+   "x": 120,
+   "y": 90,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname INET\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 198.51.100.1 255.255.255.255\n!\nip classless\nip route 10.255.0.0 255.255.0.0 203.0.113.2\nip route 172.16.0.0 255.255.0.0 203.0.113.2\nip route 10.20.100.0 255.255.255.0 203.0.113.2\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R-EDGE",
+   "type": "router",
+   "x": 320,
+   "y": 90,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R-EDGE\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.2 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R-CORE",
+   "type": "router",
+   "x": 540,
+   "y": 200,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R-CORE\n!\ninterface GigabitEthernet0/0\n ip address 10.20.100.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n ip address 10.255.0.5 255.255.255.252\n clock rate 128000\n!\ninterface Serial0/1/1\n ip address 10.255.0.9 255.255.255.252\n clock rate 128000\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "SRV",
+   "type": "server",
+   "x": 540,
+   "y": 30,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.10",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true
+     },
+     "telnet": false
+    }
+   }
+  },
+  {
+   "id": "R-A",
+   "type": "router",
+   "x": 330,
+   "y": 400,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R-A\n!\ninterface GigabitEthernet0/0\n ip address 172.16.1.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n ip address 172.16.2.1 255.255.255.128\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n ip address 10.255.0.6 255.255.255.252\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "R-B",
+   "type": "router",
+   "x": 760,
+   "y": 400,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname R-B\n!\ninterface GigabitEthernet0/0\n ip address 172.16.3.1 255.255.255.0\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n ip address 10.255.0.10 255.255.255.252\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "PC-A1",
+   "type": "pc",
+   "x": 220,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.1.10",
+    "prefix": 24,
+    "gateway": "172.16.1.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-A2",
+   "type": "pc",
+   "x": 440,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.2.10",
+    "prefix": 25,
+    "gateway": "172.16.2.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "PC-B",
+   "type": "pc",
+   "x": 760,
+   "y": 580,
+   "host": {
+    "ipMode": "static",
+    "ip": "172.16.3.10",
+    "prefix": 24,
+    "gateway": "172.16.3.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "INET|GigabitEthernet0/0",
+   "b": "R-EDGE|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "R-EDGE|GigabitEthernet0/1",
+   "b": "R-CORE|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "R-CORE|GigabitEthernet0/0",
+   "b": "SRV|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R-CORE|Serial0/1/0",
+   "b": "R-A|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "R-CORE|Serial0/1/1",
+   "b": "R-B|Serial0/1/0",
+   "dce": "a"
+  },
+  {
+   "a": "R-A|GigabitEthernet0/0",
+   "b": "PC-A1|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R-A|GigabitEthernet0/1",
+   "b": "PC-A2|FastEthernet0",
+   "dce": "a"
+  },
+  {
+   "a": "R-B|GigabitEthernet0/0",
+   "b": "PC-B|FastEthernet0",
+   "dce": "a"
+  }
+ ]
+}

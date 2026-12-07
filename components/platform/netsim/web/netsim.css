@@ -1,178 +1,389 @@
-/* xOC NetSim UI. Everything is scoped under .nsim so the editor can be mounted into other pages. */
+/* xOC NetSim UI. Everything is scoped under .nsim so the editor can be mounted into other pages.
+ *
+ * Look and feel follow xOC Range: the light workspace (violet foundation, cyan focus,
+ * magenta highlights, Noto Sans KR 13px, 5/7px radii) and the dark facility views.
+ * Tokens read the host page's own variables when the editor is mounted inside xOC Range
+ * (--blue, --ink, --muted, --line, --bg and the facility --fc-* set), with the xOC brand
+ * values as fallbacks, so the simulator picks up whatever skin the host uses.
+ *
+ * Theme: data-theme="light" (default) | "dark" | "auto" (follow the OS) on .nsim
+ */
+@import url("netsim-sim.css"); /* [sim] simulation mode panel and packet markers */
 .nsim {
-  --bg: #eef1f4; --panel: #fff; --ink: #1c2530; --mute: #677382; --line: #d6dce3; --soft: #f5f7f9;
-  --accent: #0d7f86; --accent-ink: #fff; --sel: #f08a24;
-  --up: #23a455; --blk: #e3a008; --down: #d64545;
-  --term-bg: #10161c; --term-fg: #d5e1ea; --term-pr: #7fd3c8;
-  --grid: #d3d9e0; --wire: #56657a;
-  --mono: ui-monospace, "Cascadia Mono", Consolas, "D2Coding", "Noto Sans Mono", monospace;
-  --shadow: 0 6px 24px rgba(20, 30, 45, .18);
+  /* surface */
+  --ns-bg: var(--bg, #f5f3fa);
+  --ns-panel: #fff;
+  --ns-soft: #faf8fd;
+  --ns-raise: #f1edf8;
+  --ns-ink: var(--ink, #26223a);
+  --ns-ink2: #4a4460;
+  --ns-mute: var(--muted, #726c86);
+  --ns-line: var(--line, #e5e0ef);
+  --ns-line2: #d6cde6;
+  /* brand */
+  --ns-accent: var(--blue, #7350cf);
+  --ns-accent-soft: #efe9fb;
+  --ns-on-accent: #fff;
+  --ns-focus: var(--xoc-cyan, #4ce5e1);
+  --ns-sel: #19b6b1;
+  --ns-magenta: var(--xoc-magenta, #e16cbd);
+  /* state */
+  --ns-up: #1f9d62;
+  --ns-blk: #d68f00;
+  --ns-down: #c8455c;
+  /* canvas */
+  --ns-grid: #ddd5ea;
+  --ns-wire: #8a82a6;
+  --ns-serial: #c2559f;
+  --ns-dev-router: #7350cf;
+  --ns-dev-switch: #3d3260;
+  --ns-dev-l3: #7350cf;
+  --ns-dev-host: #4a4460;
+  --ns-dev-screen: #c6f4f2;
+  --ns-dev-server: #9b4c8a;
+  --ns-dev-phone: #2f7f8f; /* [voip] */
+  --ns-dev-wifi: #1e9e9a; /* [wifi] */
+  /* terminal is always dark, as on the xOC consoles */
+  --ns-term-bg: #171329;
+  --ns-term-fg: #ded5eb;
+  --ns-term-pr: #4ce5e1;
+  --ns-mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, "D2Coding", "Noto Sans Mono", monospace;
+  --ns-shadow: 0 18px 60px #26223a1f;
+  --ns-shadow-sm: 0 6px 20px #26223a14;
+
   position: relative; display: flex; flex-direction: column; height: 100%; min-height: 360px; overflow: hidden;
-  background: var(--bg); color: var(--ink); outline: none;
-  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  background: var(--ns-bg); color: var(--ns-ink); outline: none; color-scheme: light;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+
+/* dark: the xOC facility / datacenter palette */
+.nsim[data-theme="dark"] {
+  --ns-bg: var(--fc-bg, #110e1c);
+  --ns-panel: var(--fc-panel, #1b1529);
+  --ns-soft: var(--fc-panel2, #241c36);
+  --ns-raise: var(--fc-raise, #2c2241);
+  --ns-ink: var(--fc-ink, #efe9fa);
+  --ns-ink2: var(--fc-ink2, #cfc4e2);
+  --ns-mute: var(--fc-muted, #a397b8);
+  --ns-line: var(--fc-line, #3a2d52);
+  --ns-line2: var(--fc-line2, #4d3c69);
+  --ns-accent: var(--fc-accent2, #7350cf);
+  --ns-accent-soft: #2f2348;
+  --ns-focus: var(--fc-cyan, #4ce5e1);
+  --ns-sel: var(--fc-cyan, #4ce5e1);
+  --ns-up: var(--fc-ok, #2fbf71);
+  --ns-blk: var(--fc-warn, #ffb020);
+  --ns-down: var(--fc-crit, #ff4d6d);
+  --ns-grid: #2a2140;
+  --ns-wire: #6f6390;
+  --ns-serial: #e16cbd;
+  --ns-dev-router: #8f6ef0;
+  --ns-dev-switch: #4d3f7a;
+  --ns-dev-l3: #8f6ef0;
+  --ns-dev-host: #5c547a;
+  --ns-dev-screen: #4ce5e1;
+  --ns-dev-server: #b55aa1;
+  --ns-dev-phone: #3aa0b2; /* [voip] */
+  --ns-dev-wifi: #2fc4bf; /* [wifi] */
+  --ns-term-bg: #0d0a16;
+  --ns-shadow: 0 16px 50px #09061766;
+  --ns-shadow-sm: 0 6px 20px #09061755;
+  color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
-  .nsim {
-    --bg: #14191f; --panel: #1c232b; --ink: #e2e8ee; --mute: #93a0ad; --line: #2e3843; --soft: #222a33;
-    --accent: #2bb3ad; --accent-ink: #062224; --grid: #27303a; --wire: #8a9bb0;
-    --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  .nsim[data-theme="auto"] {
+    --ns-bg: #110e1c; --ns-panel: #1b1529; --ns-soft: #241c36; --ns-raise: #2c2241;
+    --ns-ink: #efe9fa; --ns-ink2: #cfc4e2; --ns-mute: #a397b8; --ns-line: #3a2d52; --ns-line2: #4d3c69;
+    --ns-accent: #7350cf; --ns-accent-soft: #2f2348; --ns-sel: #4ce5e1;
+    --ns-up: #2fbf71; --ns-blk: #ffb020; --ns-down: #ff4d6d;
+    --ns-grid: #2a2140; --ns-wire: #6f6390; --ns-serial: #e16cbd;
+    --ns-dev-router: #8f6ef0; --ns-dev-switch: #4d3f7a; --ns-dev-l3: #8f6ef0; --ns-dev-host: #5c547a; --ns-dev-screen: #4ce5e1; --ns-dev-server: #b55aa1; --ns-dev-phone: #3aa0b2; /* [voip] */
+    --ns-dev-router: #8f6ef0; --ns-dev-switch: #4d3f7a; --ns-dev-l3: #8f6ef0; --ns-dev-host: #5c547a; --ns-dev-screen: #4ce5e1; --ns-dev-server: #b55aa1;
+    --ns-dev-wifi: #2fc4bf; /* [wifi] */
+    --ns-term-bg: #0d0a16; --ns-shadow: 0 16px 50px #09061766; --ns-shadow-sm: 0 6px 20px #09061755;
+    color-scheme: dark;
   }
 }
+
 .nsim *, .nsim *::before, .nsim *::after { box-sizing: border-box; }
 .nsim [hidden] { display: none !important; }
 .nsim button, .nsim input, .nsim select, .nsim textarea { font: inherit; color: inherit; }
-.nsim button {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer;
-}
-.nsim button:hover:not(:disabled) { border-color: var(--accent); }
-.nsim button:disabled { opacity: .4; cursor: default; }
-.nsim button:focus-visible, .nsim input:focus-visible, .nsim select:focus-visible, .nsim textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.nsim input, .nsim select, .nsim textarea { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 4px 7px; min-width: 0; }
-.nsim input[readonly] { background: var(--soft); color: var(--mute); }
-.nsim .ns-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
-/* ---- top bar ---- */
-.ns-top { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.ns-brand { font-size: 15px; margin-right: 8px; white-space: nowrap; }
-.ns-brand b { color: var(--accent); }
-.ns-labname { width: 220px; max-width: 40vw; font-weight: 600; }
+/* buttons: xOC .secondary by default, .ns-primary = xOC .primary */
+.nsim button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  background: var(--ns-panel); border: 1px solid var(--ns-line2); border-radius: 5px;
+  padding: 5px 11px; cursor: pointer; font-weight: 600; color: var(--ns-ink2); white-space: nowrap;
+}
+.nsim button:hover:not(:disabled) { border-color: var(--ns-accent); color: var(--ns-ink); background: var(--ns-soft); }
+.nsim button:disabled { opacity: .45; cursor: not-allowed; }
+.nsim button:focus-visible, .nsim input:focus-visible, .nsim select:focus-visible, .nsim textarea:focus-visible,
+.nsim [tabindex]:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 2px; }
+.nsim .ns-primary { background: var(--ns-accent); color: var(--ns-on-accent); border-color: var(--ns-accent); }
+.nsim .ns-primary:hover:not(:disabled) { background: var(--ns-accent); color: var(--ns-on-accent); filter: brightness(1.08); }
+.nsim input, .nsim select, .nsim textarea {
+  background: var(--ns-panel); border: 1px solid var(--ns-line2); border-radius: 4px; padding: 6px 9px; min-width: 0; color: var(--ns-ink);
+}
+.nsim input::placeholder, .nsim textarea::placeholder { color: var(--ns-mute); opacity: .8; }
+.nsim input[readonly] { background: var(--ns-soft); color: var(--ns-mute); }
+.nsim input[type="checkbox"], .nsim input[type="radio"] { accent-color: var(--ns-accent); }
+
+/* ---- top bar (xOC .topbar) ---- */
+.ns-top { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 8px 16px; background: var(--ns-panel); border-bottom: 1px solid var(--ns-line); flex-wrap: wrap; }
+.ns-brand { font-size: 14px; font-weight: 650; margin-right: 12px; white-space: nowrap; letter-spacing: -.2px; color: var(--ns-ink); display: inline-flex; align-items: center; gap: 6px; }
+.ns-brand b { color: var(--ns-accent); font-weight: 750; }
+.ns-brand::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ns-focus); box-shadow: 0 0 8px color-mix(in srgb, var(--ns-focus) 60%, transparent); }
+.ns-labname { width: 260px; max-width: 40vw; font-weight: 600; }
 .ns-spacer { flex: 1; }
 
 /* ---- main area ---- */
 .ns-main { flex: 1; display: flex; min-height: 0; }
-.ns-palette { width: 92px; flex: none; padding: 8px 6px; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
-.ns-pal-title { font-size: 11px; color: var(--mute); margin: 6px 2px 0; }
-.nsim .ns-pal-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 12px; border-color: transparent; background: transparent; }
-.nsim .ns-pal-item.on { border-color: var(--accent); background: var(--soft); }
+.ns-palette { width: 96px; flex: none; padding: 12px 8px; background: var(--ns-panel); border-right: 1px solid var(--ns-line); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.ns-pal-title { font-size: 10px; letter-spacing: 1.4px; font-weight: 700; color: var(--ns-mute); margin: 8px 4px 2px; text-transform: uppercase; }
+.nsim .ns-pal-item { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; font-size: 11.5px; font-weight: 500; border-color: transparent; background: transparent; color: var(--ns-ink2); border-radius: 6px; }
+.nsim .ns-pal-item:hover:not(:disabled) { background: var(--ns-soft); border-color: var(--ns-line); }
+.nsim .ns-pal-item.on { border-color: var(--ns-accent); background: var(--ns-accent-soft); color: var(--ns-ink); box-shadow: inset 3px 0 var(--ns-focus); }
 .ns-glyph { font-size: 20px; line-height: 30px; }
-.ns-legend { margin-top: auto; font-size: 11px; color: var(--mute); line-height: 1.9; }
-.ns-dot-k { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 3px; vertical-align: -1px; }
-.ns-dot-k.up, .ns-dot.up { background: var(--up); fill: var(--up); }
-.ns-dot-k.blk, .ns-dot.blk { background: var(--blk); fill: var(--blk); }
-.ns-dot-k.down, .ns-dot.down { background: var(--down); fill: var(--down); }
+.ns-legend { margin-top: auto; font-size: 11px; color: var(--ns-mute); line-height: 2; padding: 0 4px; }
+.ns-dot-k { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+.ns-dot-k.up, .ns-dot.up { background: var(--ns-up); fill: var(--ns-up); }
+.ns-dot-k.blk, .ns-dot.blk { background: var(--ns-blk); fill: var(--ns-blk); }
+.ns-dot-k.down, .ns-dot.down { background: var(--ns-down); fill: var(--ns-down); }
 
 .ns-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; }
 .ns-canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; display: block;
-  background-image: radial-gradient(circle, var(--grid) 1.2px, transparent 1.3px);
+  background-color: var(--ns-bg);
+  background-image: radial-gradient(circle, var(--ns-grid) 1.1px, transparent 1.2px);
+  background-size: 22px 22px;
 }
 .ns-canvas[data-tool="place"], .ns-canvas[data-tool="link"] { cursor: crosshair; }
 .ns-node { cursor: pointer; }
 .ns-halo { fill: transparent; stroke: transparent; stroke-width: 2; }
-.ns-node:hover .ns-halo { fill: var(--soft); }
-.ns-node.sel .ns-halo { stroke: var(--sel); fill: color-mix(in srgb, var(--sel) 12%, transparent); }
-.ns-node.pick .ns-halo { stroke: var(--accent); stroke-dasharray: 4 3; }
-.ns-label { text-anchor: middle; font-size: 12px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.ns-node:hover .ns-halo { fill: var(--ns-accent-soft); }
+.ns-node.sel .ns-halo { stroke: var(--ns-sel); fill: color-mix(in srgb, var(--ns-sel) 14%, transparent); }
+.ns-node.pick .ns-halo { stroke: var(--ns-accent); stroke-dasharray: 4 3; }
+.ns-label { text-anchor: middle; font-size: 12px; font-weight: 650; fill: var(--ns-ink); paint-order: stroke; stroke: var(--ns-bg); stroke-width: 4px; }
 .ns-link { cursor: pointer; }
 .ns-hit { stroke: transparent; stroke-width: 14; }
-.ns-wire { stroke: var(--wire); stroke-width: 2; }
-.ns-link.serial .ns-wire { stroke: #c0392b; stroke-dasharray: 7 4; }
-.ns-link.sel .ns-wire { stroke: var(--sel); stroke-width: 3.5; }
-.ns-link.hot .ns-wire { stroke: var(--accent); stroke-width: 4; stroke-dasharray: 10 6; animation: ns-flow .6s linear infinite; }
+.ns-wire { stroke: var(--ns-wire); stroke-width: 2; }
+.ns-link.serial .ns-wire { stroke: var(--ns-serial); stroke-dasharray: 7 4; }
+.ns-link.sel .ns-wire { stroke: var(--ns-sel); stroke-width: 3.5; }
+.ns-link.hot .ns-wire { stroke: var(--ns-focus); stroke-width: 4; stroke-dasharray: 10 6; animation: ns-flow .6s linear infinite; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ns-focus) 55%, transparent)); }
 @keyframes ns-flow { to { stroke-dashoffset: -16; } }
-.ns-dot { stroke: var(--bg); stroke-width: 1.5; }
-.ns-port { font: 10px var(--mono); fill: var(--mute); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
-.ns-rubber { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
+.ns-dot { stroke: var(--ns-bg); stroke-width: 1.5; }
+.ns-port { font: 10px var(--ns-mono); fill: var(--ns-mute); text-anchor: middle; paint-order: stroke; stroke: var(--ns-bg); stroke-width: 3px; }
+.ns-rubber { stroke: var(--ns-accent); stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
+/* [wifi] wireless association (client - AP) and CAPWAP join (AP - WLC) lines, wireless forms */
+.ns-wlink { stroke: var(--ns-dev-wifi); stroke-width: 1.6; stroke-dasharray: 6 5; opacity: .85; }
+.ns-capwap { stroke: var(--ns-mute); stroke-width: 1.2; stroke-dasharray: 1.5 4; stroke-linecap: round; opacity: .7; }
+.ns-wifi .ns-table input, .ns-wifi .ns-table select { padding: 3px 6px; }
+.ns-wifi textarea { width: 100%; font-family: var(--ns-mono); font-size: 12px; }
+.ns-wifi-state { font-weight: 600; margin: 4px 0 8px; color: var(--ns-mute); }
+.ns-wifi-state.on { color: var(--ns-up); }
 
-.ns-empty { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); color: var(--mute); text-align: center; pointer-events: none; max-width: 80%; }
-.ns-zoom { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; }
-.nsim .ns-zoom button { width: 30px; height: 30px; padding: 0; }
-.ns-hint, .ns-toast { position: absolute; left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 16px; font-size: 12px; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.ns-hint { top: 10px; background: var(--accent); color: var(--accent-ink); }
-.ns-toast { bottom: 12px; background: var(--ink); color: var(--bg); box-shadow: var(--shadow); z-index: 5000; }
+.ns-empty { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); color: var(--ns-mute); text-align: center; pointer-events: none; max-width: 80%; font-size: 13px; }
+.ns-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 0; background: var(--ns-panel); border: 1px solid var(--ns-line); border-radius: 6px; box-shadow: var(--ns-shadow-sm); overflow: hidden; }
+.nsim .ns-zoom button { width: 32px; height: 30px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.nsim .ns-zoom button + button { border-left: 1px solid var(--ns-line); }
+.ns-hint, .ns-toast { position: absolute; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; font-size: 12px; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.ns-hint { top: 12px; background: var(--ns-accent); color: var(--ns-on-accent); box-shadow: var(--ns-shadow-sm); }
+/* xOC .notice */
+.ns-toast { bottom: 16px; background: #26223a; color: #f2ebff; box-shadow: var(--ns-shadow); z-index: 5000; border-left: 3px solid var(--ns-focus); }
 
 /* ---- popups ---- */
-.ns-pop { position: absolute; z-index: 4000; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 6px; max-width: 300px; }
-.ns-pop-title { font-size: 11px; color: var(--mute); margin: 0 2px 4px; }
+.ns-pop { position: absolute; z-index: 4000; background: var(--ns-panel); border: 1px solid var(--ns-line); border-radius: 7px; box-shadow: var(--ns-shadow); padding: 6px; max-width: 300px; }
+.ns-pop-title { font-size: 10px; letter-spacing: .5px; font-weight: 700; color: var(--ns-mute); margin: 2px 4px 6px; }
 .ns-ports { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; max-height: 230px; overflow-y: auto; }
-.nsim .ns-ports button { font: 11px var(--mono); padding: 3px 2px; }
-.ns-menu { display: flex; flex-direction: column; min-width: 120px; }
-.nsim .ns-menu button { border: 0; text-align: left; padding: 5px 10px; background: transparent; }
-.nsim .ns-menu button:hover { background: var(--soft); }
+.nsim .ns-ports button { font: 11px var(--ns-mono); padding: 4px 2px; font-weight: 400; }
+.ns-menu { display: flex; flex-direction: column; min-width: 130px; }
+.nsim .ns-menu button { border: 0; justify-content: flex-start; padding: 6px 10px; background: transparent; font-weight: 500; }
+.nsim .ns-menu button:hover { background: var(--ns-accent-soft); color: var(--ns-ink); }
 .ns-rename { display: flex; flex-wrap: wrap; gap: 4px; }
 .ns-rename .ns-pop-title { width: 100%; }
 .ns-rename input { width: 150px; }
 
-/* ---- floating windows ---- */
+/* ---- floating device windows ---- */
 .ns-wins { position: absolute; inset: 0; pointer-events: none; }
 .ns-win {
   position: absolute; pointer-events: auto; display: flex; flex-direction: column;
   width: min(680px, calc(100% - 16px)); height: min(420px, calc(100% - 24px)); min-width: 260px; min-height: 180px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow); resize: both; overflow: hidden;
+  background: var(--ns-panel); border: 1px solid var(--ns-line); border-radius: 8px; box-shadow: var(--ns-shadow); resize: both; overflow: hidden;
 }
-.ns-win-bar { display: flex; align-items: center; padding: 5px 6px 5px 12px; cursor: move; background: var(--soft); border-bottom: 1px solid var(--line); touch-action: none; user-select: none; }
-.ns-win-title { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nsim .ns-x { border: 0; background: transparent; font-size: 18px; line-height: 1; padding: 2px 8px; }
-.ns-tabs { display: flex; gap: 2px; padding: 4px 8px 0; border-bottom: 1px solid var(--line); }
-.nsim .ns-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 4px 10px; }
-.nsim .ns-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 600; }
+.ns-win-bar { display: flex; align-items: center; gap: 8px; padding: 7px 6px 7px 14px; cursor: move; background: var(--ns-panel); border-bottom: 1px solid var(--ns-line); touch-action: none; user-select: none; }
+.ns-win-title { flex: 1; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsim .ns-x { border: 0; background: transparent; font-size: 18px; line-height: 1; padding: 2px 8px; color: var(--ns-mute); font-weight: 400; }
+.nsim .ns-x:hover:not(:disabled) { background: var(--ns-soft); color: var(--ns-ink); }
+/* xOC .tabs */
+.ns-tabs { display: flex; gap: 20px; padding: 6px 14px 0; border-bottom: 1px solid var(--ns-line); }
+.nsim .ns-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 4px 2px 9px; color: var(--ns-mute); font-weight: 500; }
+.nsim .ns-tabs button:hover:not(:disabled) { background: transparent; color: var(--ns-ink); }
+.nsim .ns-tabs button[aria-selected="true"] { border-bottom-color: var(--ns-accent); color: var(--ns-accent); font-weight: 650; }
+.nsim[data-theme="dark"] .ns-tabs button[aria-selected="true"] { color: var(--fc-accent, #b79bff); border-bottom-color: var(--fc-accent, #b79bff); }
 .ns-win-body { flex: 1; min-height: 0; display: flex; }
 .ns-win-body > * { flex: 1; min-width: 0; }
-.ns-pane { overflow: auto; padding: 12px; }
-.ns-form h4 { margin: 12px 0 4px; font-size: 13px; }
+.ns-pane { overflow: auto; padding: 14px 16px; }
+.ns-form h4 { margin: 18px 0 8px; font-size: 13px; font-weight: 650; }
 .ns-form h4:first-child { margin-top: 0; }
-.ns-field { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; margin: 6px 0; max-width: 380px; }
-.ns-field > span { color: var(--mute); }
-.ns-row { display: flex; align-items: center; gap: 12px; margin: 6px 0; flex-wrap: wrap; }
-.ns-msg-line { color: var(--mute); font-size: 12px; }
-.ns-msg-line.err { color: var(--down); }
-.ns-switch, .ns-check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.nsim .ns-mini { padding: 1px 7px; font-size: 12px; }
+.ns-field { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; margin: 7px 0; max-width: 400px; }
+.ns-field > span { color: var(--ns-mute); font-size: 12px; font-weight: 600; }
+.ns-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; flex-wrap: wrap; }
+.ns-msg-line { color: var(--ns-mute); font-size: 12px; }
+.ns-msg-line.err { color: var(--ns-down); }
+.ns-switch, .ns-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.nsim .ns-mini { padding: 2px 8px; font-size: 12px; }
 .ns-scroll-x { overflow-x: auto; }
-.ns-table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
-.ns-table th, .ns-table td { border-bottom: 1px solid var(--line); padding: 3px 5px; text-align: left; white-space: nowrap; }
-.ns-table th { color: var(--mute); font-weight: 500; }
+/* xOC table */
+.ns-table { border-collapse: collapse; margin: 8px 0; font-size: 12px; }
+.ns-table th, .ns-table td { border-bottom: 1px solid var(--ns-line); padding: 6px 8px; text-align: left; white-space: nowrap; }
+.ns-table th { color: var(--ns-mute); font-weight: 600; font-size: 10px; letter-spacing: .3px; background: var(--ns-soft); }
 .ns-table input { width: 100%; min-width: 60px; }
 
 /* ---- terminal ---- */
-.ns-term { background: var(--term-bg); color: var(--term-fg); font: 12.5px/1.35 var(--mono); padding: 8px 10px; overflow: auto; cursor: text; }
+.ns-term { background: var(--ns-term-bg); color: var(--ns-term-fg); font: 12.5px/1.4 var(--ns-mono); padding: 10px 12px; overflow: auto; cursor: text; }
 .ns-term-out { white-space: pre; }
+/* [ops] console bar (power cycle, Break) and server file panes */
+.ns-ops-cli { display: flex; flex-direction: column; min-height: 0; }
+.ns-ops-cli > .ns-term { flex: 1; min-height: 0; }
+.ns-ops-bar { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--ns-soft); border-bottom: 1px solid var(--ns-line); }
+.ns-ops-note { color: var(--ns-mute); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-ops-text { width: 100%; max-width: 480px; font: 12px/1.4 var(--ns-mono); }
+.ns-ops-pre { background: var(--ns-term-bg); color: var(--ns-term-fg); font: 12px/1.4 var(--ns-mono); padding: 8px 10px; max-height: 240px; overflow: auto; white-space: pre; border-radius: 6px; }
+.ns-table td.ns-num { text-align: right; font-variant-numeric: tabular-nums; }
 .ns-term-row { display: flex; white-space: pre; }
-.ns-term-pr { color: var(--term-pr); }
-.nsim .ns-term-in { flex: 1; background: transparent; border: 0; padding: 0; color: inherit; font: inherit; outline: none; caret-color: var(--term-pr); border-radius: 0; }
+.ns-term-pr { color: var(--ns-term-pr); }
+.nsim .ns-term-in { flex: 1; background: transparent; border: 0; padding: 0; color: inherit; font: inherit; outline: none; caret-color: var(--ns-term-pr); border-radius: 0; }
 .nsim .ns-term-in:focus-visible { outline: none; }
+.ns-term ::selection { background: #4ce5e144; }
 
-/* ---- AI panel ---- */
 /* ---- task text ---- */
-.ns-notes { width: 320px; flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); min-height: 0; }
+.ns-notes { width: 340px; flex: none; display: flex; flex-direction: column; background: var(--ns-panel); border-left: 1px solid var(--ns-line); min-height: 0; }
 .ns-notes.closed { display: none; }
-.ns-notes-head { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--line); }
-.ns-notes-text { flex: 1; overflow-y: auto; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
-.ns-notes-text.empty { color: var(--mute); }
-.nsim .ns-notes-edit { flex: 1; margin: 8px; resize: none; line-height: 1.6; }
-.ns-notes-tab.float { position: absolute; right: 10px; top: 10px; }
-.ns-notes-tab.float + .ns-ai-tab.float { top: 44px; }
+.ns-notes-head, .ns-ai-head { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--ns-line); }
+.ns-notes-head strong, .ns-ai-head strong { font-weight: 650; }
+.ns-notes-text { flex: 1; overflow-y: auto; padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; color: var(--ns-ink); }
+.ns-notes-text.empty { color: var(--ns-mute); }
+.nsim .ns-notes-edit { flex: 1; margin: 10px; resize: none; line-height: 1.6; }
+.ns-notes-tab.float { position: absolute; right: 12px; top: 12px; box-shadow: var(--ns-shadow-sm); }
+.ns-notes-tab.float + .ns-ai-tab.float { top: 48px; }
 @media (max-width: 700px) { .ns-notes { position: absolute; inset: 0; width: auto; z-index: 5900; } }
 
-.ns-ai { width: 330px; flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); min-height: 0; }
+/* ---- AI panel ---- */
+.ns-ai { width: 340px; flex: none; display: flex; flex-direction: column; background: var(--ns-panel); border-left: 1px solid var(--ns-line); min-height: 0; }
 .ns-ai.closed { display: none; }
-.ns-ai-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--line); }
-.ns-ai-body { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 8px; gap: 6px; }
-.ns-ai-set summary { cursor: pointer; color: var(--mute); }
-.ns-ai-set .ns-field { grid-template-columns: 70px 1fr; margin: 4px 0; }
-.ns-ai-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 80px; }
-.ns-msg { padding: 6px 9px; border-radius: 8px; white-space: pre-wrap; word-break: break-word; max-width: 95%; }
-.ns-msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-ink); }
-.ns-msg.bot { align-self: flex-start; background: var(--soft); }
-.ns-msg.err { background: color-mix(in srgb, var(--down) 14%, transparent); color: var(--down); }
-.ns-msg.sys { align-self: center; color: var(--mute); font-size: 12px; }
-.ns-tool { font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; }
-.ns-tool summary { cursor: pointer; color: var(--mute); }
-.ns-tool pre { margin: 4px 0; max-height: 200px; overflow: auto; font: 11px var(--mono); white-space: pre-wrap; }
-.ns-tool pre.res { border-top: 1px dashed var(--line); padding-top: 4px; }
-.ns-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.nsim .ns-chips button { font-size: 12px; border-radius: 14px; padding: 2px 9px; }
+.ns-ai-head { justify-content: space-between; }
+.ns-ai-body { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 10px 12px; gap: 8px; }
+.ns-ai-set summary { cursor: pointer; color: var(--ns-mute); font-size: 12px; font-weight: 600; }
+.ns-ai-set .ns-field { grid-template-columns: 70px 1fr; margin: 5px 0; }
+.ns-ai-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 80px; }
+.ns-msg { padding: 8px 11px; border-radius: 7px; white-space: pre-wrap; word-break: break-word; max-width: 95%; line-height: 1.55; }
+.ns-msg.user { align-self: flex-end; background: var(--ns-accent); color: var(--ns-on-accent); }
+.ns-msg.bot { align-self: flex-start; background: var(--ns-soft); border: 1px solid var(--ns-line); }
+.ns-msg.err { background: color-mix(in srgb, var(--ns-down) 12%, transparent); color: var(--ns-down); }
+.ns-msg.sys { align-self: center; color: var(--ns-mute); font-size: 12px; }
+.ns-tool { font-size: 12px; border: 1px solid var(--ns-line); border-radius: 6px; padding: 4px 8px; background: var(--ns-panel); }
+.ns-tool summary { cursor: pointer; color: var(--ns-mute); }
+.ns-tool pre { margin: 6px 0; max-height: 200px; overflow: auto; font: 11px var(--ns-mono); white-space: pre-wrap; color: var(--ns-ink2); }
+.ns-tool pre.res { border-top: 1px dashed var(--ns-line); padding-top: 6px; }
+.ns-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nsim .ns-chips button { font-size: 11.5px; border-radius: 4px; padding: 3px 8px; font-weight: 500; background: var(--ns-soft); border-color: var(--ns-line); }
 .ns-ai-input textarea { width: 100%; resize: vertical; }
-.ns-ai-input .ns-row { justify-content: flex-end; gap: 6px; margin: 4px 0 0; }
+.ns-ai-input .ns-row { justify-content: flex-end; gap: 6px; margin: 6px 0 0; }
 .ns-ai.busy .ns-chips button { pointer-events: none; opacity: .5; }
-.ns-ai-tab.float { position: absolute; right: 10px; top: 10px; }
+.ns-ai-tab.float { position: absolute; right: 12px; top: 12px; box-shadow: var(--ns-shadow-sm); }
+
+/* ---- lab catalogue / grading (xOC panel + badge look) ---- */
+.nsim .ns-modal { position: fixed; inset: 0; background: #120e1e8c; display: flex; align-items: center; justify-content: center; z-index: 5000; padding: 16px; }
+.nsim .ns-modal[hidden] { display: none; }
+.nsim .ns-modal-box { background: var(--ns-panel); color: var(--ns-ink); border: 1px solid var(--ns-line); border-radius: 10px; width: min(760px, 100%); max-height: 86vh; display: flex; flex-direction: column; box-shadow: var(--ns-shadow); }
+.nsim .ns-modal-head { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--ns-line); }
+.nsim .ns-modal-head strong { font-size: 15px; font-weight: 650; }
+.nsim .ns-modal-body { overflow: auto; padding: 6px 18px 18px; }
+.nsim .ns-cat-track { margin: 18px 0 8px; font-size: 10px; letter-spacing: 1.7px; font-weight: 700; color: var(--ns-mute); }
+.nsim .ns-cat-item { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; width: 100%; text-align: left; padding: 11px 12px; margin: 0 0 6px; border-radius: 7px; border: 1px solid var(--ns-line); background: var(--ns-panel); color: inherit; cursor: pointer; font: inherit; font-weight: 400; justify-content: stretch; white-space: normal; }
+.nsim .ns-cat-item:hover:not(:disabled), .nsim .ns-cat-item:focus-visible { border-color: var(--ns-accent); background: var(--ns-accent-soft); }
+.nsim .ns-cat-title { font-weight: 650; color: var(--ns-ink); }
+.nsim .ns-cat-meta { font-size: 11px; color: var(--ns-mute); white-space: nowrap; }
+.nsim .ns-cat-topics { grid-column: 1 / -1; font-size: 11px; color: var(--ns-mute); }
+.nsim .ns-grade-bar { height: 8px; border-radius: 4px; background: var(--ns-raise); overflow: hidden; margin: 10px 0 14px; }
+.nsim .ns-grade-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--ns-accent), var(--ns-focus)); }
+.nsim .ns-grade-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--ns-line); align-items: center; }
+.nsim .ns-grade-row.ok .ns-grade-mark { color: var(--ns-up); font-weight: 700; }
+.nsim .ns-grade-row.no .ns-grade-mark { color: var(--ns-down); font-weight: 700; }
+.nsim .ns-grade-pts { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 2px 7px; border-radius: 4px; background: var(--ns-raise); color: var(--ns-ink2); }
+.nsim .ns-grade-row.ok .ns-grade-pts { background: color-mix(in srgb, var(--ns-up) 14%, transparent); color: var(--ns-up); }
 
 /* ---- narrow screens ---- */
 @media (max-width: 700px) {
   .ns-main { flex-direction: column; }
-  .ns-palette { width: auto; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; padding: 4px; }
+  .ns-palette { width: auto; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--ns-line); overflow-x: auto; padding: 6px; }
   .ns-pal-title, .ns-legend { display: none; }
   .nsim .ns-pal-item { min-width: 64px; }
   .ns-ai { position: absolute; inset: 0; width: auto; z-index: 6000; }
   .ns-labname { width: 140px; }
+  .ns-top { padding: 6px 10px; min-height: 0; }
 }
+
+/* ---- rendered task text ---- */
+.ns-notes-text { white-space: normal; }
+.ns-notes-text.empty { white-space: pre-wrap; }
+.ns-notes-text p { margin: 0 0 8px; }
+.ns-notes-text .ns-nt-h { margin: 16px 0 6px; font-size: 12px; font-weight: 700; color: var(--ns-accent); letter-spacing: .2px; }
+.nsim[data-theme="dark"] .ns-notes-text .ns-nt-h { color: var(--fc-accent, #b79bff); }
+.ns-notes-text .ns-nt-h:first-child { margin-top: 0; }
+.ns-notes-text .ns-nt-list { margin: 0 0 8px; padding-left: 20px; }
+.ns-notes-text .ns-nt-list li { margin: 2px 0; }
+.ns-notes-text .ns-nt-list .ns-nt-list { margin: 2px 0 4px; }
+.ns-notes-text code { font: 11.5px var(--ns-mono); background: var(--ns-raise); border-radius: 3px; padding: 1px 4px; }
+.ns-notes-text .ns-nt-tablewrap { overflow-x: auto; margin: 4px 0 10px; border: 1px solid var(--ns-line); border-radius: 6px; }
+.ns-notes-text .ns-nt-table { border-collapse: collapse; width: 100%; font-size: 11.5px; line-height: 1.45; }
+.ns-notes-text .ns-nt-table th { background: var(--ns-soft); color: var(--ns-mute); font-weight: 600; font-size: 10.5px; text-align: left; }
+.ns-notes-text .ns-nt-table th, .ns-notes-text .ns-nt-table td { padding: 5px 8px; border-bottom: 1px solid var(--ns-line); vertical-align: top; }
+.ns-notes-text .ns-nt-table tr:last-child td { border-bottom: 0; }
+.ns-notes-text .ns-nt-table th, .ns-notes-text .ns-nt-table td { white-space: nowrap; }
+.ns-urlrow { display: flex; gap: 6px; min-width: 0; }
+.ns-urlrow > input, .ns-urlrow > select { flex: 1; min-width: 0; }
+.ns-ai-set .ns-msg-line { margin: 2px 0 6px 78px; }
+
+/* ---- [voip] IP phone window ---- */
+.ns-phone-pane { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.ns-phone { width: 232px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--ns-line); border-radius: 12px; background: var(--ns-soft); }
+.ns-phone-screen { background: var(--ns-term-bg); color: var(--ns-term-fg); border-radius: 6px; padding: 8px 10px; min-height: 64px; display: flex; flex-direction: column; gap: 4px; font: 12px var(--ns-mono); }
+.ns-phone-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.ns-phone-line { font-weight: 700; color: var(--ns-term-pr); }
+.ns-phone-badge { font-size: 10.5px; padding: 1px 6px; border-radius: 3px; }
+.ns-phone-badge.ok { background: color-mix(in srgb, var(--ns-up) 30%, transparent); color: #d9f7e8; }
+.ns-phone-badge.no { background: color-mix(in srgb, var(--ns-down) 32%, transparent); color: #ffe1e6; }
+.ns-phone-main { font-size: 13px; line-height: 1.35; }
+.ns-phone-main.live { color: var(--ns-term-pr); font-weight: 700; }
+.ns-phone-sub { font-size: 10.5px; opacity: .75; overflow-wrap: anywhere; }
+.ns-phone-entry { display: flex; gap: 4px; }
+.nsim .ns-phone-num { flex: 1; min-width: 0; font: 15px var(--ns-mono); letter-spacing: 1px; text-align: center; }
+.nsim .ns-phone-clr { padding: 4px 9px; }
+.ns-phone-result { min-height: 15px; font-size: 12px; color: var(--ns-mute); }
+.ns-phone-result.busy, .ns-phone-result.notfound { color: var(--ns-blk); }
+.ns-phone-result.unregistered, .ns-phone-result.unreachable { color: var(--ns-down); }
+.ns-phone-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.nsim .ns-phone-keys button { justify-content: center; padding: 5px 0; font: 600 15px var(--ns-mono); background: var(--ns-panel); }
+.ns-phone-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.nsim .ns-phone-actions button { justify-content: center; padding: 8px 0; font-weight: 650; color: #fff; border-color: transparent; }
+.nsim .ns-phone-call { background: var(--ns-up); }
+.nsim .ns-phone-end { background: var(--ns-down); }
+.nsim .ns-phone-actions button:disabled { opacity: .45; }
+.ns-phone-side { flex: 1; min-width: 220px; }
+.ns-phone-info { display: grid; grid-template-columns: 90px 1fr; gap: 5px 10px; margin: 0 0 10px; font-size: 12px; }
+.ns-phone-info dt { color: var(--ns-mute); font-weight: 600; }
+.ns-phone-info dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Device icon fills. Classes, not style attributes: a host page may forbid inline styles (Content-Security-Policy
+   style-src 'self', as xOC Range Core does), and then a style attribute in the icon markup is dropped. */
+.nsim .ns-f-asa { fill: var(--ns-dev-asa, #b4423a); }
+.nsim .ns-f-host { fill: var(--ns-dev-host, #4a4460); }
+.nsim .ns-f-l3 { fill: var(--ns-dev-l3, #7350cf); }
+.nsim .ns-f-phone { fill: var(--ns-dev-phone, #2f7f8f); }
+.nsim .ns-f-router { fill: var(--ns-dev-router, #7350cf); }
+.nsim .ns-f-screen { fill: var(--ns-dev-screen, #c6f4f2); }
+.nsim .ns-f-server { fill: var(--ns-dev-server, #9b4c8a); }
+.nsim .ns-f-switch { fill: var(--ns-dev-switch, #3d3260); }
+.nsim .ns-f-threat { fill: var(--ns-dev-threat, #8a3b2e); }
+.nsim .ns-f-wifi { fill: var(--ns-dev-wifi, #1e9e9a); }

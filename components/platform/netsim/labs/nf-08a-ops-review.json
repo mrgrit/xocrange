@@ -1,0 +1,281 @@
+{
+ "format": "xoc-netsim",
+ "version": 1,
+ "meta": {
+  "name": "NF 8-1 — 운영 표준 적용 종합 평가",
+  "notes": "[상황] 티켓 OPS-0801 (요청: 운영팀장)\n\"다음 주부터 이 망을 우리 팀이 맡는다. 첨부한 인수 문서의 운영 표준을 오늘 작업 창 안에 모든 장비에 적용하고, 작업 전후 설정과 인수 확인서를 남겨라.\"\n대상 장비는 HQ-R1, HQ-D1, HQ-A1, BS-R1 네 대다. HQ-A1은 관리 주소가 아직 없다. 지금은 공용 vty 암호로 텔넷 관리를 하고 있다.\n\n[구성]\n- 본사: HQ-R1 Gi0/0 ↔ HQ-D1 Gi0/1, HQ-D1 Fa0/1 ↔ HQ-A1 Gi0/1(트렁크), NOC-SRV ↔ HQ-D1 Fa0/2(VLAN 100)\n  OPS-PC ↔ HQ-A1 Fa0/2(VLAN 99), HQ-PC1 ↔ HQ-A1 Fa0/11(VLAN 10)\n- 본사–부산: HQ-R1 Gi0/1 ↔ BS-R1 Gi0/0. 부산 LAN: BS-R1 Gi0/1 ↔ BS-SW1 Gi0/1, BS-PC1 ↔ BS-SW1 Fa0/1\n- 인터넷: HQ-R1 Gi0/2 ↔ ISP1 Gi0/0\n- 라우팅: HQ-R1, HQ-D1, BS-R1이 OSPF 1 영역 0으로 모든 대역을 주고받는다.\n\n[주소]\n| 장비 | 인터페이스 | 주소 |\n|---|---|---|\n| HQ-R1 | Lo0 / Gi0/0 / Gi0/1 / Gi0/2 | 10.0.20.1/32 / 10.255.0.1/30 / 10.255.0.5/30 / 203.0.113.2/30 |\n| HQ-D1 | Lo0 / Gi0/1 | 10.0.20.2/32 / 10.255.0.2/30 |\n| HQ-D1 | Vlan10 / Vlan99 / Vlan100 | 10.20.10.1/24 / 10.20.99.1/24 / 10.20.100.1/24 (각 VLAN의 게이트웨이) |\n| HQ-A1 | Vlan99 | 10.20.99.11/24, 기본 게이트웨이 10.20.99.1 |\n| BS-R1 | Lo0 / Gi0/0 / Gi0/1 | 10.0.30.1/32 / 10.255.0.6/30 / 10.30.10.1/24 |\n| BS-SW1 | Vlan1 | 10.30.10.2/24, 기본 게이트웨이 10.30.10.1 |\n| ISP1 | Gi0/0 | 203.0.113.1/30 (통신사 장비) |\n| NOC-SRV | | 10.20.100.20/24, GW 10.20.100.1 (TFTP·FTP·Syslog·NTP·DNS) |\n| OPS-PC | | 10.20.99.20/24, GW 10.20.99.1 (운영자 PC) |\n| HQ-PC1 | | 10.20.10.11/24, GW 10.20.10.1 (본사 사용자 PC) |\n| BS-PC1 | | 10.30.10.11/24, GW 10.30.10.1 (부산 사용자 PC) |\n(HQ-A1의 관리 주소 10.20.99.11/24와 기본 게이트웨이는 아직 설정되지 않았다.)\n\n[인수 문서 — 운영 표준]\n1. 백업\n   - 작업 전·후 running-config를 NOC-SRV에 올린다. 이름은 <장비>-OPS0801-pre.cfg, <장비>-OPS0801-post.cfg.\n   - HQ-R1, HQ-D1은 TFTP, HQ-A1과 BS-R1은 FTP(계정 nocbackup / Bk#Nuri26)로 올린다.\n   - 작업 전 백업은 아래 2~5의 표준을 넣기 전에 받는다. HQ-A1은 관리 주소를 넣어야 백업할 수 있으므로 관리 주소만 먼저 넣는다.\n2. 시간\n   - 기준은 NOC-SRV(10.20.100.20). 라우터(HQ-R1, BS-R1)는 NOC-SRV, 본사 스위치(HQ-D1, HQ-A1)는 HQ-R1 루프백(10.0.20.1)에서 받는다.\n   - 모든 NTP는 MD5 키 1(NuriTime26)로 인증한다. 시간대는 KST(+9).\n3. 기록\n   - 로그에 밀리초 타임스탬프를 달고, informational 이상을 NOC-SRV로 보낸다.\n4. 감시\n   - 모든 대상 장비에서 LLDP를 켠다. HQ-R1의 ISP 쪽 포트로는 CDP·LLDP 정보를 내보내지 않는다.\n   - SNMP: 커뮤니티 NuriMon26(읽기 전용, ACL 20으로 NOC-SRV만), 다른 커뮤니티 없음, 위치 Nurimarket-HQ(본사)·Nurimarket-Busan(부산), 담당자 noc-team, 트랩을 켜고 NOC-SRV로(v2c).\n5. 접속\n   - 관리 주소: HQ-R1 10.0.20.1, HQ-D1 10.20.99.1, HQ-A1 10.20.99.11, BS-R1 10.0.30.1\n   - SSH 버전 2만(도메인 nurimarket.example, RSA 1024비트 이상), 로컬 계정 netops(권한 15, 암호 NetOps#26, 해시 저장)로 로그인한다.\n   - 관리 VLAN 99(10.20.99.0/24)에서 오는 접속만 받는다(이름 있는 표준 ACL MGMT-ONLY). 공용 vty 암호는 지운다.\n6. 마감: 네 장비의 설정을 저장하고 작업 후 백업을 올린다.\n\n[과제]\n1. 작업표(장비 × 표준 항목)를 만든다.\n2. HQ-A1에 관리 주소를 넣고, 네 장비의 작업 전 백업을 받는다.\n3. 인수 문서 2~5를 네 장비에 적용한다. 영역 하나를 마칠 때마다 확인한다.\n4. 허용·거부 시험: OPS-PC에서 네 장비에 SSH, OPS-PC에서 텔넷, HQ-PC1·BS-PC1에서 SSH.\n5. 저장하고 작업 후 백업을 올린다.\n6. 인수 확인서(표준 항목마다 확인 명령과 결과)를 쓴다.\n\n[확인]\n- show ntp status, show clock, show logging, show lldp neighbors, show cdp neighbors, show snmp community, show snmp, show ip ssh\n- OPS-PC: ssh -l netops 10.20.99.11 / HQ-PC1: ssh -l netops 10.20.99.11 (거부)\n- NOC-SRV TFTP·FTP·Syslog 탭\n\n[배점]\n| 영역 | 배점 |\n|---|---|\n| 1. 백업 | 8 |\n| 2. 시간 | 6 |\n| 3. 기록 | 5 |\n| 4. 감시 | 6 |\n| 5. 접속 | 8 |\n| 6. 저장 | 4 |\n| 합계 | 37 |",
+  "id": "nf-08a-ops-review",
+  "track": "NF 운영",
+  "level": 3,
+  "minutes": 90,
+  "topics": [
+   "작업 전후 백업",
+   "TFTP·FTP",
+   "NTP 계층·인증",
+   "시간대",
+   "Syslog",
+   "LLDP·CDP",
+   "SNMP 표준",
+   "관리 SVI",
+   "SSH·로컬 계정",
+   "access-class",
+   "저장"
+  ]
+ },
+ "devices": [
+  {
+   "id": "ISP1",
+   "type": "router",
+   "x": 900,
+   "y": 60,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP1\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nlldp run\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname ISP1\n!\ninterface GigabitEthernet0/0\n ip address 203.0.113.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n no ip address\n shutdown\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\nip classless\n!\nlldp run\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-R1",
+   "type": "router",
+   "x": 600,
+   "y": 120,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R1\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.5 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 203.0.113.2 255.255.255.252\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.20.1 255.255.255.255\n!\nrouter ospf 1\n router-id 10.0.20.1\n log-adjacency-changes\n network 10.0.20.1 0.0.0.0 area 0\n network 10.255.0.0 0.0.0.7 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password nuri123\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-R1\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.1 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.255.0.5 255.255.255.252\n!\ninterface GigabitEthernet0/2\n ip address 203.0.113.2 255.255.255.252\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.20.1 255.255.255.255\n!\nrouter ospf 1\n router-id 10.0.20.1\n log-adjacency-changes\n network 10.0.20.1 0.0.0.0 area 0\n network 10.255.0.0 0.0.0.7 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password nuri123\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "HQ-D1",
+   "type": "l3switch",
+   "x": 360,
+   "y": 260,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D1\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface FastEthernet0/2\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n no switchport\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n!\ninterface Loopback0\n ip address 10.0.20.2 255.255.255.255\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 10.20.10.1 255.255.255.0\n!\ninterface Vlan99\n ip address 10.20.99.1 255.255.255.0\n!\ninterface Vlan100\n ip address 10.20.100.1 255.255.255.0\n!\nrouter ospf 1\n router-id 10.0.20.2\n log-adjacency-changes\n network 10.0.20.2 0.0.0.0 area 0\n network 10.255.0.0 0.0.0.3 area 0\n network 10.20.0.0 0.0.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password nuri123\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-D1\n!\nip routing\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n switchport trunk encapsulation dot1q\n switchport mode trunk\n!\ninterface FastEthernet0/2\n switchport access vlan 100\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n no switchport\n ip address 10.255.0.2 255.255.255.252\n!\ninterface GigabitEthernet0/2\n!\ninterface Loopback0\n ip address 10.0.20.2 255.255.255.255\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan10\n ip address 10.20.10.1 255.255.255.0\n!\ninterface Vlan99\n ip address 10.20.99.1 255.255.255.0\n!\ninterface Vlan100\n ip address 10.20.100.1 255.255.255.0\n!\nrouter ospf 1\n router-id 10.0.20.2\n log-adjacency-changes\n network 10.0.20.2 0.0.0.0 area 0\n network 10.255.0.0 0.0.0.3 area 0\n network 10.20.0.0 0.0.255.255 area 0\n!\nip classless\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password nuri123\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    },
+    {
+     "id": 100,
+     "name": "SERVER"
+    }
+   ],
+   "vtpRevision": 6
+  },
+  {
+   "id": "NOC-SRV",
+   "type": "server",
+   "x": 110,
+   "y": 260,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.100.20",
+    "prefix": 24,
+    "gateway": "10.20.100.1",
+    "dns": null,
+    "services": {
+     "http": {
+      "enabled": true,
+      "page": "<h1>Welcome</h1>"
+     },
+     "https": {
+      "enabled": true
+     },
+     "dns": {
+      "enabled": true,
+      "records": [
+       {
+        "name": "noc.nurimarket.example",
+        "type": "A",
+        "addr": "10.20.100.20"
+       }
+      ]
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     },
+     "ftp": {
+      "enabled": true,
+      "users": [
+       {
+        "username": "nocbackup",
+        "password": "Bk#Nuri26"
+       }
+      ],
+      "files": []
+     },
+     "telnet": false,
+     "ntp": {
+      "enabled": true,
+      "keyId": 1,
+      "key": "NuriTime26"
+     },
+     "syslog": {
+      "enabled": true
+     }
+    }
+   }
+  },
+  {
+   "id": "HQ-A1",
+   "type": "switch",
+   "x": 360,
+   "y": 440,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-A1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n switchport access vlan 99\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n no ip address\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password nuri123\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname HQ-A1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n switchport access vlan 99\n switchport mode access\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n switchport access vlan 10\n switchport mode access\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n switchport mode trunk\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n no ip address\n shutdown\n!\ninterface Vlan99\n no ip address\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password nuri123\n login\nline vty 5 15\n login\n!\nend",
+   "vlanDb": [
+    {
+     "id": 10,
+     "name": "SALES"
+    },
+    {
+     "id": 99,
+     "name": "MGMT"
+    }
+   ],
+   "vtpRevision": 4
+  },
+  {
+   "id": "OPS-PC",
+   "type": "pc",
+   "x": 220,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.99.20",
+    "prefix": 24,
+    "gateway": "10.20.99.1",
+    "dns": "10.20.100.20",
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "HQ-PC1",
+   "type": "pc",
+   "x": 500,
+   "y": 600,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.20.10.11",
+    "prefix": 24,
+    "gateway": "10.20.10.1",
+    "dns": "10.20.100.20",
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  },
+  {
+   "id": "BS-R1",
+   "type": "router",
+   "x": 860,
+   "y": 300,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BS-R1\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.6 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.30.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.30.1 255.255.255.255\n!\nrouter ospf 1\n router-id 10.0.30.1\n log-adjacency-changes\n network 10.0.30.1 0.0.0.0 area 0\n network 10.255.0.4 0.0.0.3 area 0\n network 10.30.10.0 0.0.0.255 area 0\n!\nip classless\n!\nsnmp-server community public RW\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password nuri123\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BS-R1\n!\ninterface GigabitEthernet0/0\n ip address 10.255.0.6 255.255.255.252\n!\ninterface GigabitEthernet0/1\n ip address 10.30.10.1 255.255.255.0\n!\ninterface GigabitEthernet0/2\n no ip address\n shutdown\n!\ninterface Serial0/1/0\n no ip address\n shutdown\n!\ninterface Serial0/1/1\n no ip address\n shutdown\n!\ninterface Loopback0\n ip address 10.0.30.1 255.255.255.255\n!\nrouter ospf 1\n router-id 10.0.30.1\n log-adjacency-changes\n network 10.0.30.1 0.0.0.0 area 0\n network 10.255.0.4 0.0.0.3 area 0\n network 10.30.10.0 0.0.0.255 area 0\n!\nip classless\n!\nsnmp-server community public RW\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n password nuri123\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BS-SW1",
+   "type": "switch",
+   "x": 860,
+   "y": 460,
+   "config": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BS-SW1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n ip address 10.30.10.2 255.255.255.0\n!\nip default-gateway 10.30.10.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend",
+   "startup": "!\nversion 15.4\nno service timestamps log datetime msec\nno service timestamps debug datetime msec\nno service password-encryption\n!\nhostname BS-SW1\n!\nspanning-tree mode pvst\n!\ninterface FastEthernet0/1\n!\ninterface FastEthernet0/2\n!\ninterface FastEthernet0/3\n!\ninterface FastEthernet0/4\n!\ninterface FastEthernet0/5\n!\ninterface FastEthernet0/6\n!\ninterface FastEthernet0/7\n!\ninterface FastEthernet0/8\n!\ninterface FastEthernet0/9\n!\ninterface FastEthernet0/10\n!\ninterface FastEthernet0/11\n!\ninterface FastEthernet0/12\n!\ninterface FastEthernet0/13\n!\ninterface FastEthernet0/14\n!\ninterface FastEthernet0/15\n!\ninterface FastEthernet0/16\n!\ninterface FastEthernet0/17\n!\ninterface FastEthernet0/18\n!\ninterface FastEthernet0/19\n!\ninterface FastEthernet0/20\n!\ninterface FastEthernet0/21\n!\ninterface FastEthernet0/22\n!\ninterface FastEthernet0/23\n!\ninterface FastEthernet0/24\n!\ninterface GigabitEthernet0/1\n!\ninterface GigabitEthernet0/2\n!\ninterface Vlan1\n ip address 10.30.10.2 255.255.255.0\n!\nip default-gateway 10.30.10.1\n!\nline con 0\n!\nline aux 0\n!\nline vty 0 4\n login\nline vty 5 15\n login\n!\nend"
+  },
+  {
+   "id": "BS-PC1",
+   "type": "pc",
+   "x": 860,
+   "y": 620,
+   "host": {
+    "ipMode": "static",
+    "ip": "10.30.10.11",
+    "prefix": 24,
+    "gateway": "10.30.10.1",
+    "dns": "10.20.100.20",
+    "services": {
+     "http": {
+      "enabled": false
+     },
+     "dns": {
+      "enabled": false,
+      "records": []
+     },
+     "dhcp": {
+      "enabled": false,
+      "pools": []
+     }
+    }
+   }
+  }
+ ],
+ "links": [
+  {
+   "a": "HQ-R1|GigabitEthernet0/2",
+   "b": "ISP1|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/0",
+   "b": "HQ-D1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-R1|GigabitEthernet0/1",
+   "b": "BS-R1|GigabitEthernet0/0",
+   "dce": "a"
+  },
+  {
+   "a": "NOC-SRV|FastEthernet0",
+   "b": "HQ-D1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-D1|FastEthernet0/1",
+   "b": "HQ-A1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "OPS-PC|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/2",
+   "dce": "a"
+  },
+  {
+   "a": "HQ-PC1|FastEthernet0",
+   "b": "HQ-A1|FastEthernet0/11",
+   "dce": "a"
+  },
+  {
+   "a": "BS-R1|GigabitEthernet0/1",
+   "b": "BS-SW1|GigabitEthernet0/1",
+   "dce": "a"
+  },
+  {
+   "a": "BS-PC1|FastEthernet0",
+   "b": "BS-SW1|FastEthernet0/1",
+   "dce": "a"
+  }
+ ]
+}
