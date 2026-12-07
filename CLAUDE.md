@@ -11,6 +11,7 @@ xOC Range(본문 호칭 `xoc`)의 Core/Community 구현 저장소. kt66을 상�
 - `docs/MODULES.md`, `docs/TIERS.md` — Core vs 유료 모듈(M1~M19) vs 콘텐츠 팩 경계
 - `docs/NAMING.md` — 표기 규칙
 - 진행 상태: 이 저장소의 `docs/development/ROADMAP-STATUS.md`, 경계 결정: `docs/adr/`
+- 인계(다른 계정·세션이 이어받을 때 먼저 읽는다): `docs/development/HANDOFF.md`
 
 ## Core 표준 (모든 작업 세션 공통)
 
