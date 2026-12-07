@@ -6,7 +6,7 @@
   ],
   "slides_source": "manuscript REV02에서 줄여 쓴 강의 페이지(contents/scripts/book2_chapterNN.py)",
   "manuscript_repository": "https://github.com/mrgrit/hack_ir_with_wazuh_book_2",
-  "manuscript_commit": "6f2f6c4ae3b7fc6b55813111ef6dda1996f04836",
+  "manuscript_commit": "9daf39e50659ddee290c8c507b6d527a47c5db64",
   "manuscript_directory": "manuscript/REV02",
   "lessons": [
     {

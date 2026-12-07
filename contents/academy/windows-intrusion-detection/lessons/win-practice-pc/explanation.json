@@ -144,7 +144,7 @@
       "rows": [
         [
           "릴리스 저장소",
-          "github.com/mrgrit/hack_ir_book1"
+          "github.com/mrgrit/hack_ir_release"
         ],
         [
           "파일 이름",
@@ -164,7 +164,7 @@
       "type": "command",
       "id": "C01-04",
       "where": "Core VM · ccc 터미널",
-      "text": "mkdir -p ~/xoc-release\ncd ~/xoc-release\nV=xocrange-core-20261205-6625b74\nU=https://github.com/mrgrit/hack_ir_book1/\\\nreleases/download/core-20261205-6625b74\ncurl -fLO $U/$V.tar.gz\ncurl -fLO $U/$V.tar.gz.sha256",
+      "text": "mkdir -p ~/xoc-release\ncd ~/xoc-release\nV=xocrange-core-20261205-6625b74\nU=https://github.com/mrgrit/hack_ir_release/\\\nreleases/download/core-20261205-6625b74\ncurl -fLO $U/$V.tar.gz\ncurl -fLO $U/$V.tar.gz.sha256",
       "purpose": "릴리스 파일과 SHA-256 파일을 받는다.",
       "syntax": "mkdir -p는 디렉터리를 만들고, 이미 있으면 그대로 둔다. cd는 그 디렉터리로 이동한다. V와 U는 파일 이름과 주소를 담는 셸 변수이다. curl의 -f는 서버 오류를 실패로 처리하고, -L은 GitHub의 이동 응답을 따라가며, -O는 주소의 파일 이름으로 저장한다.",
       "result": "~/xoc-release에 두 파일이 생긴다. ls -l로 .tar.gz의 크기가 0이 아닌지 본다."

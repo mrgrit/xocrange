@@ -44,15 +44,15 @@ sha256sum -c xocrange-core-<날짜>-<커밋7>.tar.gz.sha256 && tar xzf xocrange-
 sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --version
 ```
 
-확인이 끝나면 대장에 한 줄을 추가하고, 소유자가 `mrgrit/hack_ir_book1` Releases에 올린다(절차는 [RELEASE-FILES.md](RELEASE-FILES.md)).
+확인이 끝나면 대장에 한 줄을 추가하고, 소유자가 `mrgrit/hack_ir_release` Releases에 올린다(절차는 [RELEASE-FILES.md](RELEASE-FILES.md)).
 
 ## 릴리스 대장
 
-맨 위 줄이 현재 표준이다. "공개"는 `mrgrit/hack_ir_book1` Releases에 올라갔는지다.
+맨 위 줄이 현재 표준이다. "공개"는 `mrgrit/hack_ir_release` Releases에 올라갔는지다.
 
 | 릴리스 | 커밋 | 직전 릴리스 뒤 달라진 것 | 공개 | 설치 확인 |
 |---|---|---|---|---|
-| `xocrange-core-20261207-3e3b5aa` | `3e3b5aa` | 아카데미 강좌 `windows-intrusion-detection` 0.14.0: 2권 부록 2차시 추가(254~262쪽, 미션 4개, 원고 `6f2f6c4`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django · Node 없음) | 예 (2026-12-08, [core-20261207-3e3b5aa](https://github.com/mrgrit/hack_ir_book1/releases/tag/core-20261207-3e3b5aa), 내려받아 SHA-256 일치 확인, 42,619,991바이트, SHA-256 `ffd72c19ad93375ff3f1a81b23f7e7b2566471586ea6ae72a1eee3d109bf66aa`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(2026-12-08, EXIT 0, 강좌 0.14.0 · 46차시 · 262쪽 확인) |
+| `xocrange-core-20261207-3e3b5aa` | `3e3b5aa` | 아카데미 강좌 `windows-intrusion-detection` 0.14.0: 2권 부록 2차시 추가(254~262쪽, 미션 4개, 원고 `6f2f6c4`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django · Node 없음) | 예 (2026-12-08, [core-20261207-3e3b5aa](https://github.com/mrgrit/hack_ir_release/releases/tag/core-20261207-3e3b5aa), 내려받아 SHA-256 일치 확인, 42,619,991바이트, SHA-256 `ffd72c19ad93375ff3f1a81b23f7e7b2566471586ea6ae72a1eee3d109bf66aa`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(2026-12-08, EXIT 0, 강좌 0.14.0 · 46차시 · 262쪽 확인) |
 | `xocrange-core-20261207-b4928f3` | `b4928f3` | 아카데미 강좌 `windows-intrusion-detection` 0.13.0: 2권 13장 3차시 추가(241~253쪽, 미션 6개, 원고 `124b940`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django · Node 없음) | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 42,185,693바이트, SHA-256 `84fe37fb9c386f2e67b8cfcddc16346cb4b11c434bd16549ed91e7289db68252`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261207-cdfae45` | `cdfae45` | 아카데미 강좌 `windows-intrusion-detection` 0.12.0: 2권 12장 3차시 추가(230~240쪽, 미션 4개, 원고 `0b909dc`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django 없음) | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 40,826,778바이트, SHA-256 `db72b721f70b7b8274ca61ceb3a333028ee51c476302747f8881897d9b761bdc`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261207-619ddfd` | `619ddfd` | 아카데미 강좌 `windows-intrusion-detection` 0.11.0: 2권 11장 3차시 추가(218~229쪽, 미션 5개, 원고 `37b47b1`). `ddc6b75`의 네트워크 시뮬레이터 새 판도 들어 있다. 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 38,808,589바이트, SHA-256 `86e911fec146ac994295528f7316f887d97c9707e6699017406a84d208d6f3e0`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록). 시뮬레이터 화면은 이 설치본에서 따로 확인하지 않았다 |

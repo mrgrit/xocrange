@@ -75,7 +75,7 @@ LESSONS = [
              p('xoc windows 명령은 xocrange-core-20261205-6625b74 판에 들어 있다. 업데이트 파일은 릴리스 파일로 받는다. '
                '압축 파일(.tar.gz)과 SHA-256 값을 적은 파일(.sha256) 두 개이다.'),
              table(['항목', '값'], [
-                 ['릴리스 저장소', 'github.com/mrgrit/hack_ir_book1'],
+                 ['릴리스 저장소', 'github.com/mrgrit/hack_ir_release'],
                  ['파일 이름', 'xocrange-core-20261205-6625b74.tar.gz'],
                  ['SHA-256', 'f7fe7ea6b577859b1cbf43ce7f8b91bc2dd308289a053e21f12174f608966773']]),
              ref('C01-04'),
