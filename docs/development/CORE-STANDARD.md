@@ -52,6 +52,7 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 
 | 릴리스 | 커밋 | 직전 릴리스 뒤 달라진 것 | 공개 | 설치 확인 |
 |---|---|---|---|---|
+| `xocrange-core-20261207-3e3b5aa` | `3e3b5aa` | 아카데미 강좌 `windows-intrusion-detection` 0.14.0: 2권 부록 2차시 추가(254~262쪽, 미션 4개, 원고 `6f2f6c4`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django · Node 없음) | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 42,619,991바이트, SHA-256 `ffd72c19ad93375ff3f1a81b23f7e7b2566471586ea6ae72a1eee3d109bf66aa`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(2026-12-08, EXIT 0, 강좌 0.14.0 · 46차시 · 262쪽 확인) |
 | `xocrange-core-20261207-b4928f3` | `b4928f3` | 아카데미 강좌 `windows-intrusion-detection` 0.13.0: 2권 13장 3차시 추가(241~253쪽, 미션 6개, 원고 `124b940`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django · Node 없음) | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 42,185,693바이트, SHA-256 `84fe37fb9c386f2e67b8cfcddc16346cb4b11c434bd16549ed91e7289db68252`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261207-cdfae45` | `cdfae45` | 아카데미 강좌 `windows-intrusion-detection` 0.12.0: 2권 12장 3차시 추가(230~240쪽, 미션 4개, 원고 `0b909dc`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django 없음) | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 40,826,778바이트, SHA-256 `db72b721f70b7b8274ca61ceb3a333028ee51c476302747f8881897d9b761bdc`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261207-619ddfd` | `619ddfd` | 아카데미 강좌 `windows-intrusion-detection` 0.11.0: 2권 11장 3차시 추가(218~229쪽, 미션 5개, 원고 `37b47b1`). `ddc6b75`의 네트워크 시뮬레이터 새 판도 들어 있다. 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 38,808,589바이트, SHA-256 `86e911fec146ac994295528f7316f887d97c9707e6699017406a84d208d6f3e0`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록). 시뮬레이터 화면은 이 설치본에서 따로 확인하지 않았다 |
@@ -71,13 +72,13 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 | `xocrange-core-20261205-6625b74` | `6625b74` | 독자용 릴리스 파일 첫 배포. Windows 실습 PC(ADR 0021), Windows 시계 수정. **터미널 기록 교차 확인(`1255571`)과 릴리스 이름 표시는 들어 있지 않다** | 예 (2026-12-06) | 소유자 시험 Core에서 업데이트 통과([RELEASE-FILES.md](RELEASE-FILES.md)) |
 | `v0.1.0`(태그, 릴리스 파일 아님) | `v0.1.0` | 첫 Community 공개(2026-11-15, [RELEASE-NOTES.md](../../RELEASE-NOTES.md)) | 저장소 태그 | [RC-FINAL-2026-11-15.md](RC-FINAL-2026-11-15.md) |
 
-## 설치 현황 (2026-12-08 확인, 소유자 시험 Core는 b4928f3 설치 뒤)
+## 설치 현황 (2026-12-08 확인, 소유자 시험 Core는 3e3b5aa 설치 뒤)
 
 | 설치본 | 상태 | 표준과의 차이 |
 |---|---|---|
 | 수업용 미니 PC 1호 | 릴리스 `xocrange-core-20261206-1cfe155` | 없음 |
 | 시험용 미니 PC 2호 | 릴리스 `xocrange-core-20261206-1cfe155` | 없음 |
-| 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261207-b4928f3` | 없음 |
+| 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261207-3e3b5aa` | 없음 |
 | 개발 VM의 Core | 2026-11-21 설치본(소유자 결정으로 더 올리지 않음) | 그 뒤의 모든 변경 없음 |
 
 이 표는 확인한 날의 기록이다. 지금 상태는 각 설치본의 `sudo xoc --version`으로 본다.
