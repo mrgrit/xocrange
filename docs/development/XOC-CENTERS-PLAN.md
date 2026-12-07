@@ -66,7 +66,7 @@ SIEM은 SOC의 도구다.
 | DCOC | 설비 표시(설명·기준값) | 있음: 데이터센터의 시설 보기 | Core (ADR 0010) |
 | | 설비 시뮬레이터·장애 주입 | **없음** | kt66 `envsim`·`injector`·`scenarios`(34종) → M4 |
 | AOC | 운영자 판단·변경 제안 | 코드: Joint Force `m7-operator`(모듈), 실행기 | Joint Force |
-| | 변경 승인·스킬 채택·그림자 비교 | 코드: Range Control "AI 운영" 화면(학교 서버) | Live Fire |
+| | 변경 승인·스킬 채택·시험 운영 비교 | 코드: Range Control "AI 운영" 화면(학교 서버) | Live Fire |
 | | 근무자 편성·업무 요청 | **없음** | kt66 `agentops`(조직·R&R·루프·업무 요청) → M7 |
 | | 실행 증적·탐지 규칙 | **없음** | kt66 `noc/agent_control.py`, `agents/xoc/rules.yaml` → M8 |
 | | 리스크·권한 공간 | **없음** | kt66 `noc/risk_map.py` → M8 |
