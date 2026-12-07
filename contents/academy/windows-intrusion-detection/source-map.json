@@ -2,11 +2,11 @@
   "schema_version": "xoc.content-source/0.1.0",
   "approved_slide_range": [
     1,
-    253
+    262
   ],
   "slides_source": "manuscript REV02에서 줄여 쓴 강의 페이지(contents/scripts/book2_chapterNN.py)",
   "manuscript_repository": "https://github.com/mrgrit/hack_ir_with_wazuh_book_2",
-  "manuscript_commit": "124b9400aed112b0fd20361c20b6146d75385409",
+  "manuscript_commit": "6f2f6c4ae3b7fc6b55813111ef6dda1996f04836",
   "manuscript_directory": "manuscript/REV02",
   "lessons": [
     {
@@ -783,6 +783,46 @@
           "13.4",
           "13.5",
           "13장 정리"
+        ]
+      }
+    },
+    {
+      "lesson_id": "appendix-fields",
+      "slides": [
+        254,
+        258
+      ],
+      "explanation": {
+        "file": "volume02-appendix.json",
+        "section_index": 0,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "부록",
+          "A",
+          "B",
+          "C"
+        ]
+      }
+    },
+    {
+      "lesson_id": "appendix-check",
+      "slides": [
+        259,
+        262
+      ],
+      "explanation": {
+        "file": "volume02-appendix.json",
+        "section_index": 4,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "D",
+          "E",
+          "F",
+          "G",
+          "H",
+          "I"
         ]
       }
     }

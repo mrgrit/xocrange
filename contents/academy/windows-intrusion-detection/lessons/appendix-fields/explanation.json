@@ -1,0 +1,613 @@
+{
+  "title": "부록  필드 · 검색 · 점검표 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "이 부록은 1~13장에서 쓴 필드 · 검색 · 경로 · 점검 항목을 한곳에 모은 참고표이다. 장을 다시 볼 때 어느 장의 어느 입력을 보면 되는지 찾는 데 쓴다. 명령을 일괄 실행하는 목록이 아니다. 각 입력은 해당 장의 선행 조건과 함께 실행한다."
+    },
+    {
+      "type": "p",
+      "text": "표의 값은 이 책의 실행 환경(Core 192.168.0.37)에서 실측한 값이다. 주소 · 기록 번호 · 시각은 독자의 환경에서 다르다. 자기 기록에서 읽은 값으로 바꾼다."
+    },
+    {
+      "type": "h",
+      "text": "장별 조사 대상"
+    },
+    {
+      "type": "table",
+      "head": [
+        "장",
+        "조사 대상",
+        "주요 규칙(rule.id)",
+        "입력"
+      ],
+      "rows": [
+        [
+          "1",
+          "Windows 수집 준비 · 원본과 경보 대조",
+          "62154",
+          "C01 · Q01"
+        ],
+        [
+          "2",
+          "로그온 실패 · 잠금 · RDP",
+          "60122 · 60204 · 60115 · 92657 · 92653",
+          "C02 · Q02"
+        ],
+        [
+          "3",
+          "자격 증명 · 계정 · 감사 정책",
+          "60106 · 60110 · 60112 · 92213",
+          "C03 · Q03"
+        ],
+        [
+          "4",
+          "서비스 · 예약 작업 · Run 키",
+          "61138 · 60228 · 92302 · 92307",
+          "C04 · Q04"
+        ],
+        [
+          "5",
+          "PowerShell · 정상 프로그램 악용",
+          "92057 · 91837 · 91809 · 92073",
+          "C05 · Q05"
+        ],
+        [
+          "6",
+          "LSASS 접근 · 외부 통신 · DNS",
+          "91815 · 119671",
+          "C06 · Q06"
+        ],
+        [
+          "7",
+          "로그 삭제 · Defender",
+          "63103 · 63104 · 62123 · 62124 · 62154",
+          "C07 · Q07"
+        ],
+        [
+          "8",
+          "보안 설정 점검(SCA)",
+          "19007 · 19010 · 19011 · 67027",
+          "C08 · Q08"
+        ],
+        [
+          "9",
+          "파일 판정(rootcheck · FIM)",
+          "513 · 554 · 553",
+          "C09 · Q09"
+        ],
+        [
+          "10",
+          "수집 장애 · 자동 대응",
+          "506 · 503 · 504 · 5712 · 5758",
+          "C10 · Q10"
+        ],
+        [
+          "11",
+          "네트워크 경보 · 일일 관제",
+          "110020 · 86601 · 119672 · 30411 · 31164",
+          "C11 · Q11"
+        ],
+        [
+          "12",
+          "장기 로그의 피벗과 집계",
+          "5715 · 60122 · 5712",
+          "Q12 · D12"
+        ],
+        [
+          "13",
+          "시간 흐름과 위험도",
+          "31115 · 92058 · 19007",
+          "Q13 · D13"
+        ]
+      ],
+      "widths": [
+        10,
+        47,
+        48,
+        22
+      ]
+    },
+    {
+      "type": "p",
+      "text": "C는 셸 · PowerShell 명령, Q는 Discover의 DQL, D는 Dev Tools 요청이다. 번호는 장 번호와 순서이다(C02-05는 2장의 다섯 번째 명령). 부록의 요청은 DA-01 · DA-02이다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "이 부록의 Dev Tools 요청 두 개는 GET이다. 읽기만 한다. Core와 실습 PC의 설정을 바꾸지 않는다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "A  실행 위치와 주소"
+    },
+    {
+      "type": "p",
+      "text": "명령마다 실행 위치가 붙어 있다. 같은 명령도 위치가 다르면 결과가 다르다. 본문의 실행 위치 이름과 실제 대상은 다음과 같다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "실행 위치",
+        "대상과 들어가는 방법"
+      ],
+      "rows": [
+        [
+          "독자 PC · Discover / Dev Tools 콘솔",
+          "브라우저로 https://192.168.0.37/siem/ (Wazuh Dashboard)"
+        ],
+        [
+          "Core VM · ccc 터미널",
+          "Core VM에 SSH 또는 콘솔로 로그인한 셸"
+        ],
+        [
+          "siem 컨테이너 · 셸",
+          "Core VM에서 sudo docker exec -it xoc-core-security-path-siem-1 /bin/bash (C01-02)"
+        ],
+        [
+          "ips 컨테이너 · 셸",
+          "Core VM에서 xoc-core-security-path-ips-1에 들어간다(11장)"
+        ],
+        [
+          "office-pc01 컨테이너 · 셸",
+          "Core VM에서 xoc-core-security-path-office-pc-1에 들어간다(10장)"
+        ],
+        [
+          "Windows 실습 PC · 관리자 PowerShell",
+          "office-win01 화면의 관리자 PowerShell(1장에서 설치)"
+        ],
+        [
+          "공격 단말 · student 셸",
+          "Core 콘솔의 공격 단말(xoc-core-security-path-attacker-1)"
+        ]
+      ],
+      "widths": [
+        52,
+        75
+      ]
+    },
+    {
+      "type": "h",
+      "text": "실습망 주소"
+    },
+    {
+      "type": "table",
+      "head": [
+        "주소",
+        "대상",
+        "처음 나온 장"
+      ],
+      "rows": [
+        [
+          "192.168.0.37",
+          "Core VM(Dashboard · Core 콘솔)",
+          "1"
+        ],
+        [
+          "10.20.30.202",
+          "공격 단말",
+          "2"
+        ],
+        [
+          "10.20.30.21",
+          "Core 콘솔의 웹 터미널",
+          "13"
+        ],
+        [
+          "10.20.30.1:2222",
+          "office-pc01 SSH 입구(10.20.70.21:22로 전달)",
+          "2"
+        ],
+        [
+          "10.20.70.21",
+          "office-pc01(SSH 터널 출구)",
+          "2"
+        ],
+        [
+          "10.20.70.10",
+          "office-win01(게스트 내부 172.30.70.2)",
+          "2"
+        ],
+        [
+          "10.20.32.80:8080",
+          "web 서버",
+          "5"
+        ],
+        [
+          "10.20.30.10 · 10.20.30.20 · 192.0.2.10",
+          "Core 설치 · 통제 점검 주소",
+          "13"
+        ],
+        [
+          "172.18.0.1",
+          "Core 내부 컨테이너망 게이트웨이",
+          "13"
+        ]
+      ],
+      "widths": [
+        52,
+        58,
+        17
+      ]
+    },
+    {
+      "type": "p",
+      "text": "SSH 입구는 주소를 바꾸어 전달한다. 공격 단말이 10.20.30.1:2222로 접속해도 office-pc01의 auth.log에는 출발지 10.20.30.202가 남는다. office-win01에서 본 RDP의 출발지는 터널 출구 10.20.70.21이다(2장). 같은 공격 단말이 기록마다 다른 주소로 남는다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "13장에서 192.168.0.143은 이 책의 측정 환경에서 Dashboard를 연 관리 PC였다. 독자 환경에서는 자신의 PC 주소가 같은 자리에 나온다. 이 주소를 공격 출발지로 판단하지 않는다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "B  이벤트 번호와 식별자"
+    },
+    {
+      "type": "p",
+      "text": "한 건의 기록을 다시 찾으려면 식별자를 함께 적는다. 이벤트 번호 하나로는 부족하다. 채널이 다르면 같은 번호가 다른 사건이다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "필드",
+        "뜻"
+      ],
+      "rows": [
+        [
+          "data.win.system.channel",
+          "Windows 채널(Security · System · Sysmon/Operational …)"
+        ],
+        [
+          "data.win.system.eventID",
+          "채널 안의 사건 종류"
+        ],
+        [
+          "data.win.system.eventRecordID",
+          "그 컴퓨터 · 채널의 기록 번호"
+        ],
+        [
+          "data.win.system.systemTime",
+          "Windows 원본 시각(UTC)"
+        ],
+        [
+          "timestamp",
+          "Wazuh가 경보를 만든 시각"
+        ],
+        [
+          "rule.id · rule.level",
+          "Wazuh 규칙 번호 · 수준"
+        ],
+        [
+          "id",
+          "Wazuh 경보 식별값"
+        ],
+        [
+          "_index · _id",
+          "인덱서의 인덱스와 문서 식별자"
+        ]
+      ],
+      "widths": [
+        58,
+        69
+      ]
+    },
+    {
+      "type": "p",
+      "text": "timestamp와 원본 시각은 다를 수 있다. 13장의 31115는 timestamp가 12-05인데 원문은 11-27이었다. 기록 번호는 채널 · 컴퓨터와 함께 적는다(1장 Q01-02, 3장 C03-08)."
+    },
+    {
+      "type": "h",
+      "text": "office-win01의 채널과 이벤트"
+    },
+    {
+      "type": "p",
+      "text": "열흘 동안 office-win01에서 Wazuh까지 온 기록을 채널과 이벤트 번호로 센다. 기간은 12장 · 13장과 같다."
+    },
+    {
+      "type": "command",
+      "id": "DA-01",
+      "where": "독자 PC · Dev Tools 콘솔",
+      "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } },\n    { \"term\": { \"agent.name\": \"office-win01\" } }\n  ] } },\n  \"aggs\": {\n    \"channel\": {\n      \"terms\": { \"field\": \"data.win.system.channel\",\n        \"size\": 8 },\n      \"aggs\": {\n        \"event\": { \"terms\": {\n          \"field\": \"data.win.system.eventID\",\n          \"size\": 12 } } } }\n  }\n}",
+      "purpose": "office-win01 기록을 채널 · 이벤트 번호로 센다.",
+      "syntax": "terms 안의 terms는 채널마다 이벤트 번호를 다시 나눈다. size는 채널 8개, 번호 12개까지이다.",
+      "result": "2,413건, 채널 6개가 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/appendix/devtools-event-ids.png",
+      "caption": "화면 A-1. 열흘간 office-win01의 채널과 이벤트 번호.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "8e832b5140b784fe977fc543ed3635d2f54fb7ccd0f3cd541227ac4c7f53b304.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "채널",
+        "건수",
+        "많은 이벤트 번호(건수)"
+      ],
+      "rows": [
+        [
+          "Sysmon/Operational",
+          "975",
+          "1(457) · 11(358) · 13(154) · 10(4) · 255(2)"
+        ],
+        [
+          "Security",
+          "255",
+          "4688(191) · 4625(14) · 4624(8) · 4719(8) · 4634(7) · 4738(4) …"
+        ],
+        [
+          "PowerShell/Operational",
+          "206",
+          "4104(206)"
+        ],
+        [
+          "Windows Defender/Operational",
+          "195",
+          "2001(73) · 5007(72) · 1151(44) · 1116(1) · 1117(1) …"
+        ],
+        [
+          "Application",
+          "167",
+          "16384(150) · 1003(7) · 6000(4) …"
+        ],
+        [
+          "System",
+          "42",
+          "7040(35) · 10010(4) · 104(1) · 7045(1) …"
+        ]
+      ],
+      "widths": [
+        42,
+        15,
+        70
+      ]
+    },
+    {
+      "type": "p",
+      "text": "Wazuh에 온 기록은 경보가 된 것만이다. Sysmon 3 · 22는 이 기간에 없다. 6장에서 원본에는 Sysmon 3이 있었지만 경보가 되지 않았다. 원본에 있는지는 Windows에서 Get-WinEvent로, Manager가 받았는지는 archives에서 확인한다(부록 F)."
+    },
+    {
+      "type": "h",
+      "text": "Windows 이벤트 찾아보기"
+    },
+    {
+      "type": "table",
+      "head": [
+        "채널 · 번호",
+        "Wazuh(수준)",
+        "관찰 내용",
+        "장"
+      ],
+      "rows": [
+        [
+          "Security 4625",
+          "60122(5) · 60204(10)",
+          "로그온 실패 · Status · SubStatus",
+          "2"
+        ],
+        [
+          "Security 4740",
+          "60115(9)",
+          "계정 잠금",
+          "2"
+        ],
+        [
+          "Security 4624",
+          "60106(3) · 92657(6) · 92653(3)",
+          "로그온 성공 · 유형 · 주소",
+          "2 · 3"
+        ],
+        [
+          "Security 4648",
+          "—",
+          "명시적 자격 증명 사용",
+          "3"
+        ],
+        [
+          "Security 4720 · 4732 · 4738",
+          "60109(8) · 60154(12) · 60110(8)",
+          "계정 생성 · 그룹 추가 · 변경",
+          "3"
+        ],
+        [
+          "Security 4719",
+          "60112(8)",
+          "감사 정책 변경",
+          "3 · 8"
+        ],
+        [
+          "System 7045",
+          "61138(5)",
+          "서비스 등록",
+          "4"
+        ],
+        [
+          "Security 4697",
+          "—",
+          "서비스 등록(수행 계정 포함)",
+          "4"
+        ],
+        [
+          "Security 4698",
+          "60228(4)",
+          "예약 작업 생성",
+          "4"
+        ],
+        [
+          "Sysmon 13",
+          "92302(6) · 92307(3)",
+          "레지스트리 값 설정",
+          "4"
+        ],
+        [
+          "Sysmon 1",
+          "92057(12) · 92073(6)",
+          "프로세스 생성 · 부모 · 명령줄",
+          "5"
+        ],
+        [
+          "PowerShell 4104",
+          "91837(4) · 91809(10) · 91815(4)",
+          "스크립트 블록 내용",
+          "5 · 6"
+        ],
+        [
+          "Sysmon 10",
+          "92900(12)",
+          "LSASS 접근(권한 값에 따라)",
+          "6"
+        ],
+        [
+          "Sysmon 3 · 22",
+          "—",
+          "네트워크 연결 · DNS 질의",
+          "6"
+        ],
+        [
+          "Security 1102 · System 104",
+          "63103(5) · 63104(5)",
+          "로그 삭제",
+          "7"
+        ],
+        [
+          "Defender 1116 · 1117",
+          "62123(12) · 62124(3)",
+          "탐지 · 조치",
+          "7"
+        ],
+        [
+          "Defender 5007",
+          "62154(5)",
+          "설정 변경",
+          "1 · 7"
+        ]
+      ],
+      "widths": [
+        40,
+        36,
+        41,
+        10
+      ]
+    },
+    {
+      "type": "p",
+      "text": "\"—\"는 이 책의 실행에서 해당 원본에 경보가 나지 않았다는 뜻이다. 원본은 Manager의 archives에만 있다(3장 · 4장 · 6장). Sysmon 10의 4건은 svchost가 lsass를 연 시스템 동작이다(6장 실습의 0x1000은 92900이 아니다). 원본 검색은 data.win.system.eventID로 한다(2장 Q02-01). rule.id로 찾으면 경보가 된 기록만 나온다."
+    },
+    {
+      "type": "h",
+      "text": "C  주소 필드"
+    },
+    {
+      "type": "p",
+      "text": "출발지 주소는 기록의 종류마다 다른 필드에 들어 있다. 한 필드만 검색하면 다른 종류의 기록이 빠진다. 열흘 동안 각 필드가 있는 문서를 센다."
+    },
+    {
+      "type": "command",
+      "id": "DA-02",
+      "where": "독자 PC · Dev Tools 콘솔",
+      "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } }\n  ] } },\n  \"aggs\": {\n    \"addr\": { \"filters\": { \"filters\": {\n      \"agent_ip\": { \"exists\": { \"field\": \"agent.ip\" } },\n      \"srcip\": { \"exists\": { \"field\": \"data.srcip\" } },\n      \"src_ip\": { \"exists\": { \"field\": \"data.src_ip\" } },\n      \"win\": { \"exists\": {\n        \"field\": \"data.win.eventdata.ipAddress\" } },\n      \"net\": { \"exists\": {\n        \"field\": \"data.network.source.ip\" } },\n      \"modsec\": { \"exists\": {\n        \"field\": \"data.transaction.remote_address\" } },\n      \"ar\": { \"exists\": {\n        \"field\": \"data.parameters.alert.data.srcip\" } }\n    } } }\n  }\n}",
+      "purpose": "주소 필드마다 값이 있는 문서를 센다.",
+      "syntax": "filters는 이름을 붙인 조건마다 문서를 센다. exists는 필드에 값이 있는 문서이다.",
+      "result": "필드 7개의 건수가 나온다. ar은 0이다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/appendix/devtools-address-fields.png",
+      "caption": "화면 A-2. 주소 필드별 문서 수.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "c35e79f916342a5db8740cf4bd5b7f30d31d64f21ac972a3e77819e300d8e21a.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "필드",
+        "문서",
+        "기록의 종류(주요 규칙)"
+      ],
+      "rows": [
+        [
+          "data.network.source.ip",
+          "721,850",
+          "Core 네트워크 센서 기록(110005 · 110003 · 110007 …)"
+        ],
+        [
+          "data.transaction.remote_address",
+          "154,819",
+          "ModSecurity 감사 기록(119670 · 119671 · 119672)"
+        ],
+        [
+          "agent.ip",
+          "2,450",
+          "에이전트 자신의 주소(office-win01 · office-pc01)"
+        ],
+        [
+          "data.srcip",
+          "996",
+          "웹 접근 · SSH · WAF 차단(31101 · 30411 · 5710 …)"
+        ],
+        [
+          "data.src_ip",
+          "77",
+          "Suricata 경보(86601)"
+        ],
+        [
+          "data.win.eventdata.ipAddress",
+          "17",
+          "Windows 로그온 4625 · 4624(60122 · 92657 …)"
+        ],
+        [
+          "data.parameters.alert.data.srcip",
+          "0",
+          "자동 대응 기록(651 · 652)"
+        ]
+      ],
+      "widths": [
+        55,
+        17,
+        55
+      ]
+    },
+    {
+      "type": "p",
+      "text": "agent.ip는 기록을 보낸 에이전트의 주소이다. 통신의 출발지가 아니다. 출발지를 찾을 때는 위의 다섯 필드를 함께 검색한다(11장 Q11-01, 12장 Q12-01)."
+    },
+    {
+      "type": "p",
+      "text": "ar이 0인 이유는 10장에서 보았다. 자동 대응은 office-pc01에서 실행되었지만, office-pc01의 에이전트가 active-responses.log를 수집하지 않는다. 그래서 651 · 652 경보가 없다. 자동 대응의 근거는 office-pc01의 active-responses.log와 iptables에서 확인한다."
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "data.win.eventdata.ipAddress는 17건뿐이다. Windows 기록 대부분에는 주소가 없다. 주소로 찾지 못한 Windows 기록은 계정 · 시각 · 로그온 ID로 피벗한다(12장 12.3)."
+      ],
+      "title": "보이지 않는 것"
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-appendix.json",
+    "section_index": 0,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "부록",
+      "A",
+      "B",
+      "C"
+    ]
+  }
+}

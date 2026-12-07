@@ -1,0 +1,34 @@
+[
+  {
+    "id": "appendix-gap",
+    "title": "수집 장애 찾기",
+    "instruction": "앞 장에서 Discover에 없던 기록 하나를 골라 원본 · 에이전트 · Manager · 인덱서 · 화면 순서로 확인한 결과를 적으세요. 기록이 처음 사라진 지점과 근거를 쓰세요.",
+    "source_pages": [
+      261
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "점검 결과"
+  },
+  {
+    "id": "appendix-record",
+    "title": "조사 기록 한 장",
+    "instruction": "1~13장의 사건 하나를 골라 조사 기록 양식을 채우세요. 연결 근거 등급과 원상복구 확인을 포함하세요.",
+    "source_pages": [
+      262
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "조사 기록"
+  }
+]

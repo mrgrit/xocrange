@@ -1,0 +1,323 @@
+{
+  "id": "appendix-fields",
+  "title": "실행 위치 · 이벤트 · 주소 필드",
+  "source_pages": [
+    254,
+    258
+  ],
+  "slides": [
+    {
+      "page": 254,
+      "title": "부록에서 하는 일",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "부록에서 하는 일"
+        },
+        {
+          "type": "p",
+          "text": "1~13장에서 쓴 필드 · 검색 · 경로 · 점검 항목을 한곳에 모은다. 장을 다시 볼 때 어느 입력을 보면 되는지 찾는 데 쓴다."
+        },
+        {
+          "type": "table",
+          "head": [
+            "장",
+            "조사 대상",
+            "주요 규칙"
+          ],
+          "rows": [
+            [
+              "1 ~ 3",
+              "Windows 수집 · 로그온 실패 · 계정",
+              "62154 · 60122 · 60204 · 60115 · 60110"
+            ],
+            [
+              "4 ~ 6",
+              "지속화 · PowerShell · LSASS · 외부 통신",
+              "61138 · 60228 · 92057 · 91837 · 119671"
+            ],
+            [
+              "7 ~ 9",
+              "로그 삭제 · Defender · SCA · 파일 판정",
+              "63103 · 62123 · 19007 · 513 · 554"
+            ],
+            [
+              "10 ~ 11",
+              "수집 장애 · 자동 대응 · 네트워크",
+              "506 · 504 · 503 · 5712 · 110020 · 86601"
+            ],
+            [
+              "12 ~ 13",
+              "장기 로그 · 위험도",
+              "5715 · 31115 · 92058"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "부록의 Dev Tools 요청 두 개는 GET이다. 읽기만 한다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 255,
+      "title": "실행 위치와 주소",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "실행 위치와 주소"
+        },
+        {
+          "type": "table",
+          "head": [
+            "주소",
+            "대상"
+          ],
+          "rows": [
+            [
+              "192.168.0.37",
+              "Core VM(Dashboard · Core 콘솔)"
+            ],
+            [
+              "10.20.30.202",
+              "공격 단말"
+            ],
+            [
+              "10.20.30.21",
+              "Core 콘솔의 웹 터미널"
+            ],
+            [
+              "10.20.30.1:2222",
+              "office-pc01 SSH 입구(10.20.70.21:22로 전달)"
+            ],
+            [
+              "10.20.70.21",
+              "office-pc01(SSH 터널 출구)"
+            ],
+            [
+              "10.20.70.10",
+              "office-win01(게스트 내부 172.30.70.2)"
+            ],
+            [
+              "10.20.32.80:8080",
+              "web 서버"
+            ],
+            [
+              "10.20.30.10 · 10.20.30.20 · 192.0.2.10 · 172.18.0.1",
+              "Core 점검 · 내부 주소"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "같은 공격 단말이 기록마다 다른 주소로 남는다. office-pc01의 auth.log에는 10.20.30.202, office-win01의 RDP에는 터널 출구 10.20.70.21이다."
+        }
+      ]
+    },
+    {
+      "page": 256,
+      "title": "office-win01의 채널과 이벤트",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "office-win01의 채널과 이벤트"
+        },
+        {
+          "type": "command",
+          "id": "DA-01",
+          "where": "독자 PC · Dev Tools 콘솔",
+          "purpose": "office-win01 기록을 채널 · 이벤트 번호로 센다.",
+          "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } },\n    { \"term\": { \"agent.name\": \"office-win01\" } }\n  ] } },\n  \"aggs\": {\n    \"channel\": {\n      \"terms\": { \"field\": \"data.win.system.channel\",\n        \"size\": 8 },\n      \"aggs\": {\n        \"event\": { \"terms\": {\n          \"field\": \"data.win.system.eventID\",\n          \"size\": 12 } } } }\n  }\n}",
+          "result": "2,413건, 채널 6개가 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/appendix/devtools-event-ids.png",
+          "caption": "화면 A-1. 열흘간 office-win01의 채널과 이벤트 번호.",
+          "asset": "8e832b5140b784fe977fc543ed3635d2f54fb7ccd0f3cd541227ac4c7f53b304.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "채널",
+            "건수",
+            "많은 이벤트"
+          ],
+          "rows": [
+            [
+              "Sysmon/Operational",
+              "975",
+              "1 · 11 · 13 · 10"
+            ],
+            [
+              "Security",
+              "255",
+              "4688 · 4625 · 4624 · 4719"
+            ],
+            [
+              "PowerShell/Operational",
+              "206",
+              "4104"
+            ],
+            [
+              "Windows Defender/Operational",
+              "195",
+              "2001 · 5007 · 1151"
+            ],
+            [
+              "Application · System",
+              "167 · 42",
+              "16384 · 7040"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 257,
+      "title": "이벤트 찾아보기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "이벤트 찾아보기"
+        },
+        {
+          "type": "table",
+          "head": [
+            "채널 · 번호",
+            "Wazuh(수준)",
+            "장"
+          ],
+          "rows": [
+            [
+              "Security 4625 · 4740",
+              "60122(5) · 60204(10) · 60115(9)",
+              "2"
+            ],
+            [
+              "Security 4624",
+              "60106(3) · 92657(6) · 92653(3)",
+              "2 · 3"
+            ],
+            [
+              "Security 4720 · 4732 · 4738",
+              "60109(8) · 60154(12) · 60110(8)",
+              "3"
+            ],
+            [
+              "Security 4648 · 4697",
+              "— (archives에만)",
+              "3 · 4"
+            ],
+            [
+              "System 7045 · Security 4698",
+              "61138(5) · 60228(4)",
+              "4"
+            ],
+            [
+              "Sysmon 1 · PowerShell 4104",
+              "92057(12) · 91837(4) · 91809(10)",
+              "5"
+            ],
+            [
+              "Sysmon 3 · 22",
+              "—",
+              "6"
+            ],
+            [
+              "Security 1102 · System 104",
+              "63103(5) · 63104(5)",
+              "7"
+            ],
+            [
+              "Defender 1116 · 1117 · 5007",
+              "62123(12) · 62124(3) · 62154(5)",
+              "7"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "rule.id로 찾으면 경보가 된 기록만 나온다. 원본은 data.win.system.eventID로 찾는다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 258,
+      "title": "주소 필드",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "주소 필드"
+        },
+        {
+          "type": "command",
+          "id": "DA-02",
+          "where": "독자 PC · Dev Tools 콘솔",
+          "purpose": "주소 필드마다 값이 있는 문서를 센다.",
+          "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } }\n  ] } },\n  \"aggs\": {\n    \"addr\": { \"filters\": { \"filters\": {\n      \"agent_ip\": { \"exists\": { \"field\": \"agent.ip\" } },\n      \"srcip\": { \"exists\": { \"field\": \"data.srcip\" } },\n      \"src_ip\": { \"exists\": { \"field\": \"data.src_ip\" } },\n      \"win\": { \"exists\": {\n        \"field\": \"data.win.eventdata.ipAddress\" } },\n      \"net\": { \"exists\": {\n        \"field\": \"data.network.source.ip\" } },\n      \"modsec\": { \"exists\": {\n        \"field\": \"data.transaction.remote_address\" } },\n      \"ar\": { \"exists\": {\n        \"field\": \"data.parameters.alert.data.srcip\" } }\n    } } }\n  }\n}",
+          "result": "필드 7개의 건수가 나온다. ar은 0이다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/appendix/devtools-address-fields.png",
+          "caption": "화면 A-2. 주소 필드별 문서 수.",
+          "asset": "c35e79f916342a5db8740cf4bd5b7f30d31d64f21ac972a3e77819e300d8e21a.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "필드",
+            "문서",
+            "기록"
+          ],
+          "rows": [
+            [
+              "data.network.source.ip",
+              "721,850",
+              "Core 네트워크 센서"
+            ],
+            [
+              "data.transaction.remote_address",
+              "154,819",
+              "ModSecurity"
+            ],
+            [
+              "agent.ip",
+              "2,450",
+              "에이전트 자신의 주소(출발지 아님)"
+            ],
+            [
+              "data.srcip",
+              "996",
+              "웹 · SSH · WAF"
+            ],
+            [
+              "data.src_ip",
+              "77",
+              "Suricata"
+            ],
+            [
+              "data.win.eventdata.ipAddress",
+              "17",
+              "Windows 로그온"
+            ],
+            [
+              "data.parameters.alert.data.srcip",
+              "0",
+              "자동 대응(수집 안 함, 10장)"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+[
+  {
+    "id": "appendix-events",
+    "title": "채널과 이벤트 번호",
+    "instruction": "DA-01을 실행해 office-win01의 채널별 건수와 많은 이벤트 번호를 적으세요. 이벤트 찾아보기 표에서 자신이 실습한 장의 이벤트가 몇 건 있는지 확인하고, 경보가 없는 이벤트는 어디서 찾는지 쓰세요.",
+    "source_pages": [
+      256,
+      257
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "채널 · 이벤트 표"
+  },
+  {
+    "id": "appendix-address",
+    "title": "주소 필드",
+    "instruction": "DA-02를 실행해 주소 필드별 문서 수를 적으세요. 공격 단말 주소를 찾을 때 함께 검색할 필드와 agent.ip를 출발지로 쓰면 안 되는 이유를 쓰세요.",
+    "source_pages": [
+      255,
+      258
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "주소 필드 정리"
+  }
+]
