@@ -1,0 +1,289 @@
+{
+  "id": "net-daily-review",
+  "title": "ATT&CK 태그와 일일 고위험 경보",
+  "source_pages": [
+    225,
+    229
+  ],
+  "slides": [
+    {
+      "page": 225,
+      "title": "ATT&CK 태그 읽기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "ATT&CK 태그 읽기"
+        },
+        {
+          "type": "command",
+          "id": "Q11-03",
+          "where": "독자 PC · Discover",
+          "purpose": "SQL 삽입 요청에서 ATT&CK 태그가 붙은 경보를 본다.",
+          "text": "rule.mitre.id:* and rule.id:(31164 or 30411)",
+          "result": "2건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter11/discover-mitre.png",
+          "caption": "화면 11-3. 31164 · 30411의 ATT&CK 태그.",
+          "asset": "f2ad5a05b2dfe5332c6f3d0736c2db857c02e06e693e5ac4425af5bdcfcaede5.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "경보",
+            "기법",
+            "이 요청과 맞는가"
+          ],
+          "rows": [
+            [
+              "31164 SQL injection attempt.",
+              "T1190",
+              "맞다. 공개된 웹을 노린 시도"
+            ],
+            [
+              "",
+              "T1055 Process Injection",
+              "아니다. 프로세스 주입의 증거가 없다"
+            ],
+            [
+              "30411 ModSecurity: Rejected a query",
+              "T1083",
+              "아니다. 파일 탐색이 아니다"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "태그는 규칙 작성자의 분류이다. 보고서에는 증거로 확인한 기법만 적는다."
+        }
+      ]
+    },
+    {
+      "page": 226,
+      "title": "하루의 분포",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "하루의 분포"
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter11/mitre-overview.png",
+          "caption": "화면 11-4. MITRE ATT&CK 대시보드 · 하루.",
+          "asset": "7a3ebbb010d0a52968e24f0fd986f14b8ac30f389f77eb5479b0f02bb98414fb.png"
+        },
+        {
+          "type": "p",
+          "text": "태그가 붙은 경보는 하루 670건이다. Discovery 215, Execution 212, Command and Control 168 순이다. 대부분 앞 장 실습의 PowerShell 경보와 Core 내부 점검이 만든 30411(99건)이다. 전술 순위가 공격의 진행을 뜻하지 않는다."
+        }
+      ]
+    },
+    {
+      "page": 227,
+      "title": "수준 10 이상 474건",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "수준 10 이상 474건"
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "rule.level >= 10 같은 범위 검색은 Core의 Dashboard 앞 WAF가 막는다(1권 3.8). 수준 값을 or로 나열한다."
+          ],
+          "title": "현장 메모"
+        },
+        {
+          "type": "command",
+          "id": "Q11-04",
+          "where": "독자 PC · Discover",
+          "purpose": "하루치 수준 10 이상 경보를 모두 찾는다.",
+          "text": "rule.level:(10 or 11 or 12 or 13 or 14 or 15)",
+          "result": "474건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter11/discover-high-day.png",
+          "caption": "화면 11-5. 수준 10 이상 474건.",
+          "asset": "4e6e8b7bfca8ea6ac90ab182b03d0a90990df36e53a0a29aeec3054921e1bd1d.png"
+        },
+        {
+          "type": "p",
+          "text": "474건 중 420건이 80710(promiscuous mode)이다. 장치 이름은 qemu · veth, 52건씩 묶여 났다. Core가 실습망을 점검한 시각과 같다."
+        },
+        {
+          "type": "command",
+          "id": "Q11-05",
+          "where": "독자 PC · Discover",
+          "purpose": "80710을 빼고 다시 본다.",
+          "text": "rule.level:(10 or 11 or 12 or 13 or 14 or 15) and not rule.id:80710",
+          "result": "54건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter11/discover-high-day2.png",
+          "caption": "화면 11-6. 80710을 뺀 54건.",
+          "asset": "f01e9335f1dbbc6f6dae5e486e4f9ab45d6ee5b9452c1a514f8a0e58b97aa2a3.png"
+        }
+      ]
+    },
+    {
+      "page": 228,
+      "title": "원인별로 나누기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "원인별로 나누기"
+        },
+        {
+          "type": "table",
+          "head": [
+            "규칙",
+            "건수",
+            "확인한 내용",
+            "분류"
+          ],
+          "rows": [
+            [
+              "80710",
+              "420",
+              "qemu · veth 장치, 52건씩 묶음",
+              "Core 환경"
+            ],
+            [
+              "92058",
+              "21",
+              "매시 30분 svchost.exe → sdbinst.exe",
+              "Windows 계획 동작"
+            ],
+            [
+              "31151 · 31163",
+              "8 · 5",
+              "172.18.0.1의 400, 독자 PC의 503",
+              "운영 트래픽"
+            ],
+            [
+              "92213 외 6개",
+              "20",
+              "앞 장 실습 시각의 PowerShell · Defender · 그룹 변경",
+              "실습 기록"
+            ],
+            [
+              "5712 · 2502",
+              "1 · 1",
+              "10장 무차별 대입",
+              "실습 기록"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "head": [
+            "분류",
+            "담당",
+            "기한",
+            "다음 조치"
+          ],
+          "rows": [
+            [
+              "Core 환경",
+              "실습망 관리자",
+              "이번 주",
+              "예외 조건을 12장에서 정한다"
+            ],
+            [
+              "Windows 계획 동작",
+              "Windows 담당",
+              "이번 주",
+              "계획 작업 이름 확인 후 예외 여부"
+            ],
+            [
+              "운영 트래픽",
+              "관제 담당",
+              "오늘",
+              "Core 상태와 맞춰 보고 닫는다"
+            ],
+            [
+              "실습 기록",
+              "관제 담당",
+              "오늘",
+              "실습 노트와 맞춰 닫는다"
+            ]
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter11/daily.png",
+          "caption": "도식 11-4. 하루치 고위험 경보를 나누는 순서.",
+          "asset": "852fbb5b90c07c459ac896e9601542aba7d8d05f524e88d4db5fdc5c63d73368.png"
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "수준 10 이상만 보면 IPS · WAF가 막은 시도(수준 7 이하)는 하나도 없다. 차단 경보를 출발지별로 세는 일도 넣는다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 229,
+      "title": "11장 정리",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "11장 정리"
+        },
+        {
+          "type": "table",
+          "head": [
+            "시각(KST)",
+            "Wazuh",
+            "수준",
+            "내용"
+          ],
+          "rows": [
+            [
+              "21:18:39",
+              "119671",
+              "5",
+              "요청 1 · WAF 경고(통과)"
+            ],
+            [
+              "21:18:50",
+              "110020 · 86601",
+              "7 · 3",
+              "요청 2 · Suricata drop"
+            ],
+            [
+              "21:19:06",
+              "110020 × 2 · 119672",
+              "7",
+              "요청 3 · WAF 차단"
+            ],
+            [
+              "21:19:06",
+              "31164 · 30411",
+              "6 · 7",
+              "요청 3 · SQL 삽입 판정"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "요청은 fw → IPS → WAF → 웹 서버 순서로 지나며 장비마다 따로 기록된다.",
+            "IPS가 버린 요청은 웹 서버에 기록이 없다.",
+            "같은 출발지라도 센서마다 필드 이름이 다르다.",
+            "ATT&CK 태그는 분류이지 증거가 아니다.",
+            "하루치 고위험 경보는 규칙 · 시각으로 묶어 원인 · 담당 · 다음 조치를 붙인다."
+          ]
+        }
+      ]
+    }
+  ]
+}

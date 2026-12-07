@@ -1,0 +1,470 @@
+{
+  "title": "11.4  ATT&CK 태그 읽기 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "MITRE ATT&CK은 공격자의 목표(전술)와 방법(기법)을 번호로 정리한 분류이다. Wazuh 규칙에 기법 번호가 있으면 경보의 rule.mitre에 전술 · 기법이 붙는다. 세 번째 요청의 경보 두 건을 본다."
+    },
+    {
+      "type": "command",
+      "id": "Q11-03",
+      "where": "독자 PC · Discover",
+      "text": "rule.mitre.id:* and rule.id:(31164 or 30411)",
+      "purpose": "SQL 삽입 요청에서 ATT&CK 태그가 붙은 경보를 본다.",
+      "syntax": "필드:*는 그 필드가 있는 문서를 고른다.",
+      "result": "2건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter11/discover-mitre.png",
+      "caption": "화면 11-3. 31164 · 30411의 ATT&CK 태그.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "f2ad5a05b2dfe5332c6f3d0736c2db857c02e06e693e5ac4425af5bdcfcaede5.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "경보",
+        "수준",
+        "기법",
+        "전술",
+        "이 요청과 맞는가"
+      ],
+      "rows": [
+        [
+          "31164 SQL injection attempt.",
+          "6",
+          "T1190",
+          "Initial Access",
+          "맞다. 외부에 공개된 웹을 노린 시도이다"
+        ],
+        [
+          "",
+          "",
+          "T1055 Process Injection",
+          "Defense Evasion, Privilege Escalation",
+          "아니다. 프로세스 주입의 증거가 없다"
+        ],
+        [
+          "30411 ModSecurity: Rejected a query",
+          "7",
+          "T1083 File and Directory Discovery",
+          "Discovery",
+          "아니다. 파일 탐색이 아니다"
+        ]
+      ],
+      "widths": [
+        33,
+        10,
+        27,
+        27,
+        30
+      ]
+    },
+    {
+      "type": "p",
+      "text": "태그는 규칙을 만든 사람이 붙인 분류이다. 그 규칙이 날 수 있는 여러 경우를 생각해 넓게 붙인다. 경보에 T1055가 있다고 프로세스 주입이 일어난 것이 아니다. 이 요청의 실제 증거는 Apache의 403 한 줄과 WAF의 942100이다. 보고서에는 증거로 확인한 기법만 적는다."
+    },
+    {
+      "type": "p",
+      "text": "하루 전체의 분포는 Wazuh의 MITRE ATT&CK 화면에서 본다. 메뉴에서 Threat intelligence → MITRE ATT&CK을 열고 시간 범위를 하루(2026-12-06 21:20 ~ 12-07 21:20)로 잡는다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter11/mitre-overview.png",
+      "caption": "화면 11-4. MITRE ATT&CK 대시보드 · 하루.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "7a3ebbb010d0a52968e24f0fd986f14b8ac30f389f77eb5479b0f02bb98414fb.png"
+    },
+    {
+      "type": "p",
+      "text": "태그가 붙은 경보는 하루 670건이다. 전술은 Discovery 215, Execution 212, Command and Control 168, Defense Evasion 94 순이다. 대부분 앞 장 실습의 PowerShell 경보와 Core 내부 점검이 만든 30411(99건)이다. 전술 순위가 높다고 그 단계의 공격이 진행 중인 것이 아니다. 숫자보다 어떤 경보가 그 숫자를 만들었는지 먼저 본다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "MITRE ATT&CK 메뉴가 없으면 Wazuh 대시보드의 왼쪽 메뉴를 펼쳐 Threat intelligence 아래를 본다. 실습 시간대가 다르면 전술 순위가 달라진다."
+    },
+    {
+      "type": "h",
+      "text": "11.5  일일 고위험 경보"
+    },
+    {
+      "type": "p",
+      "text": "하루에 한 번, 수준 10 이상의 경보를 모두 본다. 수준 10 이상은 Wazuh 규칙이 \"주의해서 볼 것\"으로 정한 경보이다. 시간 범위는 하루(2026-12-06 21:20 ~ 12-07 21:20)이다."
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "rule.level >= 10 같은 숫자 범위 검색은 Core의 Dashboard 앞 WAF가 막아 Search Error가 난다(1권 3.8, CRS 942220). 그래서 수준 값을 or로 나열한다. 이 차단도 30411 경보로 남는다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "command",
+      "id": "Q11-04",
+      "where": "독자 PC · Discover",
+      "text": "rule.level:(10 or 11 or 12 or 13 or 14 or 15)",
+      "purpose": "하루치 수준 10 이상 경보를 모두 찾는다.",
+      "syntax": "rule.level:(10 or …)은 수준이 나열한 값 중 하나인 문서를 고른다.",
+      "result": "474건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter11/discover-high-day.png",
+      "caption": "화면 11-5. 수준 10 이상 474건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "4e6e8b7bfca8ea6ac90ab182b03d0a90990df36e53a0a29aeec3054921e1bd1d.png"
+    },
+    {
+      "type": "p",
+      "text": "왼쪽 필드 목록에서 rule.id를 누르면 상위 값이 보인다. 474건 중 420건이 80710 하나이다. Auditd: Device enables promiscuous mode.(수준 10), 네트워크 장치가 모든 패킷을 받는 모드로 바뀌었다는 기록이다."
+    },
+    {
+      "type": "p",
+      "text": "80710의 data.audit.dev는 qemu와 veth로 시작하는 이름이다. Core의 Windows 가상 PC와 컨테이너의 네트워크 장치이다. 한 번에 52건씩 여덟 번, 그리고 4건이 났다. 같은 시각에 Core 내부 주소(172.18.0.1)와 점검 주소(10.20.30.10)의 30411도 몰려 있다. Core가 실습망을 점검한 시각과 같다. Linux는 네트워크 장치를 브리지에 붙일 때 그 장치를 이 모드로 바꾼다."
+    },
+    {
+      "type": "command",
+      "id": "Q11-05",
+      "where": "독자 PC · Discover",
+      "text": "rule.level:(10 or 11 or 12 or 13 or 14 or 15) and not rule.id:80710",
+      "purpose": "80710을 빼고 다시 본다.",
+      "syntax": "not은 뒤 조건과 맞는 문서를 뺀다.",
+      "result": "54건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter11/discover-high-day2.png",
+      "caption": "화면 11-6. 80710을 뺀 54건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "f01e9335f1dbbc6f6dae5e486e4f9ab45d6ee5b9452c1a514f8a0e58b97aa2a3.png"
+    },
+    {
+      "type": "p",
+      "text": "54건을 규칙과 시각으로 나눈다. 같은 규칙이 일정한 간격으로 나면 계획된 동작일 가능성이 크다. 실습 시각과 맞으면 실습 기록이다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "규칙",
+        "건수",
+        "확인한 내용",
+        "분류"
+      ],
+      "rows": [
+        [
+          "80710",
+          "420",
+          "qemu · veth 장치, 52건씩 묶음",
+          "Core 환경"
+        ],
+        [
+          "92058",
+          "21",
+          "매시 30분 svchost.exe → sdbinst.exe",
+          "Windows 계획 동작"
+        ],
+        [
+          "31151 · 31163",
+          "8 · 5",
+          "Core 내부 주소 172.18.0.1의 400, 독자 PC의 503",
+          "운영 트래픽"
+        ],
+        [
+          "92213 · 91809 · 92057 · 92900 · 92041 · 60179 · 62123",
+          "20",
+          "앞 장 실습 시각의 PowerShell · Defender · 그룹 변경",
+          "실습 기록"
+        ],
+        [
+          "5712 · 2502",
+          "1 · 1",
+          "10장 무차별 대입(10.20.30.202)",
+          "실습 기록"
+        ]
+      ],
+      "widths": [
+        38,
+        14,
+        48,
+        27
+      ]
+    },
+    {
+      "type": "p",
+      "text": "474건이 다섯 줄이 된다. 다음은 각 줄에 담당 · 기한 · 다음 조치를 붙인다. 이것이 일일 관제 기록이다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "분류",
+        "담당",
+        "기한",
+        "다음 조치"
+      ],
+      "rows": [
+        [
+          "Core 환경(80710)",
+          "실습망 관리자",
+          "이번 주",
+          "장치 이름 · 시각 조건으로 예외를 만들지 12장에서 정한다"
+        ],
+        [
+          "Windows 계획 동작(92058)",
+          "Windows 담당",
+          "이번 주",
+          "sdbinst.exe를 부르는 계획 작업 이름을 확인하고 예외 여부를 정한다"
+        ],
+        [
+          "운영 트래픽(31151 · 31163)",
+          "관제 담당",
+          "오늘",
+          "같은 시각의 Core 상태(점검 · 업데이트)와 맞춰 보고 닫는다"
+        ],
+        [
+          "실습 기록",
+          "관제 담당",
+          "오늘",
+          "장별 실습 노트의 시각 · 명령과 맞춰 닫는다"
+        ],
+        [
+          "남은 경보",
+          "관제 담당",
+          "즉시",
+          "없음. 생기면 사건으로 연다"
+        ]
+      ],
+      "widths": [
+        30,
+        22,
+        17,
+        58
+      ]
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter11/daily.png",
+      "caption": "도식 11-4. 하루치 고위험 경보를 나누는 순서.",
+      "width_mm": 127,
+      "asset": "852fbb5b90c07c459ac896e9601542aba7d8d05f524e88d4db5fdc5c63d73368.png"
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "수준 10 이상만 보면 11.3의 요청 세 개는 하나도 없다. IPS · WAF가 막은 시도는 수준 7 이하이다. 일일 점검에는 수준 7의 access_denied 묶음(110020 · 119672)을 출발지별로 세는 일도 넣는다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "80710이 없으면 그날 Core가 장치를 다시 붙이지 않은 것이다. 실습 시각이 다르면 실습 기록의 규칙과 건수가 달라진다. 분류 순서는 같다."
+    },
+    {
+      "type": "h",
+      "text": "11.6  정리와 경보 한눈에"
+    },
+    {
+      "type": "p",
+      "text": "이 장은 실습 PC와 Core의 설정을 바꾸지 않았다. 요청 세 개는 파일을 남기지 않는다. ips 셸과 공격 단말에서 exit로 나온다."
+    },
+    {
+      "type": "p",
+      "text": "Discover의 시간 범위를 21:18:20~21:19:15(KST)로 잡고 Q11-02의 결과를 다시 본다. 이 장 실습의 경보는 다음과 같다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "시각(KST)",
+        "Wazuh",
+        "수준",
+        "내용"
+      ],
+      "rows": [
+        [
+          "21:18:39",
+          "119671",
+          "5",
+          "요청 1 · WAF 경고 920350(통과)"
+        ],
+        [
+          "21:18:50",
+          "110020 · 86601",
+          "7 · 3",
+          "요청 2 · Suricata drop(sid 1000001)"
+        ],
+        [
+          "21:19:06",
+          "110020 × 2 · 119672",
+          "7",
+          "요청 3 · WAF 차단(942100 → 949110)"
+        ],
+        [
+          "21:19:06",
+          "31164",
+          "6",
+          "요청 3 · SQL injection attempt.(T1190 · T1055)"
+        ],
+        [
+          "21:19:06",
+          "30411",
+          "7",
+          "요청 3 · ModSecurity: Rejected a query(T1083)"
+        ]
+      ],
+      "widths": [
+        22,
+        30,
+        14,
+        61
+      ]
+    },
+    {
+      "type": "table",
+      "head": [
+        "점검 항목",
+        "확인"
+      ],
+      "rows": [
+        [
+          "Suricata가 -q 0(인라인)으로 실행 중임을 확인했다",
+          ""
+        ],
+        [
+          "요청 2가 eve.json에 blocked로 남고 Apache 기록이 없음을 확인했다",
+          ""
+        ],
+        [
+          "요청 3이 WAF에서 403으로 막혔음을 확인했다",
+          ""
+        ],
+        [
+          "31164의 T1055가 증거와 맞지 않음을 설명할 수 있다",
+          ""
+        ],
+        [
+          "474건을 다섯 분류로 나누고 담당 · 기한을 적었다",
+          ""
+        ]
+      ],
+      "widths": [
+        90,
+        37
+      ]
+    },
+    {
+      "type": "h",
+      "text": "11장 정리"
+    },
+    {
+      "type": "h",
+      "text": "핵심 정리"
+    },
+    {
+      "type": "list",
+      "items": [
+        "요청은 fw → IPS → WAF → 웹 서버 순서로 지나며 각 장비가 따로 기록한다.",
+        "IPS가 버린 요청은 웹 서버에 기록이 없다. WAF가 막은 요청은 웹 서버가 403으로 기록한다.",
+        "같은 출발지 주소라도 센서마다 필드 이름이 다르다. 네 필드를 함께 찾는다.",
+        "이 실습망의 IPS는 표식 규칙 하나뿐이다. SQL 삽입은 WAF가 막았다.",
+        "ATT&CK 태그는 규칙 작성자의 분류이다. 보고서에는 증거로 확인한 기법만 적는다.",
+        "하루치 고위험 경보는 규칙 · 시각으로 묶어 원인을 나누고 담당 · 기한 · 다음 조치를 붙인다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "Apache 접근 로그에 공격 단말의 요청이 없다. 공격 단말은 요청을 보내지 않았는가?",
+        "Suricata를 -i eth0으로 실행하도록 바꾸면 요청 2는 어떻게 되는가?",
+        "같은 요청에 110020과 119672가 함께 있다. 둘은 무엇이 다른가?",
+        "경보에 T1055 Process Injection이 붙었다. 보고서에 프로세스 주입이라고 적어도 되는가?",
+        "하루 수준 10 이상 경보의 90%가 한 규칙이다. 그 규칙을 바로 꺼도 되는가?",
+        "수준 10 이상 경보만 보는 일일 점검에서 놓치는 것은 무엇인가?"
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "확인 문제 해설"
+    },
+    {
+      "type": "list",
+      "style": "number",
+      "items": [
+        "알 수 없다. IPS가 버렸을 수 있다. 같은 시각의 IPS 기록(110020 · 86601, eve.json)과 방화벽 기록(110001)을 본다.",
+        "IDS 방식이 되어 막지 못한다. 규칙이 drop이어도 경보만 남고 요청은 web 서버에 닿아 200이 나온다.",
+        "110020은 xOC 이벤트에서 막은 장비를 알려 주는 규칙이다. 119672는 ModSecurity의 JSON 감사 기록에서 차단(intervention true)을 확인한 규칙이다. 같은 차단을 두 경로로 본 것이다.",
+        "아니다. 태그는 규칙의 분류이다. 프로세스 주입은 호스트의 프로세스 기록으로 확인해야 한다. 이 요청의 증거는 403과 942100이다.",
+        "아니다. 먼저 그 규칙이 왜 났는지(장치 · 시각 · 출발지) 확인한다. 원인이 환경이면 조건을 좁힌 예외를 만든다. 규칙을 끄면 진짜 사건도 사라진다.",
+        "막힌 시도이다. IPS · WAF 차단은 수준 7 이하이다. 차단 경보를 출발지별로 세어 반복되는 주소를 본다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "h",
+      "text": "더 읽을거리"
+    },
+    {
+      "type": "p",
+      "text": "Suricata의 인라인(NFQUEUE) 실행과 EVE 기록이다."
+    },
+    {
+      "type": "p",
+      "text": "[Suricata 문서 · Setting up IPS/inline for Linux](https://docs.suricata.io/en/latest/setting-up-ipsinline-for-linux.html)"
+    },
+    {
+      "type": "p",
+      "text": "[Suricata 문서 · EVE JSON Output](https://docs.suricata.io/en/latest/output/eve/eve-json-output.html)"
+    },
+    {
+      "type": "p",
+      "text": "Wazuh의 ATT&CK 연결과 대시보드이다."
+    },
+    {
+      "type": "p",
+      "text": "[Wazuh 문서 · MITRE ATT&CK framework](https://documentation.wazuh.com/current/user-manual/ruleset/mitre.html)"
+    },
+    {
+      "type": "p",
+      "text": "ATT&CK 기법 설명이다."
+    },
+    {
+      "type": "p",
+      "text": "[MITRE ATT&CK · T1190 Exploit Public-Facing Application](https://attack.mitre.org/techniques/T1190/)"
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter11.json",
+    "section_index": 4,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "11.4",
+      "11.5",
+      "11.6",
+      "11장 정리"
+    ]
+  }
+}

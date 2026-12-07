@@ -1,0 +1,20 @@
+[
+  {
+    "id": "net-sensor-fields",
+    "title": "센서별 기록 대조",
+    "instruction": "C11-09의 출력, Q11-01과 Q11-02의 건수를 적으세요. 세 요청 각각에 대해 IPS · WAF · Apache 기록이 있는지 표로 채우고, 두 번째 요청이 web 서버 로그에 없는 이유를 쓰세요.",
+    "source_pages": [
+      222,
+      223,
+      224
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "센서 대조"
+  }
+]

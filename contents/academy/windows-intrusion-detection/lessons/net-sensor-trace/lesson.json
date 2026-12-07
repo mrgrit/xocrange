@@ -1,0 +1,172 @@
+{
+  "id": "net-sensor-trace",
+  "title": "한 주소를 센서마다 찾기",
+  "source_pages": [
+    222,
+    224
+  ],
+  "slides": [
+    {
+      "page": 222,
+      "title": "IPS의 기록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "IPS의 기록"
+        },
+        {
+          "type": "command",
+          "id": "C11-08",
+          "where": "ips 컨테이너 · 셸",
+          "purpose": "공격 단말 주소가 들어간 줄을 센다.",
+          "text": "grep -c 10.20.30.202 /var/log/suricata/eve.json",
+          "result": "1 이상이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "2"
+        },
+        {
+          "type": "command",
+          "id": "C11-09",
+          "where": "ips 컨테이너 · 셸",
+          "purpose": "마지막 줄에서 필요한 값만 뽑는다.",
+          "text": "grep 10.20.30.202 /var/log/suricata/eve.json | tail -n 1 |\n  grep -oE '\"(timestamp|src_ip|dest_port|action|signature)\":\"?[^,\"]*'",
+          "result": "다섯 줄이 나오고 action은 blocked이다."
+        },
+        {
+          "type": "code",
+          "text": "\"timestamp\":\"2026-12-07T12:18:46.017624+0000\n\"src_ip\":\"10.20.30.202\n\"dest_port\":8080\n\"action\":\"blocked\n\"signature\":\"xOC inline verification marker"
+        },
+        {
+          "type": "p",
+          "text": "eve.json은 경보만 남긴다. 정상 요청과 SQL 삽입은 규칙과 맞지 않아 줄이 없다."
+        }
+      ]
+    },
+    {
+      "page": 223,
+      "title": "네 필드로 찾기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "네 필드로 찾기"
+        },
+        {
+          "type": "table",
+          "head": [
+            "기록",
+            "출발지 필드"
+          ],
+          "rows": [
+            [
+              "xOC 이벤트(110000번대)",
+              "data.network.source.ip"
+            ],
+            [
+              "Suricata 원본(86601)",
+              "data.src_ip"
+            ],
+            [
+              "Apache 원본 로그(31164 · 30411)",
+              "data.srcip"
+            ],
+            [
+              "ModSecurity JSON 감사(1196xx)",
+              "data.transaction.remote_address"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "Q11-01",
+          "where": "독자 PC · Discover",
+          "purpose": "공격 단말 주소가 들어간 경보를 모두 찾는다.",
+          "text": "data.network.source.ip:\"10.20.30.202\" or data.src_ip:\"10.20.30.202\" or\n  data.srcip:\"10.20.30.202\" or data.transaction.remote_address:\"10.20.30.202\"",
+          "result": "26건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter11/discover-ip-all.png",
+          "caption": "화면 11-1. 공격 단말 주소의 경보 26건.",
+          "asset": "23a2513990cde9b998d3aa1e473f9be1e22fbcfd3f69af17d1d2a6228af25893.png"
+        },
+        {
+          "type": "p",
+          "text": "21:18:39에 7건, 21:18:50에 4건, 21:19:06에 15건이다. Wazuh 시각은 요청보다 3~5초 늦다."
+        }
+      ]
+    },
+    {
+      "page": 224,
+      "title": "요청이 멈춘 곳",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "요청이 멈춘 곳"
+        },
+        {
+          "type": "table",
+          "head": [
+            "요청(KST)",
+            "응답",
+            "IPS",
+            "WAF",
+            "Apache"
+          ],
+          "rows": [
+            [
+              "1 정상 21:18:34",
+              "200",
+              "기록 없음",
+              "119671 경고(920350)",
+              "110007 200"
+            ],
+            [
+              "2 IPS 표식 21:18:46",
+              "000",
+              "110020 · 86601 blocked",
+              "기록 없음",
+              "기록 없음"
+            ],
+            [
+              "3 SQL 삽입 21:19:03",
+              "403",
+              "기록 없음",
+              "119672 · 110020 차단(942100)",
+              "110007 403 · 31164 · 30411"
+            ]
+          ]
+        },
+        {
+          "type": "command",
+          "id": "Q11-02",
+          "where": "독자 PC · Discover",
+          "purpose": "차단과 공격 판정 경보만 남긴다.",
+          "text": "rule.id:(110020 or 86601 or 119672 or 30411 or 31164)",
+          "result": "7건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter11/discover-block.png",
+          "caption": "화면 11-2. 차단 · 공격 판정 경보 7건.",
+          "asset": "bed07fb56bf6a56f1026ffab3f6984f8fd3e4d5b309e3c35ea1e16c6eb07e5b7.png"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter11/trace.png",
+          "caption": "도식 11-3. 요청 세 개가 멈춘 곳.",
+          "asset": "1a4a56c300b65edf1141924f8105b433d39bf2dbba49b1aaaa206694ecec3b7f.png"
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "IPS가 막은 요청은 web 서버의 어느 로그에도 없다. IPS 규칙에 없는 공격은 IPS 기록에 없다. 한쪽 기록이 비어 있다고 일이 없었던 것은 아니다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    }
+  ]
+}

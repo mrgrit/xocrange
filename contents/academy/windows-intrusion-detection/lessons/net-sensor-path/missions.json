@@ -1,0 +1,20 @@
+[
+  {
+    "id": "net-sensor-baseline",
+    "title": "센서와 요청 기록",
+    "instruction": "C11-02~C11-04의 출력과 C11-05~C11-07의 결과(상태 코드 · 시간)를 붙이세요. 두 번째 요청이 000인 이유와 세 번째 요청이 403인 이유를 장비 이름으로 쓰세요.",
+    "source_pages": [
+      219,
+      220,
+      221
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "요청 결과"
+  }
+]

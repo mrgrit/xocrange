@@ -1,0 +1,37 @@
+[
+  {
+    "id": "net-mitre-check",
+    "title": "ATT&CK 태그 검증",
+    "instruction": "Q11-03의 두 경보에 붙은 기법을 적고, 각 기법이 세 번째 요청의 증거와 맞는지 판단해 쓰세요. MITRE ATT&CK 대시보드의 상위 전술 셋과 그 숫자를 만든 규칙을 적으세요.",
+    "source_pages": [
+      225,
+      226
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "태그 판단"
+  },
+  {
+    "id": "net-daily-triage",
+    "title": "일일 고위험 경보 분류",
+    "instruction": "Q11-04 · Q11-05의 건수와 상위 rule.id를 적으세요. 자기 실습망의 하루치 경보를 원인별로 나누고 각 분류에 담당 · 기한 · 다음 조치를 붙이세요.",
+    "source_pages": [
+      227,
+      228,
+      229
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "일일 관제 기록"
+  }
+]

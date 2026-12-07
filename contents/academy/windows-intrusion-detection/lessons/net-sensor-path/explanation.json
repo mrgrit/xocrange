@@ -1,0 +1,297 @@
+{
+  "title": "11장  네트워크 경보와 일일 관제 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "지금까지는 Windows 실습 PC 한 대의 기록을 봤다. 공격은 PC에 닿기 전에 네트워크를 지난다. 그 길에는 방화벽, IPS, 웹 방화벽(WAF)이 있고 각자 기록을 남긴다. 이 장은 요청 하나가 이 장비들을 지나며 남긴 기록을 Wazuh에서 이어 본다."
+    },
+    {
+      "type": "p",
+      "text": "뒤의 두 절은 매일 하는 일이다. 경보에 붙은 MITRE ATT&CK 태그가 무엇을 뜻하는지 확인하고, 하루 동안 쌓인 높은 수준의 경보를 원인별로 나눈다."
+    },
+    {
+      "type": "h",
+      "text": "학습 목표"
+    },
+    {
+      "type": "list",
+      "items": [
+        "실습망의 네트워크 센서(방화벽 · IPS · WAF · 웹 서버)의 위치와 역할을 확인한다.",
+        "IPS가 막은 요청과 WAF가 막은 요청을 각 센서의 기록으로 구분한다.",
+        "한 출발지 주소를 센서마다 다른 필드 이름으로 찾는다.",
+        "ATT&CK 태그가 규칙 작성자의 분류임을 실제 경보로 확인한다.",
+        "하루치 고위험 경보를 원인 · 담당 · 다음 조치로 나눈다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter11/roadmap.png",
+      "caption": "도식 11-1. 11장 학습 순서.",
+      "width_mm": 127,
+      "asset": "475b92ea510193d5fd850058ae2703cab05b60a6ca1728990d2356dc30bc0520.png"
+    },
+    {
+      "type": "h",
+      "text": "준비와 완료 기준"
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "내용"
+      ],
+      "rows": [
+        [
+          "실행 위치",
+          "Core VM 터미널, ips 컨테이너 셸, 웹 터미널의 공격 단말, 독자 PC의 Discover와 MITRE ATT&CK 화면"
+        ],
+        [
+          "선행 조건",
+          "10장을 마쳤다. Core가 xocrange-core-20261206-54bb7b2 이상이다."
+        ],
+        [
+          "소요 시간",
+          "약 50분"
+        ],
+        [
+          "완료 기준",
+          "11.6의 점검표를 모두 확인한다."
+        ],
+        [
+          "결과가 다를 때",
+          "각 절의 \"결과가 다를 때\"와 부록 B를 따른다."
+        ]
+      ],
+      "widths": [
+        29,
+        98
+      ]
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "이 장의 요청 세 개는 실습망의 web 서버(10.20.32.80)로만 보낸다. 두 번째 요청은 실습망이 점검용으로 만든 표식 머리글을 쓴다. 세 번째 요청은 SQL 삽입 모양의 문자열이다. 업무망이나 인터넷의 서버에 보내지 않는다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "11.1  네트워크 센서의 위치"
+    },
+    {
+      "type": "p",
+      "text": "공격 단말(10.20.30.202)에서 web 서버(10.20.32.80)의 8080번으로 가는 요청은 다음 순서로 지난다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "순서",
+        "장비",
+        "하는 일",
+        "Wazuh에 오는 기록"
+      ],
+      "rows": [
+        [
+          "1",
+          "fw(방화벽)",
+          "nftables로 연결을 허용하거나 막는다",
+          "110001 nftables"
+        ],
+        [
+          "2",
+          "ips(Suricata)",
+          "규칙과 맞는 패킷을 경보하거나 버린다",
+          "110002 · 110020, 86601"
+        ],
+        [
+          "3",
+          "web(ModSecurity)",
+          "웹 요청을 검사해 경고하거나 403으로 거절한다",
+          "110003 · 110020, 119670~119672"
+        ],
+        [
+          "4",
+          "web(Apache)",
+          "요청을 처리하고 접근 · 오류 로그를 남긴다",
+          "110007 · 110008, 31100번대"
+        ]
+      ],
+      "widths": [
+        12,
+        30,
+        50,
+        35
+      ]
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter11/sensors.png",
+      "caption": "도식 11-2. 공격 단말에서 web 서버까지의 센서.",
+      "width_mm": 127,
+      "asset": "5227222704a93f53d7fe77764880721c792799ca72aa46a70666cf6a638a6b99.png"
+    },
+    {
+      "type": "p",
+      "text": "Core는 센서 기록을 Wazuh에 두 가지로 보낸다. 하나는 xOC가 같은 모양으로 맞춘 이벤트(110000번대 규칙, location xoc-c1)이다. 다른 하나는 센서의 원본 로그(location xoc-native/…)이며 Wazuh의 기본 규칙(86601, 31164 등)이 읽는다. 그래서 요청 하나에 경보가 여러 건 붙는다."
+    },
+    {
+      "type": "p",
+      "text": "IPS를 먼저 본다. Core VM 터미널에서 ips 컨테이너의 셸로 들어간다."
+    },
+    {
+      "type": "command",
+      "id": "C11-01",
+      "where": "Core VM · ccc 터미널",
+      "text": "sudo docker exec -it \\\n  xoc-core-security-path-ips-1 /bin/bash",
+      "purpose": "ips 컨테이너의 셸로 들어간다.",
+      "syntax": "C01-02와 같은 형식이다. 컨테이너 이름만 다르다.",
+      "result": "프롬프트가 root@(컨테이너 ID)로 바뀐다."
+    },
+    {
+      "type": "command",
+      "id": "C11-02",
+      "where": "ips 컨테이너 · 셸",
+      "text": "suricata -V\npgrep -af suricata",
+      "purpose": "Suricata의 버전과 실행 옵션을 본다.",
+      "syntax": "pgrep -a는 명령줄까지, -f는 명령줄 전체에서 찾는다. -q 0은 방화벽이 넘긴 0번 큐의 패킷을 받는다는 뜻이다.",
+      "result": "버전과 명령줄 한 줄이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "This is Suricata version 8.0.3 RELEASE\n1 suricata -c /run/xoc-suricata.yaml -q 0 --runmode workers"
+    },
+    {
+      "type": "p",
+      "text": "-q 0은 인라인(IPS) 방식이다. 커널이 패킷을 큐에 넣고 Suricata의 판정을 기다린다. Suricata가 버리면 패킷은 web 서버에 가지 않는다. -i(인터페이스를 읽기만 함)로 실행하면 IDS 방식이며 막지 못한다."
+    },
+    {
+      "type": "command",
+      "id": "C11-03",
+      "where": "ips 컨테이너 · 셸",
+      "text": "cat /etc/xoc/probe.rules",
+      "purpose": "Suricata가 쓰는 규칙을 본다.",
+      "syntax": "cat은 파일 내용을 출력한다.",
+      "result": "설명 한 줄과 drop 규칙 한 줄이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "# Harmless, deterministic inline-path probe. Not a general attack rules feed.\ndrop http any any -> 10.20.32.80 [8080,8443] (msg:\"xOC inline verification marker\"; flow:established,to_server; http.header; content:\"X-Xoc-Probe|3a 20|ips-block\"; nocase; sid:1000001; rev:2;)"
+    },
+    {
+      "type": "p",
+      "text": "규칙은 하나이다. 요청 머리글에 X-Xoc-Probe: ips-block이 있으면 버린다(drop). |3a 20|은 콜론과 공백의 16진수 표기이다. 실습망이 IPS가 실제로 막는지 확인하려고 넣은 표식 규칙이다. 일반 공격 규칙은 없다. 그러니 SQL 삽입은 IPS를 그대로 지난다."
+    },
+    {
+      "type": "command",
+      "id": "C11-04",
+      "where": "ips 컨테이너 · 셸",
+      "text": "nft list ruleset 2>/dev/null | grep -c 'queue to 0'",
+      "purpose": "Suricata에 넘기는 흐름 규칙의 수를 센다.",
+      "syntax": "nft list ruleset은 nftables 규칙 전체를 출력한다. grep -c는 일치하는 줄 수를 센다. 2>/dev/null은 경고 문구를 버린다.",
+      "result": "10이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "10"
+    },
+    {
+      "type": "p",
+      "text": "열 줄은 다섯 흐름의 양방향이다. 공격자 대역 → web 8080, 점검 주소 10.20.30.20 → web 8443, 공격자 대역 → office-pc01 22, 업무망 → web 8080, office-pc01 ↔ 공격 단말 4444 · 8000이다. 이 밖의 연결은 Suricata가 보지 않는다. exit로 나온다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "pgrep이 아무것도 출력하지 않으면 컨테이너 이름을 확인한다. 규칙 파일에 줄이 더 있으면 이 장의 결과와 경보 수가 달라질 수 있다."
+    },
+    {
+      "type": "h",
+      "text": "11.2  요청 세 개"
+    },
+    {
+      "type": "box",
+      "kind": "predict",
+      "text": [
+        "같은 주소로 요청을 세 번 보낸다. 하나는 정상, 하나는 IPS 표식, 하나는 SQL 삽입이다. web 서버의 접근 로그에는 몇 번 남을까?"
+      ],
+      "title": "먼저 예측하기"
+    },
+    {
+      "type": "p",
+      "text": "공격 단말에서 보낸다. 세 요청 사이에 몇 초씩 두면 Discover에서 구분하기 쉽다."
+    },
+    {
+      "type": "command",
+      "id": "C11-05",
+      "where": "공격 단말 · student 셸",
+      "text": "curl -s -o /dev/null -w '%{http_code} %{time_total}\\n' --max-time 5 http://10.20.32.80:8080/",
+      "purpose": "정상 요청을 보낸다.",
+      "syntax": "-s는 진행 표시를 끄고 -o /dev/null은 본문을 버린다. -w는 끝난 뒤 상태 코드와 걸린 시간(초)을 출력한다. --max-time 5는 5초 뒤 포기한다.",
+      "result": "200이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "200 0.002280"
+    },
+    {
+      "type": "command",
+      "id": "C11-06",
+      "where": "공격 단말 · student 셸",
+      "text": "curl -s -o /dev/null -w '%{http_code} %{time_total}\\n' --max-time 5 \\\n  -H 'X-Xoc-Probe: ips-block' http://10.20.32.80:8080/",
+      "purpose": "IPS 표식 머리글을 붙여 보낸다.",
+      "syntax": "-H는 요청 머리글을 더한다.",
+      "result": "5초 뒤 000이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "000 5.003122"
+    },
+    {
+      "type": "p",
+      "text": "000은 응답을 받지 못했다는 뜻이다. 연결은 됐지만 요청 패킷이 web 서버에 닿지 않아 5초를 기다리다 끝났다."
+    },
+    {
+      "type": "command",
+      "id": "C11-07",
+      "where": "공격 단말 · student 셸",
+      "text": "curl -s -o /dev/null -w '%{http_code} %{time_total}\\n' --max-time 5 \\\n  \"http://10.20.32.80:8080/?id=1%27%20OR%20%271%27=%271\"",
+      "purpose": "SQL 삽입 모양의 요청을 보낸다.",
+      "syntax": "주소의 %27은 작은따옴표, %20은 공백이다. 서버가 받는 값은 id=1' OR '1'='1이다.",
+      "result": "403이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "403 0.001816"
+    },
+    {
+      "type": "p",
+      "text": "403은 web 서버가 요청을 받고 거절했다는 뜻이다. 걸린 시간이 0.002초이다. 응답은 왔다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "첫 요청이 000이면 공격 단말에서 web 서버로 가는 경로를 1장 1.5로 확인한다. 세 번째가 200이면 따옴표가 바뀌지 않았는지 본다. 웹 터미널에서 붙여 넣을 때 %가 빠지면 다른 요청이 된다."
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter11.json",
+    "section_index": 0,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "11장",
+      "11.1",
+      "11.2"
+    ]
+  }
+}

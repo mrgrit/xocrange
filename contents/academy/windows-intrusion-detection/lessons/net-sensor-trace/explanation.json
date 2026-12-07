@@ -1,0 +1,212 @@
+{
+  "title": "11.3  한 주소를 센서마다 찾기",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "먼저 IPS의 기록을 본다. C11-01로 ips 셸에 다시 들어간다. Suricata의 기록은 eve.json에 JSON 한 줄씩 쌓인다."
+    },
+    {
+      "type": "command",
+      "id": "C11-08",
+      "where": "ips 컨테이너 · 셸",
+      "text": "grep -c 10.20.30.202 /var/log/suricata/eve.json",
+      "purpose": "공격 단말 주소가 들어간 줄을 센다.",
+      "syntax": "C11-04와 같은 grep -c이다.",
+      "result": "1 이상이 나온다."
+    },
+    {
+      "type": "code",
+      "text": "2"
+    },
+    {
+      "type": "p",
+      "text": "이 eve.json은 경보만 남기도록 설정되어 있다. 정상 요청과 SQL 삽입은 규칙과 맞지 않아 줄이 없다. 책의 실행에서는 앞서 시험한 같은 요청 한 줄이 더 있어 2였다."
+    },
+    {
+      "type": "command",
+      "id": "C11-09",
+      "where": "ips 컨테이너 · 셸",
+      "text": "grep 10.20.30.202 /var/log/suricata/eve.json | tail -n 1 |\n  grep -oE '\"(timestamp|src_ip|dest_port|action|signature)\":\"?[^,\"]*'",
+      "purpose": "마지막 줄에서 필요한 값만 뽑는다.",
+      "syntax": "tail -n 1은 마지막 줄이다. grep -oE는 정규식과 맞는 부분만 한 줄씩 출력한다.",
+      "result": "다섯 줄이 나오고 action은 blocked이다."
+    },
+    {
+      "type": "code",
+      "text": "\"timestamp\":\"2026-12-07T12:18:46.017624+0000\n\"src_ip\":\"10.20.30.202\n\"dest_port\":8080\n\"action\":\"blocked\n\"signature\":\"xOC inline verification marker"
+    },
+    {
+      "type": "p",
+      "text": "12:18:46(UTC)은 21:18:46(KST)이다. 두 번째 요청이다. exit로 나온다. 이제 Discover에서 세 요청의 기록을 모두 본다. 시간 범위는 21:18:20~21:19:15(KST)이다."
+    },
+    {
+      "type": "p",
+      "text": "출발지 주소의 필드 이름이 센서마다 다르다. 그래서 네 필드를 or로 묶는다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "기록",
+        "출발지 필드",
+        "예"
+      ],
+      "rows": [
+        [
+          "xOC 이벤트(110000번대)",
+          "data.network.source.ip",
+          "110001 · 110007 · 110020"
+        ],
+        [
+          "Suricata 원본",
+          "data.src_ip",
+          "86601"
+        ],
+        [
+          "Apache 원본 로그",
+          "data.srcip",
+          "31164 · 30411"
+        ],
+        [
+          "ModSecurity JSON 감사",
+          "data.transaction.remote_address",
+          "119671 · 119672"
+        ]
+      ],
+      "widths": [
+        38,
+        47,
+        42
+      ]
+    },
+    {
+      "type": "command",
+      "id": "Q11-01",
+      "where": "독자 PC · Discover",
+      "text": "data.network.source.ip:\"10.20.30.202\" or data.src_ip:\"10.20.30.202\" or\n  data.srcip:\"10.20.30.202\" or data.transaction.remote_address:\"10.20.30.202\"",
+      "purpose": "공격 단말 주소가 들어간 경보를 모두 찾는다.",
+      "syntax": "필드:\"값\"은 그 필드가 값과 같은 문서를 고른다. or로 넷 중 하나라도 맞으면 고른다.",
+      "result": "26건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter11/discover-ip-all.png",
+      "caption": "화면 11-1. 공격 단말 주소의 경보 26건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "23a2513990cde9b998d3aa1e473f9be1e22fbcfd3f69af17d1d2a6228af25893.png"
+    },
+    {
+      "type": "p",
+      "text": "막대가 세 묶음이다. 21:18:39에 7건, 21:18:50에 4건, 21:19:06에 15건이다. Wazuh의 시각은 경보가 된 시각이라 요청보다 3~5초 늦다. 요청 시각은 data.timestamp에 있다. 세 묶음을 요청별로 나누면 다음과 같다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "요청(KST)",
+        "응답",
+        "fw",
+        "IPS",
+        "WAF",
+        "Apache"
+      ],
+      "rows": [
+        [
+          "1 정상\n21:18:34",
+          "200",
+          "110001 accept",
+          "기록 없음",
+          "119671 경고(920350)",
+          "110007 200"
+        ],
+        [
+          "2 IPS 표식\n21:18:46",
+          "000",
+          "110001 accept",
+          "110020 · 86601\nblocked",
+          "기록 없음",
+          "기록 없음"
+        ],
+        [
+          "3 SQL 삽입\n21:19:03",
+          "403",
+          "110001 accept",
+          "기록 없음",
+          "119672 · 110020\n차단(942100)",
+          "110007 403\n31164 · 30411"
+        ]
+      ],
+      "widths": [
+        24,
+        12,
+        22,
+        24,
+        24,
+        21
+      ]
+    },
+    {
+      "type": "p",
+      "text": "두 번째 요청은 Apache와 WAF에 기록이 없다. 패킷이 IPS에서 버려졌기 때문이다. web 서버만 보면 이 요청은 없었던 일이다. 세 번째 요청은 IPS를 그대로 지나 WAF에서 막혔다. WAF의 CRS 규칙 942100(SQL 삽입 탐지)이 점수를 올리고 949110이 점수가 기준을 넘어 거절했다. Apache는 403을 기록했다."
+    },
+    {
+      "type": "p",
+      "text": "첫 번째 정상 요청에도 WAF 경고(119671, 수준 5)가 있다. 920350은 Host 머리글이 도메인이 아니라 숫자 주소라는 경고이다. 요청은 통과했다. 경고와 차단은 다르다."
+    },
+    {
+      "type": "command",
+      "id": "Q11-02",
+      "where": "독자 PC · Discover",
+      "text": "rule.id:(110020 or 86601 or 119672 or 30411 or 31164)",
+      "purpose": "차단과 공격 판정 경보만 남긴다.",
+      "syntax": "rule.id:(a or b)는 여러 규칙 번호 중 하나를 고른다.",
+      "result": "7건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter11/discover-block.png",
+      "caption": "화면 11-2. 차단 · 공격 판정 경보 7건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "bed07fb56bf6a56f1026ffab3f6984f8fd3e4d5b309e3c35ea1e16c6eb07e5b7.png"
+    },
+    {
+      "type": "p",
+      "text": "110020의 data.producer를 보면 suricata 한 건, modsecurity 두 건이다. 같은 규칙 번호라도 막은 장비가 다르다. 수준은 7 이하이다. 막힌 요청은 높은 수준의 경보가 되지 않는다."
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter11/trace.png",
+      "caption": "도식 11-3. 요청 세 개가 멈춘 곳.",
+      "width_mm": 127,
+      "asset": "1a4a56c300b65edf1141924f8105b433d39bf2dbba49b1aaaa206694ecec3b7f.png"
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "IPS가 막은 요청은 web 서버의 어느 로그에도 없다. 호스트 기록만 보는 관제는 이 시도를 모른다. 반대로 IPS 규칙에 없는 공격(이 실습망에서는 SQL 삽입)은 IPS 기록에 없다. 한쪽 기록이 비어 있다고 일이 없었던 것은 아니다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "26건보다 많으면 시간 범위가 넓은 것이다. Core가 스스로 점검하는 시각과 겹치면 10.20.30.10의 요청도 섞인다. 출발지 주소로 구분한다. data.src_ip 필드가 목록에 없으면 Discover의 인덱스 패턴 필드를 새로 고친다."
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter11.json",
+    "section_index": 3,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "11.3"
+    ]
+  }
+}

@@ -1,0 +1,240 @@
+{
+  "id": "net-sensor-path",
+  "title": "네트워크 센서와 요청 세 개",
+  "source_pages": [
+    218,
+    221
+  ],
+  "slides": [
+    {
+      "page": 218,
+      "title": "11장에서 하는 일",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "11장에서 하는 일"
+        },
+        {
+          "type": "p",
+          "text": "공격은 PC에 닿기 전에 네트워크를 지난다. 그 길의 방화벽, IPS, 웹 방화벽(WAF), 웹 서버가 각자 기록을 남긴다. 요청 하나가 남긴 기록을 Wazuh에서 이어 보고, 하루치 고위험 경보를 원인별로 나눈다."
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "센서의 위치와 Suricata 실행 방식을 확인한다.",
+            "정상 · IPS 표식 · SQL 삽입 요청을 보낸다.",
+            "한 주소를 센서마다 다른 필드로 찾는다.",
+            "ATT&CK 태그와 하루치 수준 10 이상 경보를 읽는다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter11/roadmap.png",
+          "caption": "도식 11-1. 11장 학습 순서.",
+          "asset": "475b92ea510193d5fd850058ae2703cab05b60a6ca1728990d2356dc30bc0520.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "내용"
+          ],
+          "rows": [
+            [
+              "실행 위치",
+              "Core VM 터미널, ips 컨테이너 셸, 공격 단말, Discover, MITRE ATT&CK 화면"
+            ],
+            [
+              "선행 조건",
+              "10장 완료. Core가 xocrange-core-20261206-54bb7b2 이상"
+            ],
+            [
+              "소요 시간",
+              "약 50분"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "요청 세 개는 실습망의 web 서버(10.20.32.80)로만 보낸다. 업무망이나 인터넷의 서버에 보내지 않는다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 219,
+      "title": "센서의 위치",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "센서의 위치"
+        },
+        {
+          "type": "table",
+          "head": [
+            "순서",
+            "장비",
+            "하는 일",
+            "Wazuh에 오는 기록"
+          ],
+          "rows": [
+            [
+              "1",
+              "fw(방화벽)",
+              "연결 허용 · 차단",
+              "110001"
+            ],
+            [
+              "2",
+              "ips(Suricata)",
+              "규칙과 맞는 패킷을 경보하거나 버린다",
+              "110020 · 86601"
+            ],
+            [
+              "3",
+              "web(ModSecurity)",
+              "웹 요청 검사, 경고 또는 403",
+              "110003 · 110020, 119670~119672"
+            ],
+            [
+              "4",
+              "web(Apache)",
+              "요청 처리, 접근 · 오류 로그",
+              "110007 · 110008, 31100번대"
+            ]
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter11/sensors.png",
+          "caption": "도식 11-2. 공격 단말에서 web 서버까지의 센서.",
+          "asset": "5227222704a93f53d7fe77764880721c792799ca72aa46a70666cf6a638a6b99.png"
+        },
+        {
+          "type": "p",
+          "text": "Core는 센서 기록을 xOC 이벤트(110000번대, xoc-c1)와 원본 로그(xoc-native, Wazuh 기본 규칙) 두 가지로 보낸다. 요청 하나에 경보가 여러 건 붙는다."
+        }
+      ]
+    },
+    {
+      "page": 220,
+      "title": "Suricata는 인라인이다",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Suricata는 인라인이다"
+        },
+        {
+          "type": "command",
+          "id": "C11-01",
+          "where": "Core VM · ccc 터미널",
+          "purpose": "ips 컨테이너의 셸로 들어간다.",
+          "text": "sudo docker exec -it \\\n  xoc-core-security-path-ips-1 /bin/bash",
+          "result": "프롬프트가 root@(컨테이너 ID)로 바뀐다."
+        },
+        {
+          "type": "command",
+          "id": "C11-02",
+          "where": "ips 컨테이너 · 셸",
+          "purpose": "Suricata의 버전과 실행 옵션을 본다.",
+          "text": "suricata -V\npgrep -af suricata",
+          "result": "버전과 명령줄 한 줄이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "This is Suricata version 8.0.3 RELEASE\n1 suricata -c /run/xoc-suricata.yaml -q 0 --runmode workers"
+        },
+        {
+          "type": "p",
+          "text": "-q 0은 방화벽이 넘긴 큐의 패킷을 받아 판정한다(IPS). 버린 패킷은 web 서버에 가지 않는다."
+        },
+        {
+          "type": "command",
+          "id": "C11-03",
+          "where": "ips 컨테이너 · 셸",
+          "purpose": "Suricata가 쓰는 규칙을 본다.",
+          "text": "cat /etc/xoc/probe.rules",
+          "result": "설명 한 줄과 drop 규칙 한 줄이 나온다."
+        },
+        {
+          "type": "p",
+          "text": "규칙은 X-Xoc-Probe: ips-block 머리글을 버리는 표식 규칙 하나이다. 일반 공격 규칙은 없다."
+        },
+        {
+          "type": "command",
+          "id": "C11-04",
+          "where": "ips 컨테이너 · 셸",
+          "purpose": "Suricata에 넘기는 흐름 규칙의 수를 센다.",
+          "text": "nft list ruleset 2>/dev/null | grep -c 'queue to 0'",
+          "result": "10이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "10"
+        }
+      ]
+    },
+    {
+      "page": 221,
+      "title": "요청 세 개",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "요청 세 개"
+        },
+        {
+          "type": "box",
+          "kind": "predict",
+          "text": [
+            "정상 · IPS 표식 · SQL 삽입 요청을 보낸다. web 서버의 접근 로그에는 몇 번 남을까?"
+          ],
+          "title": "먼저 예측하기"
+        },
+        {
+          "type": "command",
+          "id": "C11-05",
+          "where": "공격 단말 · student 셸",
+          "purpose": "정상 요청을 보낸다.",
+          "text": "curl -s -o /dev/null -w '%{http_code} %{time_total}\\n' --max-time 5 http://10.20.32.80:8080/",
+          "result": "200이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "200 0.002280"
+        },
+        {
+          "type": "command",
+          "id": "C11-06",
+          "where": "공격 단말 · student 셸",
+          "purpose": "IPS 표식 머리글을 붙여 보낸다.",
+          "text": "curl -s -o /dev/null -w '%{http_code} %{time_total}\\n' --max-time 5 \\\n  -H 'X-Xoc-Probe: ips-block' http://10.20.32.80:8080/",
+          "result": "5초 뒤 000이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "000 5.003122"
+        },
+        {
+          "type": "command",
+          "id": "C11-07",
+          "where": "공격 단말 · student 셸",
+          "purpose": "SQL 삽입 모양의 요청을 보낸다.",
+          "text": "curl -s -o /dev/null -w '%{http_code} %{time_total}\\n' --max-time 5 \\\n  \"http://10.20.32.80:8080/?id=1%27%20OR%20%271%27=%271\"",
+          "result": "403이 나온다."
+        },
+        {
+          "type": "code",
+          "text": "403 0.001816"
+        },
+        {
+          "type": "p",
+          "text": "000은 응답을 받지 못했다는 뜻이고, 403은 web 서버가 받고 거절했다는 뜻이다."
+        }
+      ]
+    }
+  ]
+}
