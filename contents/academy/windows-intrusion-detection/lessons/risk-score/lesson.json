@@ -1,0 +1,254 @@
+{
+  "id": "risk-score",
+  "title": "출발지 점수와 수준 높은 규칙",
+  "source_pages": [
+    245,
+    249
+  ],
+  "slides": [
+    {
+      "page": 245,
+      "title": "출발지 후보 8개",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "출발지 후보 8개"
+        },
+        {
+          "type": "command",
+          "id": "D13-01",
+          "where": "독자 PC · Dev Tools 콘솔",
+          "purpose": "수준 5 이상 경보의 출발지를 센다.",
+          "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } },\n    { \"range\": { \"rule.level\": { \"gte\": 5 } } }\n  ] } },\n  \"aggs\": {\n    \"src\": { \"terms\": { \"field\": \"data.srcip\", \"size\": 10 } }\n  }\n}",
+          "result": "주소 8개가 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter13/devtools-candidates.png",
+          "caption": "화면 13-3. 수준 5 이상 경보의 출발지 8개.",
+          "asset": "59dbba32781feca3ffd57f68ea24ce1f948ecd2da726204b852d9e5c3b3a8460.png"
+        },
+        {
+          "type": "p",
+          "text": "172.18.0.1 576 · 10.20.30.10 113 · 192.168.0.143 108 · 192.0.2.10 18 · 10.20.30.202 17 · 10.20.30.20 2 · 10.20.70.10 1 · 10.20.70.21 1건. 이 단계에서는 누구인지 모르는 것으로 둔다."
+        }
+      ]
+    },
+    {
+      "page": 246,
+      "title": "점수 모형",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "점수 모형"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter13/score.png",
+          "caption": "도식 13-3. 교육용 점수 모형.",
+          "asset": "af0cd58f1129b5db6b022bf1a8586432a80ab3fc28ba024abf991ca8a4c223f0.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "단계",
+            "점수",
+            "판정 기준"
+          ],
+          "rows": [
+            [
+              "공격 시도",
+              "10",
+              "차단(119672 · 110020)이나 공격 패턴 규칙"
+            ],
+            [
+              "인증 시도",
+              "14",
+              "인증 실패 10건 이상 또는 반복 실패 규칙"
+            ],
+            [
+              "접근",
+              "30",
+              "인증 성공과 그 뒤로 이어지는 기록"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "head": [
+            "부가 점수",
+            "점수"
+          ],
+          "rows": [
+            [
+              "최대 수준 12+ / 10+ / 7+",
+              "8 / 5 / 3"
+            ],
+            [
+              "수준 5 이상 규칙 종류",
+              "종류당 1, 최대 10"
+            ],
+            [
+              "110020 · 119672 각각 50건 이상",
+              "조건당 3"
+            ],
+            [
+              "업무 외 비율 0.5 이상",
+              "5"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "page": 247,
+      "title": "한 주소의 입력 모으기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "한 주소의 입력 모으기"
+        },
+        {
+          "type": "command",
+          "id": "D13-02",
+          "where": "독자 PC · Dev Tools 콘솔",
+          "purpose": "한 주소의 수준 5 이상 경보를 규칙별로 센다.",
+          "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } },\n    { \"multi_match\": { \"query\": \"10.20.30.202\", \"fields\": [\n        \"data.network.source.ip\", \"data.src_ip\",\n        \"data.srcip\", \"data.transaction.remote_address\",\n        \"data.win.eventdata.ipAddress\" ] } }\n  ] } },\n  \"aggs\": {\n    \"lv5\": {\n      \"filter\": { \"range\": { \"rule.level\": { \"gte\": 5 } } },\n      \"aggs\": {\n        \"max_level\": { \"max\": { \"field\": \"rule.level\" } },\n        \"rules\": {\n          \"terms\": { \"field\": \"rule.id\", \"size\": 20 } } } }\n  }\n}",
+          "result": "lv5 37건, max_level 10, 규칙 9종이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter13/devtools-profile.png",
+          "caption": "화면 13-4. 공격 단말의 수준 5 이상 경보 37건.",
+          "asset": "7b8c0aad62566d583804022aaed5aa2258668bfc954adc8873aac477471013f7.png"
+        },
+        {
+          "type": "p",
+          "text": "lv5 37건, max_level 10, 규칙 9종이다. query의 주소를 바꿔 8개를 모두 센다."
+        }
+      ]
+    },
+    {
+      "page": 248,
+      "title": "점수표와 민감도",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "점수표와 민감도"
+        },
+        {
+          "type": "table",
+          "head": [
+            "주소",
+            "단계",
+            "합계"
+          ],
+          "rows": [
+            [
+              "10.20.30.202",
+              "접근 30",
+              "49"
+            ],
+            [
+              "10.20.70.21",
+              "접근 30",
+              "45"
+            ],
+            [
+              "172.18.0.1",
+              "공격 시도 10",
+              "33"
+            ],
+            [
+              "10.20.30.10",
+              "공격 시도 10",
+              "28"
+            ],
+            [
+              "192.168.0.143",
+              "공격 시도 10",
+              "27"
+            ],
+            [
+              "10.20.30.20",
+              "공격 시도 10",
+              "26"
+            ],
+            [
+              "192.0.2.10",
+              "인증 시도 14",
+              "20"
+            ],
+            [
+              "10.20.70.10",
+              "없음 0",
+              "7"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Windows 주소 필드를 빼면 10.20.70.21이 45 → 7이 된다. 업무 외 항목은 8개 모두에 5점을 줘서 순위를 바꾸지 못한다."
+        }
+      ]
+    },
+    {
+      "page": 249,
+      "title": "수준 12 이상 129건",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "수준 12 이상 129건"
+        },
+        {
+          "type": "command",
+          "id": "D13-03",
+          "where": "독자 PC · Dev Tools 콘솔",
+          "purpose": "수준 12 이상 경보를 규칙과 호스트별로 센다.",
+          "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } },\n    { \"range\": { \"rule.level\": { \"gte\": 12 } } }\n  ] } },\n  \"aggs\": {\n    \"rules\": {\n      \"terms\": { \"field\": \"rule.id\", \"size\": 10 },\n      \"aggs\": {\n        \"host\": { \"terms\": { \"field\": \"agent.name\" } } } }\n  }\n}",
+          "result": "규칙 9종, 129건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter13/devtools-high.png",
+          "caption": "화면 13-5. 수준 12 이상 경보의 규칙과 호스트.",
+          "asset": "196561e55774145f442ad4e7105032b2723e20c1a3f8701a0d2b445ef4b78fdc.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "규칙",
+            "건수",
+            "분류"
+          ],
+          "rows": [
+            [
+              "92058(12)",
+              "56",
+              "매시 계획 작업"
+            ],
+            [
+              "61618(12)",
+              "38",
+              "첫 부팅"
+            ],
+            [
+              "92213(15)",
+              "23",
+              "PowerShell 정책 시험 파일"
+            ],
+            [
+              "60154 · 92057 · 62123",
+              "2 · 2 · 1",
+              "3장 · 5장 · 7장 실습"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "129건 중 공격 단말 기록은 0건이다. 수준이 높은 경보는 먼저 볼 후보이지 증거가 아니다."
+        }
+      ]
+    }
+  ]
+}

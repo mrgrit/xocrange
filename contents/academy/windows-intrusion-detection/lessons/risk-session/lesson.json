@@ -1,0 +1,200 @@
+{
+  "id": "risk-session",
+  "title": "세션 연결과 근거 등급",
+  "source_pages": [
+    241,
+    244
+  ],
+  "slides": [
+    {
+      "page": 241,
+      "title": "13장에서 하는 일",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "13장에서 하는 일"
+        },
+        {
+          "type": "p",
+          "text": "시간상 가까운 기록이 같은 사람의 행동인지, 여러 출발지 중 어디부터 볼지를 정한다. 2장 터널 시간대의 기록을 근거 등급으로 나누고, 출발지 8개에 점수를 매기고, 실습 기록을 정답으로 열어 오류를 센다."
+        },
+        {
+          "type": "list",
+          "style": "number",
+          "items": [
+            "기록을 직접 · 연결 · 후보 · 미귀속으로 나눈다.",
+            "사건 시각과 수집 시각을 구분한다.",
+            "교육용 점수 모형으로 조사 순서를 정한다.",
+            "수준 제곱 합으로 시간 지표를 만든다.",
+            "TP · FP · FN · TN과 정밀도 · 재현율을 계산한다."
+          ]
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter13/roadmap.png",
+          "caption": "도식 13-1. 13장 학습 순서.",
+          "asset": "72bf341c408ab00be621ee717ffc7ddbe39866b5464cbd95090e2a016d0aa21e.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "내용"
+          ],
+          "rows": [
+            [
+              "실행 위치",
+              "독자 PC의 Discover와 Dev Tools 콘솔"
+            ],
+            [
+              "선행 조건",
+              "12장 완료. 1~11장 실습의 경보가 Core에 남아 있다. Core가 xocrange-core-20261207-cdfae45 이상"
+            ],
+            [
+              "소요 시간",
+              "약 60분"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "읽기만 한다. 점수는 조사 순서를 정하는 교육용 모형이다. 차단 · 규칙 변경의 기준으로 바로 쓰지 않는다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 242,
+      "title": "2장 시간대의 기록 51건",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "2장 시간대의 기록 51건"
+        },
+        {
+          "type": "p",
+          "text": "기간 2026-12-06 17:00 ~ 18:10(KST), 정렬은 시각 오름차순이다."
+        },
+        {
+          "type": "command",
+          "id": "Q13-01",
+          "where": "독자 PC · Discover",
+          "purpose": "두 호스트의 기록을 시각 순서로 본다.",
+          "text": "agent.name:(\"office-pc01\" or \"office-win01\")",
+          "result": "51건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter13/discover-timeline.png",
+          "caption": "화면 13-1. 2장 시간대의 office-pc01 · office-win01 기록 51건.",
+          "asset": "90849049f19ecd3c129891379217f11c801efd7813b204cd2a0796171ca6ad56.png"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter13/grades.png",
+          "caption": "도식 13-2. 근거 등급.",
+          "asset": "8a444f6e67c3744b98fa9875d24a3dc61b9dacd02e1c8ca050a8720cc61f49b0.png"
+        }
+      ]
+    },
+    {
+      "page": 243,
+      "title": "근거 등급으로 나누기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "근거 등급으로 나누기"
+        },
+        {
+          "type": "table",
+          "head": [
+            "시각(KST)",
+            "기록",
+            "등급"
+          ],
+          "rows": [
+            [
+              "17:10:18",
+              "5715 student, 출발지 10.20.30.21(웹 터미널)",
+              "후보 → 붙이지 않음"
+            ],
+            [
+              "17:14:02",
+              "5715 student, 출발지 10.20.30.202",
+              "직접"
+            ],
+            [
+              "17:15 ~ 17:17",
+              "4625 · 4740, attacker, 10.20.70.21",
+              "연결"
+            ],
+            [
+              "17:42:14",
+              "5715 재접속 10.20.30.202",
+              "직접"
+            ],
+            [
+              "17:46:29",
+              "4738 victim 계정 변경",
+              "미귀속(관리자 암호 재지정)"
+            ],
+            [
+              "17:47",
+              "4624 유형 3 · 10, 10.20.70.21",
+              "연결"
+            ],
+            [
+              "17:49:40",
+              "net accounts /lockout…:10",
+              "미귀속(원상복구)"
+            ],
+            [
+              "17:05 · 18:05",
+              "92058 sdbinst(수준 12), 매시",
+              "무관"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "같은 계정이라도 출발지가 다르면 다른 접속이다. 시간상 가깝다는 이유로 관리자 작업을 공격 단말에 붙이지 않는다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 244,
+      "title": "사건 시각과 수집 시각",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "사건 시각과 수집 시각"
+        },
+        {
+          "type": "command",
+          "id": "Q13-02",
+          "where": "독자 PC · Discover",
+          "purpose": "URL too long 경보를 찾는다.",
+          "text": "rule.id:31115",
+          "result": "1건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter13/discover-collect.png",
+          "caption": "화면 13-2. 31115의 timestamp와 원문 시각.",
+          "asset": "20ec2b78c5136970b49b5811d49c966b32c302409afc77f5bf4fa45d0ab71427.png"
+        },
+        {
+          "type": "p",
+          "text": "timestamp는 12-05 21:19(KST), 원문 Apache 시각은 11-27 22:26(KST)이다. 8일 앞선 요청을 12-05에 읽었다. 시간선에는 두 시각을 함께 적고, 순서는 원문 시각으로 정한다."
+        }
+      ]
+    }
+  ]
+}

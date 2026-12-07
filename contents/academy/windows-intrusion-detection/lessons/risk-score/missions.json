@@ -1,0 +1,37 @@
+[
+  {
+    "id": "risk-score-table",
+    "title": "출발지 점수표",
+    "instruction": "D13-01로 후보를 만들고 D13-02의 주소를 바꿔 각 주소의 단계 · 최대 수준 · 규칙 종류 · 차단 건수 · 업무 외 비율을 적으세요. 합계를 계산하고, 필드 범위를 바꾸면 어떤 주소의 점수가 달라지는지 쓰세요.",
+    "source_pages": [
+      245,
+      246,
+      247,
+      248
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "점수표"
+  },
+  {
+    "id": "risk-score-high",
+    "title": "수준 높은 규칙 분류",
+    "instruction": "D13-03 결과의 규칙마다 원문 · 호스트 · 실습 기록을 대조해 시스템 · 실습 · 공격으로 분류하세요.",
+    "source_pages": [
+      249
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "규칙 분류"
+  }
+]

@@ -1,0 +1,35 @@
+[
+  {
+    "id": "risk-session-grades",
+    "title": "근거 등급 표",
+    "instruction": "Q13-01로 2장 시간대의 기록을 시각 순서로 보세요. 각 기록을 직접 · 연결 · 후보 · 미귀속 · 무관으로 나누고, 등급마다 근거(출발지 · 계정 · 이름 · 실습 기록)를 한 줄씩 적으세요.",
+    "source_pages": [
+      242,
+      243
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "근거 등급 표"
+  },
+  {
+    "id": "risk-session-time",
+    "title": "두 시각 비교",
+    "instruction": "Q13-02 결과의 timestamp와 full_log의 시각을 적고 차이를 계산하세요. 시간선에 어느 시각을 쓰는지 쓰세요.",
+    "source_pages": [
+      244
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "두 시각"
+  }
+]

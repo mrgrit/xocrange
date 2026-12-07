@@ -1,0 +1,218 @@
+{
+  "id": "risk-eval",
+  "title": "시간 지표와 라벨 평가",
+  "source_pages": [
+    250,
+    253
+  ],
+  "slides": [
+    {
+      "page": 250,
+      "title": "수준 제곱 합 상위 시간",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "수준 제곱 합 상위 시간"
+        },
+        {
+          "type": "command",
+          "id": "D13-04",
+          "where": "독자 PC · Dev Tools 콘솔",
+          "purpose": "1시간 묶음마다 수준 제곱 합을 구하고 상위 5개를 본다.",
+          "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } },\n    { \"range\": { \"rule.level\": { \"gte\": 5 } } }\n  ] } },\n  \"aggs\": {\n    \"hours\": {\n      \"date_histogram\": { \"field\": \"timestamp\",\n        \"fixed_interval\": \"1h\", \"time_zone\": \"Asia/Seoul\" },\n      \"aggs\": {\n        \"risk\": { \"sum\": { \"script\": {\n          \"source\": \"def v = doc['rule.level'].value; v * v\"\n        } } },\n        \"top\": { \"bucket_sort\": {\n          \"sort\": [ { \"risk\": { \"order\": \"desc\" } } ],\n          \"size\": 5 } } } }\n  }\n}",
+          "result": "묶음 5개가 risk 순서로 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter13/devtools-risk.png",
+          "caption": "화면 13-6. 수준 제곱 합 상위 5개 시간.",
+          "asset": "b9ac8cd4fe18498b4117a1d3468b4f5aec8a5815704af25f227d8667c517fbe3.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "시간(KST)",
+            "문서",
+            "수준 제곱 합"
+          ],
+          "rows": [
+            [
+              "12-05(토) 20시",
+              "493",
+              "29,247"
+            ],
+            [
+              "12-05(토) 21시",
+              "398",
+              "25,261"
+            ],
+            [
+              "12-07(월) 03시",
+              "312",
+              "19,227"
+            ],
+            [
+              "12-05(토) 19시",
+              "180",
+              "16,272"
+            ],
+            [
+              "12-07(월) 21시",
+              "242",
+              "13,152"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "bucket_sort를 쓰면 시간 순서와 빈 시간이 사라진다. 순위표로만 읽는다."
+        }
+      ]
+    },
+    {
+      "page": 251,
+      "title": "가장 높은 시간의 구성",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "가장 높은 시간의 구성"
+        },
+        {
+          "type": "command",
+          "id": "D13-05",
+          "where": "독자 PC · Dev Tools 콘솔",
+          "purpose": "12-05 20시의 수준 5 이상 문서를 규칙별로 센다.",
+          "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-12-05T20:00:00+09:00\",\n        \"lt\": \"2026-12-05T21:00:00+09:00\" } } },\n    { \"range\": { \"rule.level\": { \"gte\": 5 } } }\n  ] } },\n  \"aggs\": {\n    \"risk\": { \"sum\": { \"script\": {\n      \"source\": \"def v = doc['rule.level'].value; v * v\"\n    } } },\n    \"rules\": {\n      \"terms\": { \"field\": \"rule.id\", \"size\": 6 },\n      \"aggs\": {\n        \"host\": { \"terms\": { \"field\": \"agent.name\" } } } }\n  }\n}",
+          "result": "risk 29,247과 규칙 6개가 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter13/devtools-top-hour.png",
+          "caption": "화면 13-7. 12-05 20시의 구성 규칙.",
+          "asset": "ac53f5043cf72b7aac9e35e0b6d6e3ee5724f86e612efefe2f0afe69e6ab85ec.png"
+        },
+        {
+          "type": "p",
+          "text": "19007 349건(CIS 벤치마크) · 92205 33 · 61618 30 · 80710 24. office-win01의 첫 부팅과 SCA이다. 2장 터널 시간(12-06 17시)은 1,544로 상위 5개에 들지 못한다."
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "공격 단말의 첫 관찰은 12-06 15:39이다. 기준 기간 중 닷새를 수집하지 않아 신규 주소 판정은 보류한다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 252,
+      "title": "정답 라벨과 평가",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "정답 라벨과 평가"
+        },
+        {
+          "type": "table",
+          "head": [
+            "주소",
+            "정체",
+            "라벨"
+          ],
+          "rows": [
+            [
+              "10.20.30.202",
+              "공격 단말",
+              "양성"
+            ],
+            [
+              "10.20.70.21",
+              "office-pc01(터널 출구)",
+              "양성"
+            ],
+            [
+              "172.18.0.1",
+              "Core 내부",
+              "음성"
+            ],
+            [
+              "10.20.30.10 · 10.20.30.20",
+              "Core 통제 점검",
+              "음성"
+            ],
+            [
+              "192.0.2.10",
+              "Core 설치 점검",
+              "음성"
+            ],
+            [
+              "192.168.0.143",
+              "관리 PC",
+              "음성"
+            ],
+            [
+              "10.20.70.10",
+              "office-win01",
+              "음성"
+            ]
+          ]
+        },
+        {
+          "type": "table",
+          "head": [
+            "조건",
+            "TP · FP · FN · TN",
+            "정밀도 · 재현율"
+          ],
+          "rows": [
+            [
+              "다섯 필드, 기준 40",
+              "2 · 0 · 0 · 6",
+              "1.00 · 1.00"
+            ],
+            [
+              "네 필드, 기준 40",
+              "1 · 0 · 1 · 6",
+              "1.00 · 0.50"
+            ],
+            [
+              "다섯 필드, 기준 25",
+              "2 · 4 · 0 · 2",
+              "0.33 · 1.00"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "기준 40은 정답을 본 뒤 고른 값이다. 같은 자료로 정하고 평가하면 결과가 부풀려진다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    },
+    {
+      "page": 253,
+      "title": "13장 정리",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "13장 정리"
+        },
+        {
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "시간상 가까움은 후보까지다. 출발지 · 세션 · 계정 · 이름이 이어져야 연결이다.",
+            "timestamp는 경보를 만든 시각이다. 원문 시각과 함께 적는다.",
+            "점수는 조사 순서를 정하는 도구이다. 입력 필드와 변별력 없는 특징을 적는다.",
+            "수준이 높은 경보와 위험 점수가 높은 시간은 먼저 볼 곳이지 증거가 아니다.",
+            "기준값을 정답을 본 뒤 고르면 평가가 부풀려진다."
+          ]
+        }
+      ]
+    }
+  ]
+}

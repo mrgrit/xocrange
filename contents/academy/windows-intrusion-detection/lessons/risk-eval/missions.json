@@ -1,0 +1,36 @@
+[
+  {
+    "id": "risk-eval-hours",
+    "title": "시간 지표와 원인",
+    "instruction": "D13-04의 상위 5개 시간과 D13-05의 구성 규칙을 적으세요. 각 시간의 원인을 적고, 2장 실습 시간의 값과 비교하세요.",
+    "source_pages": [
+      250,
+      251
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "시간 지표"
+  },
+  {
+    "id": "risk-eval-labels",
+    "title": "라벨 평가와 보고서",
+    "instruction": "점수표에 라벨을 붙여 TP · FP · FN · TN과 정밀도 · 재현율을 계산하세요. 오탐 · 미탐의 원인과 다음 확인 행동, 기준값을 어떻게 정했는지를 보고서 표에 적으세요.",
+    "source_pages": [
+      252,
+      253
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "평가와 보고서"
+  }
+]
