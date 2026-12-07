@@ -52,6 +52,7 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 
 | 릴리스 | 커밋 | 직전 릴리스 뒤 달라진 것 | 공개 | 설치 확인 |
 |---|---|---|---|---|
+| `xocrange-core-20261207-619ddfd` | `619ddfd` | 아카데미 강좌 `windows-intrusion-detection` 0.11.0: 2권 11장 3차시 추가(218~229쪽, 미션 5개, 원고 `37b47b1`). `ddc6b75`의 네트워크 시뮬레이터 새 판도 들어 있다. 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 38,808,589바이트, SHA-256 `86e911fec146ac994295528f7316f887d97c9707e6699017406a84d208d6f3e0`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록). 시뮬레이터 화면은 이 설치본에서 따로 확인하지 않았다 |
 | `xocrange-core-20261207-ddc6b75` | `ddc6b75` | 네트워크 시뮬레이터 새 판(원본 `1c8bcf2`): 실습 160개, 무선·IP 전화기·방화벽 장비, 시뮬레이션 모드([ADR 0018](../adr/0018-network-simulator.md)). `54bb7b2`까지의 2권 강좌도 들어 있다. 단위 테스트 728 통과 | **아니오 — 설치 확인 전** (개발 VM `dist/`, 37,183,982바이트, SHA-256 `892285ddf19fa83cfc1ce78518a30b1ef0991bd440ae23527ff8cc92e32944c2`) | **실패, 아직 확인 안 됨.** 시험용 미니 PC 2호에서 2026-12-07 업데이트가 SIEM 확인 단계에서 실패해 자동 복원됐다(아래 "2026-12-07 업데이트 실패"). 릴리스 내용의 결함이 아니라 그 PC의 SIEM 저장소가 가득 차 있었기 때문이다. 다시 설치해 확인하기 전에는 표준으로 쓰지 않는다 |
 | `xocrange-core-20261206-d10e5a1` | `d10e5a1` | 아카데미 강좌 `windows-intrusion-detection` 0.4.0: 2권 4장 4차시 추가(99~119쪽, 미션 8개, 원고 `4a48a90`). 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 28,384,915바이트, SHA-256 `6b9afd0e733700351a356a3bcb51b0eedc345e0caf199559b812fc84f56b19ea`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261206-983c959` | `983c959` | 아카데미 강좌 `windows-intrusion-detection` 0.5.0: 2권 5장 4차시 추가(120~140쪽, 미션 8개, 원고 `eb87a7f`). 단위·브라우저 테스트는 실행하지 않고 올렸다 | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 30,247,606바이트, SHA-256 `c60d4a294c620097654559769b69180466a074d829a9ec986dd1a68e5ca795d2`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
@@ -68,13 +69,13 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 | `xocrange-core-20261205-6625b74` | `6625b74` | 독자용 릴리스 파일 첫 배포. Windows 실습 PC(ADR 0021), Windows 시계 수정. **터미널 기록 교차 확인(`1255571`)과 릴리스 이름 표시는 들어 있지 않다** | 예 (2026-12-06) | 소유자 시험 Core에서 업데이트 통과([RELEASE-FILES.md](RELEASE-FILES.md)) |
 | `v0.1.0`(태그, 릴리스 파일 아님) | `v0.1.0` | 첫 Community 공개(2026-11-15, [RELEASE-NOTES.md](../../RELEASE-NOTES.md)) | 저장소 태그 | [RC-FINAL-2026-11-15.md](RC-FINAL-2026-11-15.md) |
 
-## 설치 현황 (2026-12-07 확인, 소유자 시험 Core는 54bb7b2 설치 뒤)
+## 설치 현황 (2026-12-07 확인, 소유자 시험 Core는 619ddfd 설치 뒤)
 
 | 설치본 | 상태 | 표준과의 차이 |
 |---|---|---|
 | 수업용 미니 PC 1호 | 릴리스 `xocrange-core-20261206-1cfe155` | 없음 |
 | 시험용 미니 PC 2호 | 릴리스 `xocrange-core-20261206-1cfe155` | 없음 |
-| 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261206-54bb7b2` | 없음 |
+| 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261207-619ddfd` | 없음 |
 | 개발 VM의 Core | 2026-11-21 설치본(소유자 결정으로 더 올리지 않음) | 그 뒤의 모든 변경 없음 |
 
 이 표는 확인한 날의 기록이다. 지금 상태는 각 설치본의 `sudo xoc --version`으로 본다.
@@ -105,6 +106,7 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 - 2026-12-07 소유자 시험 Core(192.168.0.37, 릴리스 b295564): `d88013b` 릴리스 파일 → `sha256sum -c` `OK`, `sudo xoc update --source` → `status: installed`. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-d88013b)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 3개 Active. 설치본 `course.json` 0.8.0 · 29차시 · 강의 페이지 188. 5~8장 차시를 브라우저로 넘기는 확인은 소유자 재로그인 뒤에 한다.
 - 2026-12-07 소유자 시험 Core(192.168.0.37, 릴리스 d88013b): `e35bea5` 릴리스 파일 → `sha256sum -c` `OK`, `sudo xoc update --source` → `status: installed`(EXIT 0). `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-e35bea5)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 3개 Active. 설치본 `course.json` 0.9.0 · 32차시 · 강의 페이지 202. 5~9장 차시를 브라우저로 넘기는 확인은 소유자 재로그인 뒤에 한다.
 - 2026-12-07 소유자 시험 Core(192.168.0.37, 릴리스 e35bea5): `54bb7b2` 릴리스 파일 → `sha256sum -c` `OK`, `sudo xoc update --source` → EXIT 0. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261206-54bb7b2)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 3개 Active. 설치본 `course.json` 0.10.0 · 35차시 · 강의 페이지 217. 5~10장 차시를 브라우저로 넘기는 확인은 소유자 재로그인 뒤에 한다.
+- 2026-12-07 소유자 시험 Core(192.168.0.37, 릴리스 54bb7b2): `619ddfd` 릴리스 파일 → `sha256sum -c` `OK`, `sudo xoc update --source` → EXIT 0. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261207-619ddfd)`. 서비스 3개 active, 멈춘 컨테이너 0, 에이전트 3개 Active. 설치본 `course.json` 0.11.0 · 38차시 · 강의 페이지 229. `ddc6b75`의 시뮬레이터가 든 릴리스가 SIEM 확인 단계를 통과한 첫 설치이다. 5~11장 차시를 브라우저로 넘기는 확인은 소유자 재로그인 뒤에 한다.
 
 ### 확인하지 않은 것
 
