@@ -1,0 +1,20 @@
+[
+  {
+    "id": "long-scope-count",
+    "title": "기간 · 모집단 · 한 주소",
+    "instruction": "자기 실습망에서 기간을 정하고 전체 건수와 날짜별 건수를 적으세요. 경보가 0건인 날이 있으면 이유를 쓰세요. Q12-01과 D12-02의 건수를 붙이고 두 값이 같은지 확인하세요.",
+    "source_pages": [
+      231,
+      232,
+      233
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "output",
+    "response_label": "기간과 건수"
+  }
+]

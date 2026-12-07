@@ -1,0 +1,139 @@
+{
+  "title": "12.3  주소가 없는 기록으로 피벗",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "152건에는 Windows 기록이 없다. 그런데 2장에서 공격 단말은 Windows에 원격 데스크톱 암호를 넣었다. Windows가 본 주소는 공격 단말이 아니라 터널 출구 office-pc01(10.20.70.21)이었다. 주소 하나로는 이 기록에 닿지 않는다. 주소가 바뀌는 곳에서 다른 값으로 다음 기록을 찾는다. 이것이 피벗이다."
+    },
+    {
+      "type": "p",
+      "text": "첫 단계는 공격 단말이 들어간 곳이다. 152건 중 office-pc01의 기록만 남긴다."
+    },
+    {
+      "type": "command",
+      "id": "Q12-02",
+      "where": "독자 PC · Discover",
+      "text": "agent.name:\"office-pc01\" and data.srcip:\"10.20.30.202\"",
+      "purpose": "office-pc01이 본 공격 단말의 기록을 찾는다.",
+      "syntax": "and는 두 조건이 모두 맞아야 고른다.",
+      "result": "14건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter12/discover-pc01.png",
+      "caption": "화면 12-5. office-pc01의 공격 단말 기록 14건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "71f500a202ee5bdca758a6c2973578cfcd5fccf62a7cf2143d42c978939df624.png"
+    },
+    {
+      "type": "p",
+      "text": "위의 10건은 10장의 무차별 대입(5710 · 5712, 사용자 book2_nouser)이다. 아래로 내리면 12-06 17:14와 17:42에 5715가 있다. sshd: authentication success. data.dstuser는 student이다. 원문은 다음과 같다."
+    },
+    {
+      "type": "code",
+      "text": "Accepted password for student from 10.20.30.202 port 51290 ssh2"
+    },
+    {
+      "type": "p",
+      "text": "공격 단말이 student 계정으로 office-pc01에 SSH 접속했다. 2장의 터널이다. 이제 터널 출구 주소로 Windows 기록을 찾는다. Windows 기록의 주소 필드는 data.win.eventdata.ipAddress이다."
+    },
+    {
+      "type": "command",
+      "id": "Q12-03",
+      "where": "독자 PC · Discover",
+      "text": "data.win.eventdata.ipAddress:\"10.20.70.21\"",
+      "purpose": "터널 출구 주소로 Windows 기록을 찾는다.",
+      "syntax": "Windows 보안 이벤트의 IpAddress 값이다. 앞의 네 필드에는 없다.",
+      "result": "14건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter12/discover-win.png",
+      "caption": "화면 12-6. 터널 출구 주소의 Windows 기록 14건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "263e3d2dc9c4eaa83b00f966d24aae510733f6b726965745508b0210efc0004f.png"
+    },
+    {
+      "type": "p",
+      "text": "17:15 ~ 17:47 사이 14건이다. 5715 다음 1분 뒤부터 시작한다. 13건의 workstationName이 attacker, 1건(17:47:27, 유형 10)이 OFFICE-WIN01이다. 대상 계정은 victim 11건, 없는 계정 3건이다. 2장의 실습과 맞다."
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter12/pivot.png",
+      "caption": "도식 12-2. 공격 단말에서 Windows 기록까지의 피벗.",
+      "width_mm": 127,
+      "asset": "382d27dbaf1fbf5650766c011523c15953287b165e1113045caf24b75abeb02c.png"
+    },
+    {
+      "type": "table",
+      "head": [
+        "단계",
+        "찾은 값",
+        "다음에 쓴 값",
+        "근거"
+      ],
+      "rows": [
+        [
+          "1",
+          "10.20.30.202(네 필드) 152건",
+          "agent.name office-pc01",
+          "같은 출발지"
+        ],
+        [
+          "2",
+          "5715 student 17:14",
+          "10.20.70.21(터널 출구)",
+          "시각 · 계정"
+        ],
+        [
+          "3",
+          "ipAddress 10.20.70.21 14건",
+          "workstationName attacker",
+          "17:15부터 시작"
+        ],
+        [
+          "4",
+          "attacker 13건(4625 12 · 4624 1)",
+          "—",
+          "2장 실습 기록"
+        ]
+      ],
+      "widths": [
+        12,
+        45,
+        38,
+        32
+      ]
+    },
+    {
+      "type": "box",
+      "kind": "blind",
+      "text": [
+        "주소로 찾은 152건이 공격 단말의 전부가 아니다. 터널 · 프록시 · NAT를 지나면 주소가 바뀐다. 바뀐 주소로 다시 찾을 때는 시각과 계정이 앞 단계와 맞는지 확인한다. 같은 주소의 다른 사용자 기록을 섞지 않기 위해서이다."
+      ],
+      "title": "보이지 않는 것"
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "5715가 보이지 않으면 결과를 아래로 내린다. 14건 중 아래쪽 4건이 12-06의 기록이다. Windows 기록이 0건이면 2장 실습을 하지 않은 것이다. 그때는 표의 1단계까지만 한다."
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter12.json",
+    "section_index": 3,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "12.3"
+    ]
+  }
+}

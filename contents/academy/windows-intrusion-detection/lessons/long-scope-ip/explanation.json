@@ -1,0 +1,260 @@
+{
+  "title": "12장  장기 로그의 피벗과 집계 외",
+  "kind": "body",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "지금까지는 실습 직후의 몇 분을 봤다. 실제 조사는 며칠 · 몇 주의 기록에서 시작한다. 경보는 수백만 건이고, 한 출발지의 흔적은 그 안에 흩어져 있다."
+    },
+    {
+      "type": "p",
+      "text": "이 장은 Core에 쌓인 열흘치 경보에서 공격 단말 한 대의 기록을 찾는다. 주소로 찾고, 주소가 바뀌는 곳에서는 계정과 이름으로 다음 기록을 찾는다(피벗). 그리고 Dev Tools로 그 기록을 규칙과 시간별로 센다(집계)."
+    },
+    {
+      "type": "h",
+      "text": "학습 목표"
+    },
+    {
+      "type": "list",
+      "items": [
+        "조사 기간과 전체 건수(모집단)를 먼저 고정한다.",
+        "한 주소를 센서별 네 필드로 찾고 Discover와 Dev Tools의 건수를 맞춘다.",
+        "주소가 바뀌는 곳에서 계정 · 시각 · 이름으로 피벗한다.",
+        "terms · cardinality · date_histogram의 결과와 한계(size, sum_other_doc_count)를 읽는다.",
+        "시간대(Asia/Seoul)를 정해 시간 분포와 간격을 계산한다."
+      ],
+      "keep": false
+    },
+    {
+      "type": "image",
+      "path": "assets/figures/rev02/chapter12/roadmap.png",
+      "caption": "도식 12-1. 12장 학습 순서.",
+      "width_mm": 127,
+      "asset": "0b975bcbd93e3e075b024b9618e2b7ad595fc76f8d0be6dcf2ff4e8d0d0af040.png"
+    },
+    {
+      "type": "h",
+      "text": "준비와 완료 기준"
+    },
+    {
+      "type": "table",
+      "head": [
+        "항목",
+        "내용"
+      ],
+      "rows": [
+        [
+          "실행 위치",
+          "독자 PC의 Discover와 Dev Tools 콘솔(Wazuh Dashboard)"
+        ],
+        [
+          "선행 조건",
+          "11장을 마쳤다. 1~11장 실습의 경보가 Core에 남아 있다. Core가 xocrange-core-20261207-619ddfd 이상이다."
+        ],
+        [
+          "소요 시간",
+          "약 50분"
+        ],
+        [
+          "완료 기준",
+          "12.6의 점검표를 모두 확인한다."
+        ],
+        [
+          "결과가 다를 때",
+          "각 절의 \"결과가 다를 때\"와 부록 B를 따른다."
+        ]
+      ],
+      "widths": [
+        29,
+        98
+      ]
+    },
+    {
+      "type": "box",
+      "kind": "field",
+      "text": [
+        "이 장은 읽기만 한다. Dev Tools의 요청은 모두 GET이다. PUT · POST · DELETE 요청은 인덱스와 설정을 바꿀 수 있으니 보내지 않는다."
+      ],
+      "title": "현장 메모"
+    },
+    {
+      "type": "h",
+      "text": "12.1  기간과 모집단"
+    },
+    {
+      "type": "p",
+      "text": "집계는 \"어떤 문서를 셌는가\"가 정해져야 의미가 있다. 먼저 기간을 고정하고 그 기간의 전체 건수를 적는다. 이 장의 기간은 2026-11-28 00:00 ~ 2026-12-07 22:00(KST)이다. Discover의 시간 선택에서 Absolute로 시작과 끝을 넣는다."
+    },
+    {
+      "type": "p",
+      "text": "검색창은 비운다. 검색 조건이 없으면 시간 범위 안의 모든 문서를 고른다. 열 목록에 agent.name, rule.id, rule.description을 더한다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter12/discover-all.png",
+      "caption": "화면 12-1. 열흘 기간의 전체 경보 2,684,294건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "919b347d453e705bf73f72cc3db1ba817729b4b3030cb99e8ab5e09792174617.png"
+    },
+    {
+      "type": "p",
+      "text": "막대를 보면 11-30 ~ 12-04에 경보가 없다. 그 기간에 Core가 꺼져 있었다. 경보가 없는 날은 일이 없었던 날이 아니라 수집하지 않은 날이다. 10장에서 본 수집 장애와 같다. 날짜별 건수는 다음과 같다."
+    },
+    {
+      "type": "table",
+      "head": [
+        "날짜(KST)",
+        "경보",
+        "비고"
+      ],
+      "rows": [
+        [
+          "11-28 · 11-29",
+          "20,756 · 39,807",
+          "Core 설치 직후"
+        ],
+        [
+          "11-30 ~ 12-04",
+          "0",
+          "Core 꺼짐(수집 없음)"
+        ],
+        [
+          "12-05",
+          "307,512",
+          "2권 실습 준비"
+        ],
+        [
+          "12-06 · 12-07",
+          "1,156,659 · 1,159,560",
+          "1~11장 실습"
+        ]
+      ],
+      "widths": [
+        30,
+        45,
+        52
+      ]
+    },
+    {
+      "type": "p",
+      "text": "건수의 99.9%는 xoc-manager(Core가 보낸 센서 기록)이다. office-win01은 2,413건, office-pc01은 64건이다. 모집단이 크고 한쪽으로 치우쳐 있다. 이 사실을 적어 두어야 뒤의 비율을 바르게 읽는다."
+    },
+    {
+      "type": "p",
+      "text": "다음은 Dev Tools이다. 메뉴에서 Management → Dev Tools를 연다. 왼쪽 창에 요청을 쓰고 ▷(Send request)를 누르면 오른쪽 창에 응답이 나온다. 집계 전에 필드의 자료형을 확인한다."
+    },
+    {
+      "type": "command",
+      "id": "D12-01",
+      "where": "독자 PC · Dev Tools 콘솔",
+      "text": "GET wazuh-alerts-*/_field_caps?fields=timestamp,rule.level,data.srcip",
+      "purpose": "세 필드의 자료형을 본다.",
+      "syntax": "_field_caps는 필드가 어떤 자료형이며 검색 · 집계가 되는지 알려 준다. fields=에 쉼표로 필드를 나열한다.",
+      "result": "timestamp는 date, rule.level은 long, data.srcip는 keyword이다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter12/devtools-fieldcaps.png",
+      "caption": "화면 12-2. _field_caps 응답.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "f1a3ba52561d68e589e6322c44372fc8651407b966f8c4b4a102395895277275.png"
+    },
+    {
+      "type": "p",
+      "text": "indices에 인덱스 세 개(wazuh-alerts-4.x-2026.12.05 · 06 · 07)가 있다. 11-28 · 11-29의 경보도 12.05 인덱스에 들어 있다. 인덱스 이름의 날짜는 색인한 날이지 경보 시각이 아니다. 기간은 인덱스 이름이 아니라 timestamp로 정한다."
+    },
+    {
+      "type": "p",
+      "text": "keyword는 값 전체를 하나로 비교하는 문자열이고, 집계(aggregatable: true)가 된다. 주소 필드가 keyword이니 \"10.20.30.202\"와 정확히 같은 값만 찾는다. 10.20.30.20은 맞지 않는다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "건수가 다르면 시간 범위를 먼저 본다. Discover의 시간은 브라우저 시간대(KST)로 보인다. Dev Tools 요청의 시각은 +09:00을 붙여 같은 기간으로 맞춘다. 실습을 더 한 뒤라면 12-07의 건수가 늘어난다."
+    },
+    {
+      "type": "h",
+      "text": "12.2  한 주소를 열흘치에서 찾기"
+    },
+    {
+      "type": "box",
+      "kind": "predict",
+      "text": [
+        "공격 단말(10.20.30.202)은 1~11장에서 무엇을 했는가? 열흘치 경보에서 찾으면 몇 건일까?"
+      ],
+      "title": "먼저 예측하기"
+    },
+    {
+      "type": "p",
+      "text": "11장에서 본 대로 출발지 주소의 필드 이름은 센서마다 다르다. 네 필드를 or로 묶어 Discover에서 찾는다."
+    },
+    {
+      "type": "command",
+      "id": "Q12-01",
+      "where": "독자 PC · Discover",
+      "text": "data.network.source.ip:\"10.20.30.202\" or data.src_ip:\"10.20.30.202\" or\n  data.srcip:\"10.20.30.202\" or data.transaction.remote_address:\"10.20.30.202\"",
+      "purpose": "공격 단말 주소가 들어간 경보를 모두 찾는다.",
+      "syntax": "11장 Q11-01과 같은 검색이다. 기간만 열흘로 넓혔다.",
+      "result": "152건이 나온다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter12/discover-ip.png",
+      "caption": "화면 12-3. 공격 단말 주소의 경보 152건.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "5f81b2e11baeb8a629dc5eb54332fc17295dccc91b39fc01bf079ebb4204577f.png"
+    },
+    {
+      "type": "p",
+      "text": "막대는 12-06과 12-07에만 있다. 2,684,294건 중 152건, 0.006%이다. 전체를 훑어서는 찾을 수 없는 양이다. 같은 검색을 Dev Tools로 보낸다."
+    },
+    {
+      "type": "command",
+      "id": "D12-02",
+      "where": "독자 PC · Dev Tools 콘솔",
+      "text": "GET wazuh-alerts-*/_count\n{\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } },\n    { \"multi_match\": { \"query\": \"10.20.30.202\", \"fields\": [\n        \"data.network.source.ip\", \"data.src_ip\",\n        \"data.srcip\", \"data.transaction.remote_address\" ] } }\n  ] } }\n}",
+      "purpose": "같은 조건의 건수만 센다.",
+      "syntax": "_count는 문서를 돌려주지 않고 건수만 센다. bool.filter 안의 조건은 모두 맞아야 한다. range는 기간, multi_match는 한 값을 여러 필드에서 찾는다.",
+      "result": "count가 152이다."
+    },
+    {
+      "type": "image",
+      "path": "assets/screens/rev02/chapter12/devtools-count.png",
+      "caption": "화면 12-4. _count 응답 152.",
+      "width_mm": 127,
+      "role": "screenshot",
+      "asset": "302e20ce5aa66c195ec3b2d9297debb706d93f4044e62a5d70594472a7082555.png"
+    },
+    {
+      "type": "p",
+      "text": "Discover와 Dev Tools의 건수가 같다. 두 도구가 같은 문서를 보고 있다는 확인이다. 건수가 다르면 기간이나 필드 이름이 다른 것이다. 집계를 하기 전에 이 확인부터 한다."
+    },
+    {
+      "type": "h",
+      "text": "결과가 다를 때"
+    },
+    {
+      "type": "p",
+      "text": "_count가 0이면 multi_match의 fields 철자를 본다. \"lt\"를 \"lte\"로 쓰면 22:00:00.000의 경보가 하나 더 들어갈 수 있다. 이 장은 끝 시각을 넣지 않는다(lt)."
+    }
+  ],
+  "break": false,
+  "level": "section",
+  "source": {
+    "file": "volume02-chapter12.json",
+    "section_index": 0,
+    "revision": "REV02",
+    "mapping_status": "reviewed",
+    "sections": [
+      "12장",
+      "12.1",
+      "12.2"
+    ]
+  }
+}

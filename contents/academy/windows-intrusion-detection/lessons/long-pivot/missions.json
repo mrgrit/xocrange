@@ -1,0 +1,19 @@
+[
+  {
+    "id": "long-pivot-chain",
+    "title": "피벗 표 만들기",
+    "instruction": "Q12-02와 Q12-03의 건수, 5715의 시각과 계정을 적으세요. 공격 단말에서 Windows 기록까지 단계 · 찾은 값 · 다음에 쓴 값 · 근거를 표로 채우세요.",
+    "source_pages": [
+      234,
+      235
+    ],
+    "required_fields": [
+      "input",
+      "output_or_screenshot",
+      "interpretation"
+    ],
+    "evaluation": "self-record",
+    "response_field": "interpretation",
+    "response_label": "피벗 표"
+  }
+]

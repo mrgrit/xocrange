@@ -2,11 +2,11 @@
   "schema_version": "xoc.content-source/0.1.0",
   "approved_slide_range": [
     1,
-    229
+    240
   ],
   "slides_source": "manuscript REV02에서 줄여 쓴 강의 페이지(contents/scripts/book2_chapterNN.py)",
   "manuscript_repository": "https://github.com/mrgrit/hack_ir_with_wazuh_book_2",
-  "manuscript_commit": "37b47b168c8f7e8271d1a5307f30d38a693710f6",
+  "manuscript_commit": "0b909dcbac9016760383631cf0fe16bb86f4cb87",
   "manuscript_directory": "manuscript/REV02",
   "lessons": [
     {
@@ -678,6 +678,59 @@
           "11.5",
           "11.6",
           "11장 정리"
+        ]
+      }
+    },
+    {
+      "lesson_id": "long-scope-ip",
+      "slides": [
+        230,
+        233
+      ],
+      "explanation": {
+        "file": "volume02-chapter12.json",
+        "section_index": 0,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "12장",
+          "12.1",
+          "12.2"
+        ]
+      }
+    },
+    {
+      "lesson_id": "long-pivot",
+      "slides": [
+        234,
+        235
+      ],
+      "explanation": {
+        "file": "volume02-chapter12.json",
+        "section_index": 3,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "12.3"
+        ]
+      }
+    },
+    {
+      "lesson_id": "long-aggs",
+      "slides": [
+        236,
+        240
+      ],
+      "explanation": {
+        "file": "volume02-chapter12.json",
+        "section_index": 4,
+        "revision": "REV02",
+        "mapping_status": "reviewed",
+        "sections": [
+          "12.4",
+          "12.5",
+          "12.6",
+          "12장 정리"
         ]
       }
     }

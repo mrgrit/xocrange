@@ -1,0 +1,123 @@
+{
+  "id": "long-pivot",
+  "title": "주소가 없는 기록으로 피벗",
+  "source_pages": [
+    234,
+    235
+  ],
+  "slides": [
+    {
+      "page": 234,
+      "title": "office-pc01로 들어간 기록",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "office-pc01로 들어간 기록"
+        },
+        {
+          "type": "p",
+          "text": "152건에는 Windows 기록이 없다. 2장에서 Windows가 본 주소는 터널 출구 office-pc01(10.20.70.21)이었다."
+        },
+        {
+          "type": "command",
+          "id": "Q12-02",
+          "where": "독자 PC · Discover",
+          "purpose": "office-pc01이 본 공격 단말의 기록을 찾는다.",
+          "text": "agent.name:\"office-pc01\" and data.srcip:\"10.20.30.202\"",
+          "result": "14건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter12/discover-pc01.png",
+          "caption": "화면 12-5. office-pc01의 공격 단말 기록 14건.",
+          "asset": "71f500a202ee5bdca758a6c2973578cfcd5fccf62a7cf2143d42c978939df624.png"
+        },
+        {
+          "type": "code",
+          "text": "Accepted password for student from 10.20.30.202 port 51290 ssh2"
+        },
+        {
+          "type": "p",
+          "text": "12-06 17:14의 5715이다. 공격 단말이 student 계정으로 SSH 접속했다. 2장의 터널이다."
+        }
+      ]
+    },
+    {
+      "page": 235,
+      "title": "터널 출구 주소로 Windows 찾기",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "터널 출구 주소로 Windows 찾기"
+        },
+        {
+          "type": "command",
+          "id": "Q12-03",
+          "where": "독자 PC · Discover",
+          "purpose": "터널 출구 주소로 Windows 기록을 찾는다.",
+          "text": "data.win.eventdata.ipAddress:\"10.20.70.21\"",
+          "result": "14건이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter12/discover-win.png",
+          "caption": "화면 12-6. 터널 출구 주소의 Windows 기록 14건.",
+          "asset": "263e3d2dc9c4eaa83b00f966d24aae510733f6b726965745508b0210efc0004f.png"
+        },
+        {
+          "type": "p",
+          "text": "17:15 ~ 17:47 사이 14건이다. 13건의 workstationName이 attacker이다."
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter12/pivot.png",
+          "caption": "도식 12-2. 공격 단말에서 Windows 기록까지의 피벗.",
+          "asset": "382d27dbaf1fbf5650766c011523c15953287b165e1113045caf24b75abeb02c.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "단계",
+            "찾은 값",
+            "다음에 쓴 값",
+            "근거"
+          ],
+          "rows": [
+            [
+              "1",
+              "10.20.30.202 152건",
+              "agent.name office-pc01",
+              "같은 출발지"
+            ],
+            [
+              "2",
+              "5715 student 17:14",
+              "10.20.70.21",
+              "시각 · 계정"
+            ],
+            [
+              "3",
+              "ipAddress 10.20.70.21 14건",
+              "workstationName attacker",
+              "17:15부터"
+            ],
+            [
+              "4",
+              "attacker 13건",
+              "—",
+              "2장 실습 기록"
+            ]
+          ]
+        },
+        {
+          "type": "box",
+          "kind": "blind",
+          "text": [
+            "주소로 찾은 기록이 전부가 아니다. 터널 · 프록시 · NAT를 지나면 주소가 바뀐다. 바뀐 주소로 찾을 때는 시각과 계정이 앞 단계와 맞는지 확인한다."
+          ],
+          "title": "보이지 않는 것"
+        }
+      ]
+    }
+  ]
+}

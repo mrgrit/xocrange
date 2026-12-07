@@ -1,0 +1,241 @@
+{
+  "id": "long-aggs",
+  "title": "Dev Tools로 세고 시간으로 나누기",
+  "source_pages": [
+    236,
+    240
+  ],
+  "slides": [
+    {
+      "page": 236,
+      "title": "terms와 cardinality",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "terms와 cardinality"
+        },
+        {
+          "type": "image",
+          "path": "assets/figures/rev02/chapter12/aggs.png",
+          "caption": "도식 12-3. 필터와 집계.",
+          "asset": "3aa18ae52fac3f86bb678d1ffdc5ad46879c8aebf71b2602bb2d43f64d112063.png"
+        },
+        {
+          "type": "command",
+          "id": "D12-03",
+          "where": "독자 PC · Dev Tools 콘솔",
+          "purpose": "공격 단말 기록을 규칙별로 세고 규칙 종류의 수를 센다.",
+          "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } },\n    { \"multi_match\": { \"query\": \"10.20.30.202\", \"fields\": [\n        \"data.network.source.ip\", \"data.src_ip\",\n        \"data.srcip\", \"data.transaction.remote_address\" ] } }\n  ] } },\n  \"aggs\": {\n    \"rules\": { \"terms\": { \"field\": \"rule.id\", \"size\": 10 } },\n    \"rule_count\": { \"cardinality\": { \"field\": \"rule.id\" } }\n  }\n}",
+          "result": "규칙 10개의 건수와 rule_count 17이 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter12/devtools-terms.png",
+          "caption": "화면 12-7. terms · cardinality 응답.",
+          "asset": "6531e7a2e39c852b9cb7305f2902bfbace7d25e55b3540a0cb5ea9cd54825fa7.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "응답 값",
+            "값",
+            "뜻"
+          ],
+          "rows": [
+            [
+              "buckets",
+              "110001 53 · 110005 21 · …",
+              "상위 10개 규칙"
+            ],
+            [
+              "sum_other_doc_count",
+              "10",
+              "상위 10개에 들지 못한 문서 수"
+            ],
+            [
+              "rule_count",
+              "17",
+              "규칙 종류의 수(근삿값)"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "나머지 7종 10건에 5712(수준 10)와 5715(로그인 성공)가 있다. 상위 10개만 보면 가장 중요한 두 규칙을 놓친다."
+        }
+      ]
+    },
+    {
+      "page": 237,
+      "title": "모집단 전체의 terms",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "모집단 전체의 terms"
+        },
+        {
+          "type": "command",
+          "id": "D12-04",
+          "where": "독자 PC · Dev Tools 콘솔",
+          "purpose": "기간 전체의 상위 규칙 다섯 개를 본다.",
+          "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"track_total_hits\": true,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } }\n  ] } },\n  \"aggs\": {\n    \"rules\": { \"terms\": { \"field\": \"rule.id\", \"size\": 5 } }\n  }\n}",
+          "result": "total 2,684,294와 규칙 다섯 개가 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter12/devtools-all-terms.png",
+          "caption": "화면 12-8. 기간 전체의 terms 응답.",
+          "asset": "aad32a6a7ad78c8305d556ac961cba72639150ce78f82c6862fdd9b96fce2054.png"
+        },
+        {
+          "type": "p",
+          "text": "상위 다섯 규칙이 2,067,377건, sum_other_doc_count 616,917, doc_count_error_upper_bound 340이다. 샤드별 상위 값을 합치기 때문에 최대 340건까지 적게 셌을 수 있다. 모두 수준 3의 Core 내부 동작이다."
+        },
+        {
+          "type": "box",
+          "kind": "field",
+          "text": [
+            "\"track_total_hits\": true가 없으면 hits.total은 10000에서 멈추고 relation이 gte가 된다."
+          ],
+          "title": "현장 메모"
+        }
+      ]
+    },
+    {
+      "page": 238,
+      "title": "1시간 묶음",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "1시간 묶음"
+        },
+        {
+          "type": "command",
+          "id": "D12-05",
+          "where": "독자 PC · Dev Tools 콘솔",
+          "purpose": "공격 단말 기록을 1시간씩 센다.",
+          "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 0,\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } },\n    { \"multi_match\": { \"query\": \"10.20.30.202\", \"fields\": [\n        \"data.network.source.ip\", \"data.src_ip\",\n        \"data.srcip\", \"data.transaction.remote_address\" ] } }\n  ] } },\n  \"aggs\": {\n    \"hours\": { \"date_histogram\": { \"field\": \"timestamp\",\n      \"fixed_interval\": \"1h\", \"time_zone\": \"Asia/Seoul\",\n      \"min_doc_count\": 1 } }\n  }\n}",
+          "result": "묶음 네 개가 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter12/devtools-hours.png",
+          "caption": "화면 12-9. 1시간 묶음 응답.",
+          "asset": "285e2d6cf3273ecaf38d743935cc6c4e35a7b81a3f5c57dc1900badbe30c9d78.png"
+        },
+        {
+          "type": "table",
+          "head": [
+            "묶음(KST)",
+            "건수",
+            "실습"
+          ],
+          "rows": [
+            [
+              "12-06(일) 15시",
+              "6",
+              "WAF 차단(실습 준비)"
+            ],
+            [
+              "12-06(일) 17시",
+              "10",
+              "2장 터널"
+            ],
+            [
+              "12-07(월) 05시",
+              "60",
+              "10장 무차별 대입"
+            ],
+            [
+              "12-07(월) 21시",
+              "76",
+              "11장 요청 세 개"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "업무 외(주말, 평일 09시 이전 · 18시 이후)는 152/152이다. time_zone을 빼면 UTC로 묶여 요일이 바뀔 수 있다."
+        }
+      ]
+    },
+    {
+      "page": 239,
+      "title": "무차별 대입의 간격",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "무차별 대입의 간격"
+        },
+        {
+          "type": "command",
+          "id": "D12-06",
+          "where": "독자 PC · Dev Tools 콘솔",
+          "purpose": "5710 · 5712 문서를 시각 순서로 본다.",
+          "text": "GET wazuh-alerts-*/_search\n{\n  \"size\": 20,\n  \"sort\": [ { \"timestamp\": \"asc\" } ],\n  \"_source\": [ \"timestamp\", \"rule.id\", \"data.srcuser\" ],\n  \"query\": { \"bool\": { \"filter\": [\n    { \"range\": { \"timestamp\": {\n        \"gte\": \"2026-11-28T00:00:00+09:00\",\n        \"lt\": \"2026-12-07T22:00:00+09:00\" } } },\n    { \"multi_match\": { \"query\": \"10.20.30.202\", \"fields\": [\n        \"data.network.source.ip\", \"data.src_ip\",\n        \"data.srcip\", \"data.transaction.remote_address\" ] } },\n    { \"terms\": { \"rule.id\": [ \"5710\", \"5712\" ] } }\n  ] } }\n}",
+          "result": "10건이 시각 순서로 나온다."
+        },
+        {
+          "type": "image",
+          "path": "assets/screens/rev02/chapter12/devtools-brute.png",
+          "caption": "화면 12-10. 5710 · 5712 문서 응답.",
+          "asset": "16512ad504b0ca346fab9bc805dc911144444894cdd2d2e3661ce3693c7ff3d8.png"
+        },
+        {
+          "type": "p",
+          "text": "05:41:48 ~ 05:42:06(KST), 18초 동안 10건, 간격은 0 · 2 · 4초이다. 간격은 반복의 실마리이지 도구나 의도의 증거가 아니다."
+        }
+      ]
+    },
+    {
+      "page": 240,
+      "title": "12장 정리",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "12장 정리"
+        },
+        {
+          "type": "table",
+          "head": [
+            "항목",
+            "내용"
+          ],
+          "rows": [
+            [
+              "기간",
+              "2026-11-28 00:00 ~ 12-07 22:00(KST), 11-30 ~ 12-04 수집 없음"
+            ],
+            [
+              "모집단",
+              "2,684,294건, 규칙 132종, 에이전트 3"
+            ],
+            [
+              "결과",
+              "152건, 규칙 17종, 수준 10 한 건(5712)"
+            ],
+            [
+              "피벗",
+              "student(5715) → 10.20.70.21 → attacker 13건"
+            ],
+            [
+              "누락",
+              "terms size 10의 나머지 10건, Core 꺼진 5일"
+            ]
+          ]
+        },
+        {
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "집계 전에 기간과 모집단을 고정한다.",
+            "같은 조건을 Discover와 _count로 세어 맞춘다.",
+            "주소가 바뀌는 곳에서는 계정 · 시각 · 이름으로 피벗한다.",
+            "sum_other_doc_count와 doc_count_error_upper_bound를 함께 적는다.",
+            "시간 집계는 time_zone을 정한다."
+          ]
+        }
+      ]
+    }
+  ]
+}
