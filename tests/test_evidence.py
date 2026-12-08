@@ -136,6 +136,19 @@ def test_unsafe_queries_are_rejected_before_evaluation(sources, check):
         evaluate(sources, query(check))
 
 
+def test_every_query_closes_the_store_it_opened(sources):
+    """The service runs for weeks: a query must not keep the store (and its -wal file) open. Before the fix each query
+    kept two descriptors, and after about 510 queries accept() failed with EMFILE and the module's socket went quiet."""
+    opened = lambda: sum(1 for fd in os.listdir('/proc/self/fd')
+                         if os.path.realpath(f'/proc/self/fd/{fd}').startswith(str(sources.store)))
+    ask = lambda: evaluate(sources, query({'type': 'c1_event', 'target': 'siem', 'params': {'producer': 'suricata'}}))
+    ask()                       # SQLite may keep one closed descriptor for reuse while this process also writes the store
+    after_one = opened()
+    for _ in range(25):
+        ask()
+    assert opened() == after_one
+
+
 def test_missing_store_is_reported(tmp_path):
     with pytest.raises(XocError):
         evaluate(Sources(tmp_path / 'none.sqlite3'), query({'type': 'wazuh_alert', 'target': 'siem', 'params': {'rule_id': '1'}}))

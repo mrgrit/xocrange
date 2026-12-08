@@ -6,6 +6,7 @@ allowed locations) and returns facts with evidence references. It never scores.
 """
 from __future__ import annotations
 
+import contextlib
 from datetime import datetime, timedelta, timezone
 import hashlib
 import html
@@ -136,10 +137,18 @@ class Sources:
         self.processes = processes or (lambda service: [])  # service -> process names
         self.now = now or (lambda: datetime.now(timezone.utc))
 
+    @contextlib.contextmanager
     def database(self):
+        """One read-only connection for one query, closed afterwards. sqlite3's own `with connect(...)` only ends a
+        transaction and leaves the file open: the service then lost two descriptors per query until accept() hit the
+        1024 limit and the module's socket stopped answering (192.168.16.52, 2026-12-04, about 17 hours after a start)."""
         if not self.store.is_file():
             raise XocError('evidence_unavailable', 'The SIEM evidence store is not available.')
-        return sqlite3.connect(f'file:{self.store}?mode=ro', uri=True, timeout=10)
+        db = sqlite3.connect(f'file:{self.store}?mode=ro', uri=True, timeout=10)
+        try:
+            yield db
+        finally:
+            db.close()
 
 
 class Evaluator:
@@ -637,7 +646,9 @@ def handle(connection, module, uid, sources):
 def serve():
     """Serve every entitled module's socket until stopped (systemd: xocrange-evidence)."""
     import socket
+    import sys
     import threading
+    import time
     _, engine, result = _installed()
     modules = evidence_modules(result)
     if not modules:
@@ -667,8 +678,17 @@ def serve():
 
     def accept(module, uid, listener):
         while True:
-            connection, _ = listener.accept()
-            threading.Thread(target=handle, args=(connection, module, uid, sources), daemon=True).start()
+            try:
+                connection, _ = listener.accept()
+            except OSError as exc:              # e.g. EMFILE: wait and accept again instead of losing the socket for good
+                print(f'evidence: {module}: accept failed: {exc}', file=sys.stderr, flush=True)
+                time.sleep(1)
+                continue
+            try:
+                threading.Thread(target=handle, args=(connection, module, uid, sources), daemon=True).start()
+            except RuntimeError as exc:         # no thread could be started: refuse this one connection, keep serving
+                print(f'evidence: {module}: {exc}', file=sys.stderr, flush=True)
+                connection.close()
 
     threads = [threading.Thread(target=accept, args=item, daemon=True) for item in listeners]
     for thread in threads:
