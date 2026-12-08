@@ -322,7 +322,7 @@ def test_evidence_service_is_stopped_backed_up_restored_and_resumed(monkeypatch)
 
 def test_update_is_refused_when_its_rollback_would_not_fit(tmp_path):
     backups = tmp_path/'backups'
-    assert ops.rollback_room(backups) == {'status': 'unknown'}           # first update: nothing to estimate from
+    assert ops.rollback_room(backups, current=lambda: None) == {'status': 'unknown'}   # first install: nothing to estimate from
     for name, expanded in (('before-install-20261119T000000-1', 10), ('before-install-20261120T000000-2', 1024**3)):
         (backups/name).mkdir(parents=True)
         (backups/name/'manifest.json').write_text(json.dumps({'files': {
@@ -334,4 +334,15 @@ def test_update_is_refused_when_its_rollback_would_not_fit(tmp_path):
         ops.rollback_room(backups, free=needed - 1)
     assert error.value.code == 'update_space' and 'failed-state' in str(error.value)
     (backups/'before-install-20261120T000000-2'/'manifest.json').write_text('{}')
-    assert ops.rollback_room(backups) == {'status': 'unknown'}
+    assert ops.rollback_room(backups, current=lambda: None) == {'status': 'unknown'}
+
+
+def test_without_a_checkpoint_the_installation_is_measured_instead_of_waved_through(tmp_path):
+    """The only checkpoint was removed to make room (test Core, 2026-12-08): the check must still say no."""
+    backups = tmp_path/'backups'
+    size = 15 * 1024**3
+    needed = int(size + size * 2.2 + 4 * 1024**3)                       # stored taken as large as the data
+    assert ops.rollback_room(backups, free=needed, current=lambda: size) == {'status': 'ok', 'needed_bytes': needed, 'free_bytes': needed}
+    with pytest.raises(XocError) as error:
+        ops.rollback_room(backups, free=needed - 1, current=lambda: size)
+    assert error.value.code == 'update_space'

@@ -357,24 +357,41 @@ def create(output, *, portable=True, keep_stopped=False):
     return {'status':'complete', 'path':str(output), 'archives':len(metadata['files']), 'bytes':sum(v['bytes'] for v in metadata['files'].values()), 'portable':portable}
 
 
-def rollback_room(backups=None, free=None):
+def installed_size():
+    """Bytes a checkpoint of the installation as it is now would pack (images left out), or None before the first install."""
+    try:
+        state = installed()
+    except (OSError, ValueError, KeyError, XocError):
+        return None
+    return sum(size_of(p) for p in paths(state, volume_paths()).values() if p.exists())
+
+
+def rollback_room(backups=None, free=None, current=installed_size):
     """Refuse an update whose rollback could not run.
 
     A failed update is undone by restoring its checkpoint, which needs free space for the
     checkpoint itself and for staging the restore (see restore()). Found too late, the
     appliance is left stopped and waiting for manual recovery. The newest earlier checkpoint
-    tells how large this one will be; without one there is nothing to estimate from."""
+    tells how large this one will be. Without one (it was removed, or it cannot be read) the
+    installation is measured as it is now and the stored size is taken as large as the data:
+    on 2026-12-08 the test Core's only checkpoint had been removed to make room, the check
+    answered "unknown", and the failed update could not roll back (restore_space)."""
     base = Path(backups) if backups else STATE/'backups'
     earlier = sorted((p for p in base.glob('before-install-*') if (p/'manifest.json').is_file() and not p.is_symlink()),
                      key=lambda p: p.name) if base.is_dir() else []
-    if not earlier:
-        return {'status': 'unknown'}
-    try:
-        files = json.loads((earlier[-1]/'manifest.json').read_text())['files']
-        expanded = sum(i['expanded_bytes'] for n, i in files.items() if n != 'images.tar')
-        stored = sum(i['bytes'] for n, i in files.items() if n != 'images.tar')
-    except (OSError, ValueError, KeyError, TypeError):
-        return {'status': 'unknown'}
+    expanded = stored = None
+    if earlier:
+        try:
+            files = json.loads((earlier[-1]/'manifest.json').read_text())['files']
+            expanded = sum(i['expanded_bytes'] for n, i in files.items() if n != 'images.tar')
+            stored = sum(i['bytes'] for n, i in files.items() if n != 'images.tar')
+        except (OSError, ValueError, KeyError, TypeError):
+            expanded = stored = None
+    if expanded is None:
+        measured = current() if current else None
+        if measured is None:
+            return {'status': 'unknown'}                 # first install: nothing installed to measure
+        expanded = stored = measured
     needed = int(stored + expanded * 2.2 + 4*1024**3)
     available = shutil.disk_usage(base).free if free is None else free
     if available < needed:
