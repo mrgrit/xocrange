@@ -52,6 +52,7 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 
 | 릴리스 | 커밋 | 직전 릴리스 뒤 달라진 것 | 공개 | 설치 확인 |
 |---|---|---|---|---|
+| `xocrange-core-20261208-40bd8b6` | `40bd8b6` | 근거 서비스 수정: 질문마다 SIEM 파일 핸들 2개를 닫지 않아 약 510번째 질문 뒤 그 모듈의 소켓이 멈추던 것(채점 모듈이 있는 모든 Core에 해당). 단위·계약 테스트 729 통과 | **아니오 — 소유자가 올릴 차례** (개발 VM `dist/`, 42,620,371바이트, SHA-256 `58632e00cb4d304b6f33465f1401e1382e89283349332793e3129a559b43c8dd`) | 시험용 미니 PC 3호(192.168.12.112)에서 릴리스 파일로 업데이트 통과(2026-12-08, exit 0, 아래 검증 기록) |
 | `xocrange-core-20261207-3e3b5aa` | `3e3b5aa` | 아카데미 강좌 `windows-intrusion-detection` 0.14.0: 2권 부록 2차시 추가(254~262쪽, 미션 4개, 원고 `6f2f6c4`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django · Node 없음) | 예 (2026-12-08, [core-20261207-3e3b5aa](https://github.com/mrgrit/hack_ir_release/releases/tag/core-20261207-3e3b5aa), 내려받아 SHA-256 일치 확인, 42,619,991바이트, SHA-256 `ffd72c19ad93375ff3f1a81b23f7e7b2566471586ea6ae72a1eee3d109bf66aa`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(2026-12-08, EXIT 0, 강좌 0.14.0 · 46차시 · 262쪽 확인) |
 | `xocrange-core-20261207-b4928f3` | `b4928f3` | 아카데미 강좌 `windows-intrusion-detection` 0.13.0: 2권 13장 3차시 추가(241~253쪽, 미션 6개, 원고 `124b940`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django · Node 없음) | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 42,185,693바이트, SHA-256 `84fe37fb9c386f2e67b8cfcddc16346cb4b11c434bd16549ed91e7289db68252`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
 | `xocrange-core-20261207-cdfae45` | `cdfae45` | 아카데미 강좌 `windows-intrusion-detection` 0.12.0: 2권 12장 3차시 추가(230~240쪽, 미션 4개, 원고 `0b909dc`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django 없음) | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 40,826,778바이트, SHA-256 `db72b721f70b7b8274ca61ceb3a333028ee51c476302747f8881897d9b761bdc`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
@@ -72,12 +73,13 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 | `xocrange-core-20261205-6625b74` | `6625b74` | 독자용 릴리스 파일 첫 배포. Windows 실습 PC(ADR 0021), Windows 시계 수정. **터미널 기록 교차 확인(`1255571`)과 릴리스 이름 표시는 들어 있지 않다** | 예 (2026-12-06) | 소유자 시험 Core에서 업데이트 통과([RELEASE-FILES.md](RELEASE-FILES.md)) |
 | `v0.1.0`(태그, 릴리스 파일 아님) | `v0.1.0` | 첫 Community 공개(2026-11-15, [RELEASE-NOTES.md](../../RELEASE-NOTES.md)) | 저장소 태그 | [RC-FINAL-2026-11-15.md](RC-FINAL-2026-11-15.md) |
 
-## 설치 현황 (2026-12-08 확인, 소유자 시험 Core는 3e3b5aa 설치 뒤)
+## 설치 현황 (2026-12-08 확인)
 
 | 설치본 | 상태 | 표준과의 차이 |
 |---|---|---|
 | 수업용 미니 PC 1호 | 릴리스 `xocrange-core-20261206-1cfe155` | 없음 |
 | 시험용 미니 PC 2호(모든 옵션을 먼저 갖추는 표준 장비 — 소유자 2026-12-08) | 릴리스 `xocrange-core-20261207-3e3b5aa`(2026-12-08 설치) | 없음 |
+| 시험용 미니 PC 3호(192.168.12.112, Live Fire 모든 옵션, 2026-12-08 새로 설치) | 릴리스 `xocrange-core-20261208-40bd8b6` | 없음 |
 | 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261207-3e3b5aa` | 없음 |
 | 개발 VM의 Core | 2026-11-21 설치본(소유자 결정으로 더 올리지 않음) | 그 뒤의 모든 변경 없음 |
 
@@ -119,6 +121,20 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 - 릴리스 파일로 하는 새 설치(`tar xzf` 뒤 `sudo bash install.sh`)에서 이름이 남는지. 단위 테스트의 `snapshot`으로만 확인했다.
 - `xoc module add`·`upgrade`(소스 없이 현재 설치본을 복사하는 경로)를 거친 뒤에도 이름이 남는지. 단위 테스트(설치본의 복사본이 같은 릴리스)로만 확인했다.
 - 소유자 시험 Core와 그 밖의 설치본의 현재 상태.
+
+## 2026-12-08 시험용 미니 PC 3호 새로 설치, `40bd8b6` 확인
+
+- 장비: 192.168.12.112(호스트 이름 `livefire`, N95 4코어, 14 GB, NVMe 477 GB, Ubuntu 26.04.1). 소유자 요청 "Live Fire 모든 옵션".
+- 릴리스 파일 `xocrange-core-20261207-3e3b5aa`(`sha256sum -c` OK)로 새로 설치: `install.sh --include target-dvwa --include target-juice --livefire 192.168.16.101 --enroll-code … --lab-domain core3.lab`
+  → exit 0. Range Control 수업 "Live Fire 시험 과목"의 1회용 코드(6시간)로 등록, 라이선스 live-fire(모듈 3개, 2027-01-03까지), 범위 `core3-lab`.
+- 모듈 `m15-assessor`, `m15-notes`, `m4-facility`를 시험용 미니 PC 2호와 같은 꾸러미로 하나씩 추가(각 약 5분, 모두 exit 0).
+- 실습 클라우드 `sudo xoc cloud install --package <xocrange_cloud 8b944b6>` → `ready`(`cloud.core3.lab:4567`, kvm, 게스트 이미지 ubuntu·debian).
+  클라우드 점검 `scripts/smoke.py --only s3,lambda,rds-mysql,instance-and-alb`: 3개 통과, `instance-and-alb`는 실패 — 이 점검은 중앙 클라우드
+  서버의 이름 관문(80번)으로 들어가는데 Core 옆 클라우드에는 그 관문이 없다(80번은 Core). 같은 구성을 공인 주소(198.18.0.0/16 경로)로
+  직접 부르면 161초 만에 페이지가 뜨고 대상 `healthy`였다. 점검 스크립트를 Core 옆 클라우드에 맞게 고치는 일은 남았다.
+- 릴리스 `xocrange-core-20261208-40bd8b6`으로 업데이트 → exit 0, `sudo xoc --version` → `release xocrange-core-20261208-40bd8b6`, 서비스·클라우드·SIEM 정상.
+  채점 모듈 컨테이너에서 근거 질문 30개 → 30개 답, 근거 서비스의 열린 파일 4 → 4(고치기 전에는 질문마다 2개씩 늘었다).
+- 정리: 1회용 등록 코드 파일은 설치 뒤 지웠다(코드는 한 번 쓰여 소진). 홈에 점검용 가상환경 `~/smoke-venv`(boto3)와 설치 로그를 남겼다.
 
 ## 2026-12-07 업데이트 실패 (시험용 미니 PC 2호, `ddc6b75`)
 
