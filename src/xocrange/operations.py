@@ -393,7 +393,15 @@ def rollback_room(backups=None, free=None, current=installed_size):
             return {'status': 'unknown'}                 # first install: nothing installed to measure
         expanded = stored = measured
     needed = int(stored + expanded * 2.2 + 4*1024**3)
-    available = shutil.disk_usage(base).free if free is None else free
+    if free is None:
+        # A fresh install has no backups directory until its first checkpoint: measure the
+        # filesystem it will be created on (2026-12-14: the first module add on a new mini PC
+        # stopped here with FileNotFoundError).
+        where = base
+        while not where.exists() and where != where.parent:
+            where = where.parent
+        free = shutil.disk_usage(where).free
+    available = free
     if available < needed:
         raise XocError('update_space', f'An update needs about {needed // 1024**2} MiB free to be able to roll back; '
                        f'{available // 1024**2} MiB is free. Old copies under {STATE}/failed-state are not removed automatically; '

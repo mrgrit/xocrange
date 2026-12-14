@@ -346,3 +346,11 @@ def test_without_a_checkpoint_the_installation_is_measured_instead_of_waved_thro
     with pytest.raises(XocError) as error:
         ops.rollback_room(backups, free=needed - 1, current=lambda: size)
     assert error.value.code == 'update_space'
+
+
+def test_first_update_after_a_fresh_install_has_no_backups_directory_yet(tmp_path):
+    """New mini PC, 2026-12-14: no backups directory and no checkpoint; the check measured a missing path and crashed."""
+    backups = tmp_path/'state'/'backups'
+    assert not backups.parent.exists()
+    result = ops.rollback_room(backups, current=lambda: 1024)
+    assert result['status'] == 'ok' and result['free_bytes'] > 0
