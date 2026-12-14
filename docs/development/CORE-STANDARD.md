@@ -80,6 +80,7 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 | 수업용 미니 PC 1호 | 릴리스 `xocrange-core-20261208-40bd8b6`(2026-12-08 설치, 소유자 "수업은 없어") | 없음 |
 | 시험용 미니 PC 2호(모든 옵션을 먼저 갖추는 표준 장비 — 소유자 2026-12-08) | 릴리스 `xocrange-core-20261208-40bd8b6`(2026-12-08 설치) | 없음 |
 | 시험용 미니 PC 3호(192.168.12.112, Live Fire 모든 옵션, 2026-12-08 새로 설치) | 릴리스 `xocrange-core-20261208-40bd8b6` | 없음 |
+| 미니 PC 4호(192.168.12.113, 호스트 `xoc-jf1`, 2026-12-14 소유자가 새로 설치) | `main` `9a96a86` 소스 설치(소유자가 GitHub에서 받은 폴더, 릴리스 아님 · 소스 설치). Live Fire 등록 `jf1.lab` | 이미지 다운로드 재시도(`4cceb66`) 없음. 폴더는 `4cceb66`으로 갱신해 둠 |
 | 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261207-3e3b5aa` | 근거 서비스 수정(`40bd8b6`) 없음 |
 | 개발 VM의 Core | 2026-11-21 설치본(소유자 결정으로 더 올리지 않음) | 그 뒤의 모든 변경 없음 |
 | Joint Force 시험 Core(192.168.16.52, 시험 대상) | `main` `9733174` 소스 설치(2026-12-08, 릴리스 아님 · 소스 설치) | 릴리스 파일이 아니다. `40bd8b6`과 공간 검사 수정 `585c5fc`가 들어 있다 |
@@ -122,6 +123,18 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 - 릴리스 파일로 하는 새 설치(`tar xzf` 뒤 `sudo bash install.sh`)에서 이름이 남는지. 단위 테스트의 `snapshot`으로만 확인했다.
 - `xoc module add`·`upgrade`(소스 없이 현재 설치본을 복사하는 경로)를 거친 뒤에도 이름이 남는지. 단위 테스트(설치본의 복사본이 같은 릴리스)로만 확인했다.
 - 소유자 시험 Core와 그 밖의 설치본의 현재 상태.
+
+## 2026-12-14 미니 PC 4호(192.168.12.113) 새로 설치, 이미지 다운로드 재시도
+
+- 소유자가 GitHub `main`(`9a96a86`)을 받아 `install.sh --include target-dvwa --include target-juice --enroll-code … --lab-domain dogfight.lab --livefire 192.168.16.101 --trust-vendor-key …`로 설치.
+  `dogfight.lab`은 수업용 미니 PC 1호가 쓰고 있어 거절됐고, 화면에서 `lf1.lab`을 입력해 등록·라이선스 활성화까지 됐다.
+- 이미지 빌드에서 SIEM 관리 서버의 바탕 이미지를 받다가 연결이 끊겨 실패("failed to do request … network is unreachable"). 몇 분 뒤 같은 이미지를 받으니 정상.
+  고침(`4cceb66`): 설치 스크립트가 이미지 받기·빌드가 네트워크 오류로 실패하면 30·60·90초 기다려 최대 세 번 다시 한다(다른 오류는 바로 실패). 단위 테스트 3개, 전체 733 통과.
+- 소유자 요청으로 도메인을 `jf1.lab`으로 바꿨다: `/etc/xocrange/livefire`를 `livefire.lf1-20261214`로 옮겨 두고 같은 명령(`--lab-domain jf1.lab`)으로 다시 설치
+  → exit 0, 같은 등록 코드로 `jf1.lab`(레인지 `jf1-lab`, 수업 "Core 등록 시험") 등록·활성화. Range Control에서 `lf1-lab`을 관리 API로 폐기(감사 기록, 좌석 8/10).
+  확인: 라이선스 live-fire(2027-01-03까지), 서비스 active(근거 서비스는 유료 모듈이 없어 할 일 없이 종료 — 정상), 컨테이너 15개, 웹 302, Sysmon 지연 5초,
+  `/etc/hosts`에서 `lf1.lab`이 빠지고 `jf1.lab`이 들어감, `dvwa.jf1.lab` 응답.
+- 이번 재설치는 재시도가 들어가기 전 코드(`9a96a86`)로 했다: 장비의 폴더가 비공개 저장소라 `git pull`에 로그인이 필요해서다. 설치 뒤 개발 VM에서 만든 git 묶음으로 폴더를 `4cceb66`에 맞춰 두었다.
 
 ## 2026-12-08 시험용 미니 PC 3호 새로 설치, `40bd8b6` 확인
 
