@@ -61,6 +61,29 @@ apt_retry() {
 }
 export -f apt_retry
 
+# A registry download can fail for a moment: on 2026-12-14 a new mini PC lost the connection while it
+# fetched the SIEM manager's base image ("network is unreachable") and the whole install stopped.
+# BuildKit keeps the layers that finished, so a pull or build that failed on the network is retried,
+# with a growing wait. Any other failure (a broken Dockerfile, a refused digest) is not retried.
+registry_retry() {
+    local output attempt rc=1
+    set -o pipefail
+    output=$(mktemp)
+    for ((attempt=1; attempt<=4; attempt++)); do
+        if "$@" 2>&1 | tee "$output"; then
+            rm -f "$output"; return 0
+        else rc=$?; fi
+        if ! grep -Eqi 'network is unreachable|connection reset|connection refused|i/o timeout|tls handshake timeout|unexpected eof|no such host|temporary failure (in name resolution|resolving)|context deadline exceeded|toomanyrequests|too many requests|50[234] (bad gateway|service unavailable|gateway time)|failed to do request|read timed out|request canceled' "$output"; then
+            rm -f "$output"; return "$rc"
+        fi
+        if ((attempt<4)); then
+            printf 'Image download failed on the network; retrying in %s s (retry %s of 3).\n' $((attempt*30)) "$attempt"
+            sleep $((attempt*30))
+        fi
+    done
+    rm -f "$output"; return "$rc"
+}
+
 fail() { printf 'xOC install failed: %s\n' "$*" >&2; exit 2; }
 stage() {
     current_stage=$1; printf '\n[xOC] %s\n' "$current_stage"
@@ -476,8 +499,8 @@ if [[ -f $state/last-install.json ]]; then
     # build has taken its share.
     "$runtime/bin/python" "$release/scripts/appliance-ops.py" room "$state/backups"
     if [[ ! -f $release/.local/plans/$plan_name/images.lock.json ]]; then
-        "${compose[@]}" pull --ignore-buildable
-        "${compose[@]}" build
+        registry_retry "${compose[@]}" pull --ignore-buildable
+        registry_retry "${compose[@]}" build
     fi
     checkpoint=$state/backups/before-install-$run_id
     "$runtime/bin/python" "$release/scripts/appliance-ops.py" checkpoint "$checkpoint"
@@ -500,8 +523,8 @@ stage platform-identities
 systemctl stop xocrange-observer.timer xocrange-observer.service 2>/dev/null || true
 "$runtime/bin/python" "$release/scripts/setup-platform.py" "$release" "$plan_name" "$public_host"
 if [[ ! -f $release/.local/plans/$plan_name/images.lock.json ]]; then
-    "${compose[@]}" pull --ignore-buildable
-    "${compose[@]}" build
+    registry_retry "${compose[@]}" pull --ignore-buildable
+    registry_retry "${compose[@]}" build
     "$runtime/bin/python" "$release/scripts/lock-images.py" "$release/.local/plans/$plan_name"
 fi
 stage start-services
