@@ -28,6 +28,7 @@ async function workspaceView(sequence){
  if(view==='academy'){await Academy.view(sequence);return;}
  const d=await api(view==='noc'?'noc':'registry');if(sequence!==loadSequence)return;workspaceData=d;
  if(view==='module'){const panel=d.panels.find(p=>p.route==='/core/#module/'+tab);d.assets=d.assets.filter(a=>a.component_id===panel.component_id);d.components=d.components.filter(c=>c.id===panel.component_id);$('page-title').textContent=panel.title;if(Facility.owns(d.components[0])){$('page-description').textContent='전력·냉방·소방·출입 설비의 상태를 보고, 훈련과 조치로 대응을 연습합니다.';await Facility.view(sequence);return;}}
+ if(view==='noc'){$('system-view').innerHTML=NocStage.render(d);NocStage.mount();$('sync-status').textContent='화면 갱신 '+date(d.served_at);return;}   // ADR 0024: the live path stage
  let content=workspaceSummary(d)+observationNote(d);
  if(view!=='noc'){
   content+=`<section class="panel"><div class="toolbar"><div class="toolbar-title">작업 공간</div><span class="tag">${esc((d.edition||{}).label||'Community')}${(d.edition||{}).state==='expired'?' · 만료':''}</span></div><div class="launch-grid">${d.panels.filter(p=>p.id!=='portal').map(p=>`<div class="launch-card">${icon(p.id==='noc'?'wave':p.id==='fw'?'shield':'grid')}<div><strong>${esc(p.title)}</strong><small>${esc(p.component_id)}</small></div>${panelLink(p,'열기')}</div>`).join('')}</div></section>`;
@@ -48,4 +49,4 @@ async function libraryView(sequence){
  $('sync-status').textContent='번들 자료 · 평가·진도 기록 없음';
 }
 document.addEventListener('click',e=>{const a=e.target.closest('[data-asset]');if(a&&!a.closest('.fc-root,#dc-stage,.fc-dialog')){selectedAsset=a.dataset.asset;assetDetails();document.querySelectorAll('[data-asset]').forEach(el=>el.classList.toggle('selected',el.dataset.asset===selectedAsset));$('asset-detail')?.scrollIntoView({behavior:'smooth',block:'nearest'});}if(e.target.closest('[data-close-asset]')){selectedAsset=null;assetDetails();}});
-setInterval(()=>{if(session.authenticated&&!session.must_change_password&&['datacenter','portal','noc'].includes(view)&&!document.hidden&&!busy&&!window.DataCenter?.interacting&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)&&!document.querySelector('dialog[open]'))act(load);},15000);
+setInterval(()=>{if(session.authenticated&&!session.must_change_password&&['datacenter','portal'].includes(view)&&!document.hidden&&!busy&&!window.DataCenter?.interacting&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)&&!document.querySelector('dialog[open]'))act(load);},15000);

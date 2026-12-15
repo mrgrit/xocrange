@@ -30,3 +30,17 @@ def test_screens_keep_their_sub_screen_address():
     assert 'function openSub()' in app_js and "'/'+(row?encodeURIComponent(row.id):'new')" in app_js
     assert "addEventListener('close'" in app_js                                                    # closing the dialog drops its part of the address
     assert 'function where()' in dc and 'async function follow(want)' in dc and 'history.replaceState' in dc
+
+
+def test_the_live_screens_are_served_recorded_and_read_only_this_core(app):
+    # ADR 0024: the dark operations look, the "now" strip and the live path stage.
+    manifest = (CONTROL.parent/'component.yaml').read_text()
+    page = app.get('/core/').content.decode()
+    for name in ('live.js', 'noc-stage.js', 'ops.css'):
+        response = app.get('/core/assets/' + name)
+        assert response.status_code == 200 and response.content == (CONTROL/name).read_bytes(), name
+        assert '- control/' + name in manifest and '/core/assets/' + name in page, name
+    live, stage = (CONTROL/'live.js').read_text(), (CONTROL/'noc-stage.js').read_text()
+    assert re.findall(r"fetch\('([^']*)'", live) == ['/core/api/audit']                    # reads the audit list, nothing else
+    assert 'fetch(' not in stage and 'XMLHttpRequest' not in live + stage and 'http' not in stage.replace('https', '')
+    assert page.index('/core/assets/ops.css') > page.index('/core/assets/brand.css')         # the theme comes last

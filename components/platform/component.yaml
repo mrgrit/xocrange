@@ -45,6 +45,9 @@ build_inputs:
 - control/datacenter-workspaces.js
 - control/places.js
 - control/acts.js
+- control/live.js
+- control/noc-stage.js
+- control/ops.css
 - control/facility-catalog.json
 - control/facility.py
 - control/netsim.py
