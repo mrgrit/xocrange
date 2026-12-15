@@ -8,7 +8,7 @@ window.NocStage=(()=>{
  const PATH=[['ingress',null,'진입점','HTTPS 요청을 받아 검사 구간으로 넘깁니다'],['fw','fw','방화벽','주소·포트로 허용과 차단'],['ips','ips','침입 방지','패킷 내용의 공격 서명'],['web','waf','웹 방화벽','웹 요청의 공격 패턴']];
  const ZONE={ext:'외부망',user:'사용자망',pipe:'중계망',dmz:'DMZ',int:'내부망',office:'업무망'};
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let state=null,timer=0,healthAt=0,listener=null;
+ let state=null,timer=0,healthAt=0,listener=null,drawn={packets:0,ticks:0,feed:0};
  const running=a=>a.health?.state==='running';
  function node(a,cls,extra=''){return `<div class="${cls} ${running(a)?'':'down'}" data-asset="${e(a.asset_id)}"><span class="ops-dot"></span><span class="ops-node-name">${e(a.title)}</span><small>${a.zones.map(z=>ZONE[z]||z).join(' · ')}</small>${extra}</div>`;}
  function render(d){
@@ -26,7 +26,7 @@ window.NocStage=(()=>{
    ${s.dev?`<span class="ops-counts" data-counts="${s.dev}"><span class="pass"><b>0</b>통과</span><span class="block"><b>0</b>차단</span><span class="detect"><b>0</b>탐지</span></span><span class="ops-last" data-last="${s.dev}">기록을 읽는 중</span>`:'<span class="ops-counts quiet"><span>요청을 받아 넘김</span></span>'}
   </div>`;
   return `<section class="ops-stage" id="noc-stage">
-   <header class="ops-head"><div><h2>보안 경로</h2><p>밖에서 온 요청은 진입점, 방화벽, 침입 방지, 웹 방화벽을 차례로 지나 실습 대상에 닿습니다. 장비가 기록을 남기면 점이 그 길을 따라 움직입니다.</p></div>
+   <header class="ops-head"><div><p>밖에서 온 요청은 진입점, 방화벽, 침입 방지, 웹 방화벽을 차례로 지나 실습 대상에 닿습니다. 장비가 기록을 남기면 점이 그 길을 따라 움직입니다.</p></div>
     <div class="ops-health ${up===d.assets.length?'':'warn'}"><b>${up}</b><span>/ ${d.assets.length} 실행 중</span></div></header>
    <div class="ops-body">
     <div class="ops-map" id="ops-map">
@@ -60,6 +60,7 @@ window.NocStage=(()=>{
   const start=map.querySelector('.ops-path').getBoundingClientRect().left-box.left,at=center(cp,box).x;
   const end=verdict==='block'?at:Math.min(box.width-20,at+(map.querySelector('.ops-targets').getBoundingClientRect().left-box.left-at)*(verdict==='pass'?.55:1));
   const flash=()=>{cp.classList.remove('hit-pass','hit-block','hit-detect');void cp.offsetWidth;cp.classList.add('hit-'+verdict);};
+  drawn.packets++;
   if(reduce){setTimeout(flash,delay);return;}
   const dot=document.createElement('span');dot.className='ops-packet '+verdict;dot.style.top=y+'px';layer.append(dot);
   const ms=Math.max(700,(end-start)*2.2),f=verdict==='block'?1:Math.min(.92,Math.max(.15,(at-start)/((end-start)||1)));
@@ -95,7 +96,7 @@ window.NocStage=(()=>{
     if(state.first)for(const s of list.filter(s=>s.verdict!=='pass').slice(0,4))fresh.push({tone:s.verdict,text:`${s.verdict==='block'?'차단':'탐지'} · ${s.why}`,where:`${Live.DEVICE[dev]} · ${s.flow}`,at:s.at});
    });
    if(state.first){const recent=(Live.recent()||[]).slice(0,6).map(a=>({tone:a.tone,who:a.actor,text:a.text,where:'작업 기록',at:a.at}));fresh.push(...recent);fresh.sort((a,b)=>new Date(a.at)-new Date(b.at));}
-   feed(fresh);state.first=false;
+   feed(fresh);drawn.feed+=fresh.length;drawn.ticks++;state.first=false;
    if(Date.now()-healthAt>15000){healthAt=Date.now();try{const d=await api('noc');health(d);}catch{}}
   }
   timer=setTimeout(tick,4000);
@@ -110,5 +111,6 @@ window.NocStage=(()=>{
   listener=items=>feed(items.map(a=>({tone:a.tone,who:a.actor,text:a.text,where:'작업 기록',at:a.at,fresh:true})));Live.on(listener);
   tick();
  }
- return {render,mount,stop};
+ // What was drawn, for screen tests: every dot comes from a device log line (JF-DEV-PLAN 7: nothing drawn that is not in a record).
+ return {render,mount,stop,stats:()=>({...drawn})};
 })();

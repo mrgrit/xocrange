@@ -44,6 +44,7 @@ window.Acts=(()=>{
   const h=el.getAttribute('href')||'',m=h.match(/^(?:\/core\/)?#(.+)$/);
   if(m)return scope(el)+'.go.'+m[1].split('/').map(clean).filter(Boolean).join('.');
   if(h.startsWith('/'))return scope(el)+'.link.'+h.split(/[?#]/)[0].split('/').map(clean).filter(Boolean).join('.');
+  try{const u=new URL(h);if(/^https?:$/.test(u.protocol))return scope(el)+'.link.'+clean(u.hostname)+u.pathname.split('/').map(clean).filter(Boolean).map(x=>'.'+x).join('');}catch{}
   return '';
  }
  function name(root=document){

@@ -68,6 +68,7 @@ dialog::backdrop{background:#07050fb0}
 body.ws-split .pane-grid{background:#0c0a14}body.ws-split .pane{background:var(--surface);border-color:var(--line)}
 .pane-bar{background:#1b1528;border-color:var(--line);color:var(--ink-2)}.pane iframe{background:var(--floor)}
 .facility-cluster{background:#1b1628}
+body.academy-view .workspace-main{background:var(--floor)}
 .facility-assets-filter button{background:var(--raised);border-color:var(--line-strong);color:var(--ink-2)}
 .facility-assets-filter button[aria-pressed=true]{background:#7350cf;border-color:#8a68e0;color:#fff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
@@ -195,3 +196,7 @@ body.ws-split .pane-grid{background:#0c0a14}body.ws-split .pane{background:var(-
 @media(max-width:1300px){.ops-body{grid-template-columns:1fr}.ops-feed{border-left:0;border-top:1px solid var(--line)}.ops-feed ol{max-height:260px}}
 @media(max-width:900px){.ops-map{grid-template-columns:1fr;padding:30px 0}.ops-path{grid-auto-flow:row}.ops-wire,.ops-zone{display:none}}
 body.ws-split .ops-body{grid-template-columns:1fr}body.ws-split .ops-feed ol{max-height:200px}
+.ops-feed-item p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.ops-feed-item small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ops-head{align-items:center}.ops-body{min-height:440px}
+.ops-wire{height:3px;box-shadow:0 0 18px #8b6bc999,0 0 2px #fff4}
