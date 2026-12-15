@@ -82,7 +82,7 @@ window.Places=(()=>{
  // What a floor holds. The first screen shows no list: one picks a floor, then finds the function inside it
  // (owner 2026-12-15: the agent clicks a floor and finds the menu there). A floor's label says what is inside.
  function floorItems(floor){return (catalog().find(f=>f.floor===floor)||{items:[]}).items;}
- const hints={'1F':'계정 · 감사 기록 · 라이선스','2F':'보안 장비 · SIEM · 관제','4F':'업무 PC 자리','6F':'강좌 · 실습 도구'};
+ const hints={'1F':'계정 · 감사 기록 · 라이선스','2F':'보안 장비 · SIEM · 관제','4F':'업무용 PC','6F':'강좌 · 실습 도구'};
  function floorHint(floor){const items=floorItems(floor);if(!items.length)return '';return floor==='B1'?items.map(i=>i.title).join(' · '):hints[floor]||'';}
  function buttons(items){return items.map(i=>`<button type="button" class="workspace-link dc-console-link" data-place="${esc(i.id)}" data-act="place.${esc(i.id)}">${esc(i.title)} 열기 ${split()?'▥':'↗'}</button>`).join('');}
  return {catalog,find,forAsset,open,close,floorItems,floorHint,buttons,get split(){return split();},inPane};
