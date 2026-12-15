@@ -60,7 +60,7 @@ window.Places=(()=>{
   const first=document.createElement('section');first.className='pane pane-main';first.dataset.pane='main';g.append(first);first.append(content);
   return g;
  }
- function layout(){const g=grid();if(!g)return;g.dataset.n=String(panes.length+1);document.body.classList.toggle('split',panes.length>0);}
+ function layout(){const g=grid();if(!g)return;g.dataset.n=String(panes.length+1);document.body.classList.toggle('ws-split',panes.length>0);}
  function pane(place){
   const g=grid();if(!g){const w=window.open(address(place),'xoc-'+place.id);if(w)w.opener=null;return;}
   const open=panes.find(p=>p.id===place.id);
