@@ -52,6 +52,7 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 
 | 릴리스 | 커밋 | 직전 릴리스 뒤 달라진 것 | 공개 | 설치 확인 |
 |---|---|---|---|---|
+| `xocrange-core-20261215-71c5a22` | `71c5a22` | 업데이트 공간 검사 수정 2건(`585c5fc` 복구 지점이 없을 때 설치본 크기로 잰다, `43be804` 백업 폴더가 없을 때 멈추던 것), 설치 중 이미지 받기·빌드가 네트워크로 실패하면 다시 시도(`4cceb66`). 단위·계약 테스트 734 통과 | **아니오 — 소유자가 올릴 차례** (개발 VM `dist/`, 42,621,111바이트, SHA-256 `0144fcafc090a1b4b88ea9970cf169854fd2e9d4e7f252ffc877d1497f4eba80`) | 미니 PC 4호(192.168.12.113, Joint Force 공식 장비)에서 소스 설치 `43be804` → 릴리스 파일로 업데이트 통과(2026-12-15, exit 0, 아래 검증 기록) |
 | `xocrange-core-20261208-40bd8b6` | `40bd8b6` | 근거 서비스 수정: 질문마다 SIEM 파일 핸들 2개를 닫지 않아 약 510번째 질문 뒤 그 모듈의 소켓이 멈추던 것(채점 모듈이 있는 모든 Core에 해당). 단위·계약 테스트 729 통과 | **아니오 — 소유자가 올릴 차례** (개발 VM `dist/`, 42,620,371바이트, SHA-256 `58632e00cb4d304b6f33465f1401e1382e89283349332793e3129a559b43c8dd`) | 시험용 미니 PC 3호(192.168.12.112)에서 릴리스 파일로 업데이트 통과(2026-12-08, exit 0, 아래 검증 기록) |
 | `xocrange-core-20261207-3e3b5aa` | `3e3b5aa` | 아카데미 강좌 `windows-intrusion-detection` 0.14.0: 2권 부록 2차시 추가(254~262쪽, 미션 4개, 원고 `6f2f6c4`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django · Node 없음) | 예 (2026-12-08, [core-20261207-3e3b5aa](https://github.com/mrgrit/hack_ir_release/releases/tag/core-20261207-3e3b5aa), 내려받아 SHA-256 일치 확인, 42,619,991바이트, SHA-256 `ffd72c19ad93375ff3f1a81b23f7e7b2566471586ea6ae72a1eee3d109bf66aa`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(2026-12-08, EXIT 0, 강좌 0.14.0 · 46차시 · 262쪽 확인) |
 | `xocrange-core-20261207-b4928f3` | `b4928f3` | 아카데미 강좌 `windows-intrusion-detection` 0.13.0: 2권 13장 3차시 추가(241~253쪽, 미션 6개, 원고 `124b940`). 단위·브라우저 테스트는 실행하지 않고 올렸다(Windows 작업 PC에서 Django · Node 없음) | **아니오 — 소유자가 올릴 차례** (Windows 작업 PC `../xocrange-release-files/`, 42,185,693바이트, SHA-256 `84fe37fb9c386f2e67b8cfcddc16346cb4b11c434bd16549ed91e7289db68252`) | 소유자 시험 Core(192.168.0.37)에서 릴리스 파일로 업데이트 통과(아래 검증 기록) |
@@ -80,7 +81,7 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 | 수업용 미니 PC 1호 | 릴리스 `xocrange-core-20261208-40bd8b6`(2026-12-08 설치, 소유자 "수업은 없어") | 없음 |
 | 시험용 미니 PC 2호(모든 옵션을 먼저 갖추는 표준 장비 — 소유자 2026-12-08) | 릴리스 `xocrange-core-20261208-40bd8b6`(2026-12-08 설치) | 없음 |
 | 시험용 미니 PC 3호(192.168.12.112, Live Fire 모든 옵션, 2026-12-08 새로 설치) | 릴리스 `xocrange-core-20261208-40bd8b6` | 없음 |
-| 미니 PC 4호(192.168.12.113, 호스트 `xoc-jf1`, **Joint Force 공식 장비** — 소유자 2026-12-15) | `main` `43be804` 소스 설치(2026-12-14, 릴리스 아님 · 소스 설치). Live Fire 등록 `jf1.lab`, Joint Force 라이선스, 운영자 모듈 0.1.2 | 릴리스 파일이 아니다. 공식 장비이므로 다음 릴리스 파일로 바꾼다(Joint Force 개발 계획 0단계) |
+| 미니 PC 4호(192.168.12.113, 호스트 `xoc-jf1`, **Joint Force 공식 장비** — 소유자 2026-12-15) | 릴리스 `xocrange-core-20261215-71c5a22`(2026-12-15 설치). Live Fire 등록 `jf1.lab`, Joint Force 라이선스(2027-01-13), 운영자 모듈 0.1.2 | 없음 |
 | 소유자 시험 Core(192.168.0.37) | 릴리스 `xocrange-core-20261207-3e3b5aa` | 근거 서비스 수정(`40bd8b6`) 없음 |
 | 개발 VM의 Core | 2026-11-21 설치본(소유자 결정으로 더 올리지 않음) | 그 뒤의 모든 변경 없음 |
 | Joint Force 시험 Core(192.168.16.52, 시험 대상) | `main` `9733174` 소스 설치(2026-12-08, 릴리스 아님 · 소스 설치) | 릴리스 파일이 아니다. `40bd8b6`과 공간 검사 수정 `585c5fc`가 들어 있다 |
@@ -90,6 +91,8 @@ sudo xoc update --source "$PWD/xocrange-core-<날짜>-<커밋7>" && sudo xoc --v
 ## 검증 기록
 
 ### 실행 검증
+
+- 2026-12-15, 미니 PC 4호(192.168.12.113, Joint Force 공식 장비, `main` `43be804` 소스 설치, 모듈 `m7-operator` 포함 구성요소 18개): 업데이트 전 확인(SIEM 2.6GB/32GB, Sysmon 지연 2초, 로그인한 사람 없음, 진행 중인 업데이트 없음) → 릴리스 파일 `sha256sum -c` → `OK` → `sudo xoc update --source` → exit 0. `sudo xoc --version` → `xoc 0.1.0 (release xocrange-core-20261215-71c5a22)`. 구성요소 18개 그대로, 서비스 4개(Core·수집기·osquery·Joint Force 실행기) active, 컨테이너 17개 모두 실행 중, Core 페이지 200, SIEM `ready`·지연 4초, 라이선스 `joint-force` 유지, 복구 지점 1개(최신). 실패 유닛은 전부터 있던 `systemd-networkd-wait-online` 하나. 개발 VM의 Claude(haiku)가 설치된 도구 서버로 SIEM 질문에 답했다. 화면은 브라우저로 보지 않았다.
 
 - 2026-12-06, 개발 VM(Ubuntu 26.04, zlib 1.3.1): 커밋 `6625b74`로 릴리스 파일을 만들었다. 17,791,354바이트, SHA-256 `f7fe7ea6b577859b1cbf43ce7f8b91bc2dd308289a053e21f12174f608966773`, `source_digest` `b52490c4…`. Windows 작업 PC에서 만들어 공개한 파일과 크기·SHA-256이 같다([RELEASE-FILES.md](RELEASE-FILES.md)에서 미확인으로 남았던 "리눅스에서 만들어도 같은 바이트인가").
 - 단위 테스트: 소스 폴더 설치는 이름 없음, 같은 파일을 릴리스 파일로 설치하면 이름이 남음, 모듈 패키지를 더해도 이름 유지, 파일을 고치면 이름 없음, 맞지 않는 `RELEASE.json`(이름·커밋·해시)은 버림, 업데이트 경로(`copy_source`)도 같음, `xoc --version` 출력, 화면 세션 응답은 로그인한 사람에게만 이름을 줌.
