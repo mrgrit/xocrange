@@ -112,6 +112,15 @@ AGENT_OFFICE = "agent-office"
 AGENT_OFFICE_STATE = ("agent-office-state", "/run/xoc-agent-office")
 AGENT_OFFICE_REQUESTS = ("agent-office-requests", "/run/xoc-agent-office-requests")
 
+# ADR 0028: a commercial module that requires core-account-viewer or core-account-operator gets its own Core account,
+# marked as an agent account. The installer writes the sign-in into a volume only that module mounts (read-only).
+CORE_ACCOUNT = {"core-account-viewer": "viewer", "core-account-operator": "operator"}
+CORE_ACCOUNT_TARGET = "/run/xoc-core-account"
+
+
+def core_account_volume(identifier, role):
+    return f"core-account-{identifier}-{role}"
+
 
 def evidence_volumes(identifier):
     """(volume, mount target) pairs a module receives under ADR-0008."""
@@ -349,6 +358,20 @@ def plan(root: Path, *, preset="bootstrap", include=(), without=(), allow_fixtur
             for name, owner in owners.items():
                 if owner == holders[0]:
                     compose['services'][name].setdefault('volumes', []).append(f'{volume}:{target}{module_mode}')
+    for identifier in selected:
+        manifest = entries[identifier]["manifest"]
+        roles = sorted({CORE_ACCOUNT[c] for c in manifest["requires"]["capabilities"] if c in CORE_ACCOUNT})
+        if not roles:
+            continue
+        if manifest["kind"] != "module" or not manifest["commercial"] or len(roles) > 1:
+            raise XocError("capability_not_permitted", "Only a commercial module may have a Core account, with one role.")
+        if 'management' not in selected:
+            raise XocError("missing_capability", "A module's Core account needs the Core management screen.")
+        volume = core_account_volume(identifier, roles[0])
+        compose.setdefault('volumes', {})[volume] = {}
+        for name, owner in owners.items():
+            if owner == identifier:
+                compose['services'][name].setdefault('volumes', []).append(f'{volume}:{CORE_ACCOUNT_TARGET}:ro')
     holders = [i for i in selected if NOTE_ASSIST in entries[i]["manifest"]["requires"]["capabilities"]]
     if holders:
         manifest = entries[holders[0]]["manifest"]

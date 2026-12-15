@@ -21,6 +21,8 @@ with transaction.atomic():
         Profile.objects.create(user=user, role='admin')
     for name in ('fw', 'ips', 'waf'):
         DevicePolicy.objects.get_or_create(device=name)
+    from control.agents import sync_module_accounts
+    sync_module_accounts(settings.CONFIG.get('module_accounts', []))
 subprocess.Popen(['python', '-B', '/app/health.py'])
 os.execvp('gunicorn', ['gunicorn', '--bind', 'unix:/run/xoc-platform-socket/api.sock', '--umask', '007',
                      '--workers', '2', '--threads', '2', '--timeout', '30', '--worker-tmp-dir', '/tmp',

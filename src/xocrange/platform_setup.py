@@ -77,6 +77,22 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
         platform_config['release'] = str(json.loads((root/'RELEASE.json').read_text())['name'])[:64]
     except (OSError, ValueError, KeyError, TypeError):
         platform_config['release'] = None
+    # ADR 0028: a module's own Core account. The password stays in this machine's private state; the platform
+    # gets it to create or reset the account at start, the module gets it in a volume only it mounts.
+    accounts = module_accounts(planned)
+    if accounts:
+        stored = config.setdefault('module_accounts', {})
+        for item in accounts:
+            stored.setdefault(item['module'], secrets.token_urlsafe(32))
+        write(path, json.dumps(config))
+        ca = (tls/'ca.pem').read_bytes()
+        for item in accounts:
+            base = volume(item['volume'], item['uid'], item['gid'], 0o500)
+            write(base/'account.json', json.dumps({'username': item['username'], 'password': stored[item['module']],
+                                                   'url': 'https://' + host, 'role': item['role']}), item['uid'], 0o400)
+            write(base/'ca.pem', ca, item['uid'], 0o444)
+    platform_config['module_accounts'] = [{'module': i['module'], 'username': i['username'], 'role': i['role'],
+                                           'password': config['module_accounts'][i['module']]} for i in accounts]
     write(config_volume/'config.json', json.dumps(platform_config), 65532)
     if planned is not None:
         write(config_volume/'registry.json', json.dumps(build_registry(planned, config['installation_id'])), 65532)
@@ -184,3 +200,19 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
         write(web/name, value, 33)
     write(Path('/etc/xocrange/ca.crt'), (tls/'ca.pem').read_bytes(), mode=0o644)
     return {'url':'https://'+host+'/core/', 'bootstrap_credentials':str(path)}
+
+
+def module_accounts(planned):
+    """ADR 0028: [{module, role, username, volume, uid, gid}] from the planned services that mount a Core account."""
+    found = {}
+    for service in ((planned or {}).get('compose', {}).get('services', {})).values():
+        for mount in service.get('volumes', []):
+            match = re.fullmatch(r'core-account-([a-z][a-z0-9-]{0,63})-(viewer|operator):/run/xoc-core-account:ro', str(mount))
+            if not match:
+                continue
+            uid, gid = (int(x) for x in str(service.get('user', '65532:65532')).split(':'))
+            item = {'module': match.group(1), 'role': match.group(2), 'username': ('agent-' + match.group(1))[:32],
+                    'volume': match.group(0).split(':')[0], 'uid': uid, 'gid': gid}
+            if found.setdefault(item['module'], item)['uid'] != uid:
+                raise XocError('unsafe_config', 'The services of one module must run as one user to share its Core account.')
+    return sorted(found.values(), key=lambda i: i['module'])

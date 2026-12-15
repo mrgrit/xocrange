@@ -87,6 +87,7 @@ def session_data(request):
             request.session.flush()
             return result
         result.update(authenticated=True, username=request.user.username, role=p.role, must_change_password=p.must_change_password)
+        result['agent_module'] = p.agent_module or None   # ADR 0028
         from .workspace import session_navigation
         result['navigation'] = session_navigation(p.role) if not p.must_change_password else []
         from .workspace import screen_layers
@@ -185,7 +186,7 @@ def change_password(request):
 @safe_errors
 def users(request):
     if request.method == 'GET':
-        return JsonResponse({'users': list(Profile.objects.order_by('user__username').values('user__username', 'role', 'user__is_active', 'generation'))})
+        return JsonResponse({'users': list(Profile.objects.order_by('user__username').values('user__username', 'role', 'user__is_active', 'generation', 'agent_module'))})
     body = data(request, ['username', 'role', 'active'], ['password'])
     name = body['username']
     if not isinstance(name, str) or not re.fullmatch('[a-z][a-z0-9_-]{2,31}', name) or body['role'] not in ('admin','operator','viewer') or type(body['active']) is not bool:
@@ -196,6 +197,9 @@ def users(request):
         user, created = User.objects.get_or_create(username=name)
         p, _ = Profile.objects.get_or_create(user=user, defaults={'role': body['role']})
         before = {} if created else {'role': p.role, 'active': user.is_active}
+        if p.agent_module and ('password' in body or body['role'] != p.role):
+            # ADR 0028: the installer decides a module's account; an administrator may only switch it off or on.
+            return JsonResponse({'error': 'agent_account'}, status=409)
         if created and 'password' not in body:
             raise ValidationError('password_required')
         if 'password' in body:

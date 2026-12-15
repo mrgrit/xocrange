@@ -8,6 +8,7 @@ class Profile(models.Model):
     role = models.CharField(max_length=16, choices=[(x, x) for x in ('admin', 'operator', 'viewer')])
     generation = models.PositiveIntegerField(default=1)
     must_change_password = models.BooleanField(default=True)
+    agent_module = models.CharField(max_length=64, blank=True, default='')   # ADR 0028: set for a module's own agent account
 
 
 class Audit(models.Model):
