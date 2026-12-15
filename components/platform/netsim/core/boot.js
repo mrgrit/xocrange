@@ -1,7 +1,7 @@
 // The Core's page for the network simulator (ADR 0018, ADR 0029).
 // The simulator runs in this browser. Nothing here grades or calls a model (the assistant of the source project is not
-// shipped; grading belongs to the Assessor module). A lab may be kept on the Core (ADR 0029): `?lab=<id>` opens one of
-// the account's own labs and saves every change back; `?watch=<id>` shows an agent account's lab to an administrator,
+// shipped; grading belongs to the Assessor module). A lab may be kept on the Core (ADR 0029): `#lab=<id>` opens one of
+// the account's own labs and saves every change back; `#watch=<id>` shows an agent account's lab to an administrator,
 // read only, and follows its changes. Without either, the work in progress stays in this browser as before.
 import { createEditor } from '../web/ui/app.js';
 
@@ -24,11 +24,15 @@ async function api(path, body) {
   if (!response.ok) { const error = new Error(value.error || String(response.status)); error.value = value; error.status = response.status; throw error; }
   return value;
 }
+// Another lab is another page load: the editor is made once, for one lab.
+const go = (hash) => { if (location.hash.slice(1) === hash) location.reload(); else location.hash = hash; };
+window.addEventListener('hashchange', () => location.reload());
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
 const when = (at) => { const d = new Date(at); return isNaN(d) ? '' : d.toLocaleTimeString('ko-KR', { hour12: false }); };
 
-const query = new URLSearchParams(location.search);
+// In the hash, not the query: the ingress refuses a query string on /core/ paths.
+const query = new URLSearchParams(location.hash.slice(1));
 const ID = /^[0-9a-f-]{36}$/;
 const wantOwn = ID.test(query.get('lab') || '') ? query.get('lab') : null;
 const wantWatch = ID.test(query.get('watch') || '') ? query.get('watch') : null;
@@ -64,7 +68,7 @@ group('Core에 저장한 랩', list.labs, 'lab');
 group('에이전트 랩 · 보기 전용', list.watch, 'watch');
 picker.addEventListener('change', () => {
   const [kind, id] = picker.value.split(':');
-  location.search = id ? `?${kind}=${id}` : '';
+  go(id ? `${kind}=${id}` : '');
 });
 const keep = make('button', { type: 'button', class: 'xc-keep', title: '지금 랩을 Core에 새 랩으로 저장합니다' }, current && !current.read_only ? 'Core에 저장됨' : 'Core에 저장');
 const drop = make('button', { type: 'button', class: 'xc-drop', title: 'Core에서 이 랩을 지웁니다' }, '삭제');
@@ -122,7 +126,7 @@ keep.addEventListener('click', async () => {
     delete doc.checks;
     const title = (editor.net.meta.name || '').trim().slice(0, 80) || '이름 없는 랩';
     const lab = await api('netsim/labs', { title, document: JSON.stringify(doc) });   // one string field: see ADR 0029
-    location.search = `?lab=${lab.id}`;
+    go(`lab=${lab.id}`);
   } catch (error) {
     keep.disabled = false;
     status(error.message === 'too_many_labs' ? 'Core에 저장할 수 있는 랩은 50개까지입니다. 안 쓰는 랩을 지우세요.' : 'Core에 저장하지 못했습니다: ' + error.message);
@@ -130,7 +134,7 @@ keep.addEventListener('click', async () => {
 });
 drop.addEventListener('click', async () => {
   if (!current || !confirm(`"${current.title}" 랩을 Core에서 지웁니다.`)) return;
-  try { await api(`netsim/labs/${current.id}/delete`, {}); location.search = ''; } catch (error) { status('지우지 못했습니다: ' + error.message); }
+  try { await api(`netsim/labs/${current.id}/delete`, {}); go(''); } catch (error) { status('지우지 못했습니다: ' + error.message); }
 });
 
 if (current && current.read_only) {

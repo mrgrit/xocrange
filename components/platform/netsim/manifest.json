@@ -8,7 +8,7 @@
   "web/ui/assistant.js"
  ],
  "files": {
-  "core/boot.js": "34ac5e00be33a7b3a426523007363ad0b801f297c1ba051a6a565e0b4a7f642d",
+  "core/boot.js": "38c45e4b14e21debe424fdf619809426eefaac57f31705c1274fb7701b765ee1",
   "core/page.css": "3d2a48ee94a2298fbe8a4e74685b83488e8bc14904a77e32034c1a8b3fc7e14d",
   "index.html": "29ea555abdfe05d4148dc39720b5265680f64fe7d7b02e4c874a2607a540976c",
   "labs/index.json": "185ee3d23463d6b6dc390eb8d0f0eec552aee92a06c37727e8f22589308fd963",

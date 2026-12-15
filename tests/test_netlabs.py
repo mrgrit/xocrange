@@ -110,3 +110,13 @@ def test_the_waf_exempts_only_the_lab_document_field_on_the_lab_routes():
     assert re.findall(r'REQUEST_URI "([^"]+)"', block) == [r'@rx ^/core/api/netsim/labs(?:/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/save)?$']
     ids = re.findall(r'id:(\d+)', conf)
     assert len(ids) == len(set(ids))
+
+
+def test_the_screens_name_a_lab_in_the_hash_because_the_ingress_refuses_a_query_on_core_paths():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    boot = (root / 'components/platform/netsim/core/boot.js').read_text()
+    app = (root / 'components/platform/control/app.js').read_text()
+    assert 'location.search' not in boot and "new URLSearchParams(location.hash.slice(1))" in boot
+    assert "`#${kind}=${id}`" in app and "`?${kind}=${id}`" not in app
+    assert "deny deny_status 400 if {{ path_beg /core/ }} {{ query -m found }}" in (root / 'src/xocrange/ui_setup.py').read_text()
