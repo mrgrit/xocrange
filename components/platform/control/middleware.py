@@ -44,5 +44,5 @@ class Boundary:
         response['X-Request-ID'] = request.request_id
         # One policy for every answer; a view that serves a page of its own (the network simulator, shown inside
         # the Core page) names its policy on the response.
-        response['Content-Security-Policy'] = getattr(response, 'content_security_policy', None) or "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        response['Content-Security-Policy'] = getattr(response, 'content_security_policy', None) or "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
         return response

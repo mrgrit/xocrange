@@ -34,7 +34,7 @@ CSRF_FAILURE_VIEW = 'control.views.csrf_failure'
 # The only management listener is a volume-mounted Unix socket shared with WAF.
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_CONTENT_TYPE_NOSNIFF = True
-X_FRAME_OPTIONS = 'DENY'
+X_FRAME_OPTIONS = 'SAMEORIGIN'   # ADR 0022: Core screens open in panes of the same Core; other sites still may not frame them
 # Per-user practice-note quotas from the operator settings (academy.* in /etc/xocrange/settings.toml).
 ACADEMY_LIMITS = {'image_quota_bytes': 512*1024**2, 'revision_storage_bytes': 256*1024**2, 'records_per_user': 2000} | CONFIG.get('limits', {})
 DATA_UPLOAD_MAX_MEMORY_SIZE = 750000

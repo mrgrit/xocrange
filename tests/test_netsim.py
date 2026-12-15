@@ -57,9 +57,11 @@ def test_the_page_runs_under_a_policy_without_inline_code_and_may_be_shown_insid
     page = response.content.decode()
     assert not re.search(r'<script(?![^>]*\bsrc=)[^>]*>', page) and '<style' not in page and ' style=' not in page and not re.search(r'\son[a-z]+=', page)
     assert 'src="core/boot.js"' in page and 'http' not in page.replace('http-equiv', '')      # nothing from another site
-    # Every other answer of the platform keeps refusing to be framed.
-    assert "frame-ancestors 'none'" in app.get('/core/').headers['Content-Security-Policy']
-    assert "frame-ancestors 'none'" in app.get('/core/api/session').headers['Content-Security-Policy']
+    # Core screens may be framed by the same Core only (ADR 0022: panes of the work space); other sites may not.
+    for path in ('/core/', '/core/api/session'):
+        headers = app.get(path).headers
+        assert "frame-ancestors 'self'" in headers['Content-Security-Policy'] and "'none'" not in headers['Content-Security-Policy'].split('frame-ancestors')[1].split(';')[0]
+        assert headers['X-Frame-Options'] == 'SAMEORIGIN'
 
 
 def test_only_recorded_files_are_served_each_with_its_type(app):
