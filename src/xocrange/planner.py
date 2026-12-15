@@ -118,6 +118,17 @@ CORE_ACCOUNT = {"core-account-viewer": "viewer", "core-account-operator": "opera
 CORE_ACCOUNT_TARGET = "/run/xoc-core-account"
 
 
+# ADR 0030: a commercial module that requires practice-cloud-account gets its own account on this Core's own
+# practice cloud. The installer issues it (when the Core has a cloud) and writes the keys into a volume only that
+# module mounts (read-only). Without a cloud on this machine the volume stays empty and the module goes without.
+CLOUD_ACCOUNT = "practice-cloud-account"
+CLOUD_ACCOUNT_TARGET = "/run/xoc-cloud-account"
+
+
+def cloud_account_volume(identifier):
+    return f"cloud-account-{identifier}"
+
+
 def core_account_volume(identifier, role):
     return f"core-account-{identifier}-{role}"
 
@@ -372,6 +383,17 @@ def plan(root: Path, *, preset="bootstrap", include=(), without=(), allow_fixtur
         for name, owner in owners.items():
             if owner == identifier:
                 compose['services'][name].setdefault('volumes', []).append(f'{volume}:{CORE_ACCOUNT_TARGET}:ro')
+    for identifier in selected:
+        manifest = entries[identifier]["manifest"]
+        if CLOUD_ACCOUNT not in manifest["requires"]["capabilities"]:
+            continue
+        if manifest["kind"] != "module" or not manifest["commercial"]:
+            raise XocError("capability_not_permitted", "Only a commercial module may have a practice-cloud account.")
+        volume = cloud_account_volume(identifier)
+        compose.setdefault('volumes', {})[volume] = {}
+        for name, owner in owners.items():
+            if owner == identifier:
+                compose['services'][name].setdefault('volumes', []).append(f'{volume}:{CLOUD_ACCOUNT_TARGET}:ro')
     holders = [i for i in selected if NOTE_ASSIST in entries[i]["manifest"]["requires"]["capabilities"]]
     if holders:
         manifest = entries[holders[0]]["manifest"]

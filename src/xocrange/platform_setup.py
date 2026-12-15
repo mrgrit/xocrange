@@ -91,6 +91,27 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
             write(base/'account.json', json.dumps({'username': item['username'], 'password': stored[item['module']],
                                                    'url': 'https://' + host, 'role': item['role']}), item['uid'], 0o400)
             write(base/'ca.pem', ca, item['uid'], 0o444)
+    # ADR 0030: a module's own practice-cloud account, when this Core runs a practice cloud. The keys go into the
+    # module's volume only; the platform sees the account ID through the host observer, never the keys.
+    clouds = module_cloud_accounts(planned)
+    if clouds:
+        from . import cloud_local
+        for item in clouds:
+            base = volume(item['volume'], item['uid'], item['gid'], 0o500)
+            issued = cloud_local.agent_account(item['module'])
+            for old in ('account.json', 'ca.crt', 'endpoint.json'):
+                (base/old).unlink(missing_ok=True)
+            if issued is None:
+                continue                            # no practice cloud on this machine: the module goes without
+            keys, local = issued
+            wanted = ('account_id', 'user_name', 'access_key_id', 'secret_access_key')
+            write(base/'account.json', json.dumps({k: keys[k] for k in wanted if k in keys}), item['uid'], 0o400)
+            address = local.get('address') or host
+            write(base/'endpoint.json', json.dumps({'endpoint_url': f"https://{address}:{cloud_local.TLS_PORT}",
+                                                    'console_url': local['console_url']}), item['uid'], 0o444)
+            authority = cloud_local.LOCAL/'ca.crt'
+            if authority.is_file():
+                write(base/'ca.crt', authority.read_bytes(), item['uid'], 0o444)
     platform_config['module_accounts'] = [{'module': i['module'], 'username': i['username'], 'role': i['role'],
                                            'password': config['module_accounts'][i['module']]} for i in accounts]
     write(config_volume/'config.json', json.dumps(platform_config), 65532)
@@ -200,6 +221,21 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
         write(web/name, value, 33)
     write(Path('/etc/xocrange/ca.crt'), (tls/'ca.pem').read_bytes(), mode=0o644)
     return {'url':'https://'+host+'/core/', 'bootstrap_credentials':str(path)}
+
+
+def module_cloud_accounts(planned):
+    """ADR 0030: [{module, volume, uid, gid}] from the planned services that mount a practice-cloud account."""
+    found = {}
+    for service in ((planned or {}).get('compose', {}).get('services', {})).values():
+        for mount in service.get('volumes', []):
+            match = re.fullmatch(r'cloud-account-([a-z][a-z0-9-]{0,63}):/run/xoc-cloud-account:ro', str(mount))
+            if not match:
+                continue
+            uid, gid = (int(x) for x in str(service.get('user', '65532:65532')).split(':'))
+            item = {'module': match.group(1), 'volume': match.group(0).split(':')[0], 'uid': uid, 'gid': gid}
+            if found.setdefault(item['module'], item)['uid'] != uid:
+                raise XocError('unsafe_config', 'The services of one module must run as one user to share its cloud account.')
+    return sorted(found.values(), key=lambda i: i['module'])
 
 
 def module_accounts(planned):

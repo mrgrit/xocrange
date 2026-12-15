@@ -47,6 +47,13 @@ try:
     cloud_pull.refresh_access(output/'cloud.json', lambda value: publish('cloud', value))
 except Exception:  # noqa: BLE001
     pass
+# ADR 0030: what the accounts of this Core's own practice cloud hold (the learner's, and agent modules'), for the
+# 6F page. One loopback call per account, no process started; never blocks the service health.
+try:
+    from xocrange import cloud_pull
+    cloud_pull.refresh_resources(output/'cloud-resources.json', lambda value: publish('cloud-resources', value))
+except Exception:  # noqa: BLE001
+    pass
 # Lab switches and routing for the datacenter view (ADR 0010); never blocks the service health.
 # Refreshed every NETWORK_SECONDS, not on every 15 s run: one refresh starts dozens of `ip`/`nsenter`
 # processes, which were about 40 % of the Sysmon records on a demo Core and slowed SIEM recovery.

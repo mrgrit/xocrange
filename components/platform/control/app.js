@@ -174,12 +174,48 @@ async function cloudView(sequence){
  const prepare=own?`<section class="panel"><div class="toolbar"><div class="toolbar-title">내 PC 준비</div>${authority}</div><div class="panel-body"><p class="muted">실습 클라우드의 이름은 내 PC의 hosts 파일에 아래 한 줄을 넣어야 열립니다.</p>${d.hosts_line?copyable(d.hosts_line):'—'}<p class="muted lab-inside">인스턴스와 로드 밸런서의 공인 주소에 내 PC에서 접속하려면 이 경로를 넣습니다(Windows는 관리자 명령 프롬프트).</p>${d.route?copyable('route add '+d.route.replace(' via ',' ').replace('198.18.0.0/16','198.18.0.0 mask 255.255.0.0'))+copyable('sudo ip route add '+d.route):'—'}<p class="muted lab-inside">브라우저와 도구의 인증서 경고를 없애려면 위 인증기관 인증서를 내 PC에 신뢰 인증서로 등록합니다.</p></div></section>`:'';
  $('system-view').innerHTML=`<div class="summary-strip"><div class="metric"><span class="metric-label">연결 상태</span><div class="metric-value small">${esc(state)}</div><small>${away?'마지막으로 받은 정보를 표시합니다':'확인 '+date(d.observed_at)}</small></div><div class="metric"><span class="metric-label">내 계정</span><div class="metric-value">${d.accounts.length}</div><small>${own?'이 장비의 실습 클라우드 계정':'이 Core에 배정된 학습자의 계정'}</small></div><div class="metric"><span class="metric-label">등급</span><div class="metric-value small">${esc(d.edition.label)}${d.edition.state==='expired'?' · 만료':''}</div><small>${own?'실습 클라우드는 이 장비에서 동작합니다':'실습 클라우드는 학교 서버가 운영합니다'}</small></div></div>
 <section class="panel"><div class="toolbar"><div class="toolbar-title">접속 정보</div>${d.console_url?`<a class="workspace-link" href="${esc(d.console_url)}" target="_blank" rel="noopener noreferrer">콘솔 열기 ${icon('arrow')}</a>`:''}</div><div class="table-wrap"><table><tbody>${row('엔드포인트 URL',d.endpoint_url?copyable(d.endpoint_url):'—')}${row('콘솔 주소',d.console_url?link(d.console_url):'—')}</tbody></table></div>${accounts}<div class="panel-body"><p class="muted">실습 클라우드는 실제 클라우드 서비스와 연결되어 있지 않고 비용이 청구되지 않습니다. ${own?'이 Core와 같은 장비에서 동작하고 이 장비의 학습자 혼자 씁니다.':'이 Core가 아니라 반 공용 서버에서 동작합니다.'}</p></div></section>
+<section class="panel" id="cloud-resources"></section>
 <section class="panel"><div class="toolbar"><div class="toolbar-title">액세스 키와 콘솔 암호</div><span class="check-label">${icon('lock')} 이 화면에는 비밀 값이 없습니다</span></div><div class="panel-body">${own?`<p class="muted">액세스 키, 비밀 액세스 키, 콘솔 암호는 이 화면에 나오지 않습니다. 설치 서버에서 아래 명령으로 확인합니다.</p>${copyable('sudo xoc cloud credentials')}`:`<p class="muted">액세스 키, 비밀 액세스 키, 콘솔 암호는 Core에 저장하지 않습니다. 학교 서버에 내 계정으로 로그인한 뒤 "내 클라우드" 화면에서 확인합니다.</p>${d.credentials_url?`<a class="workspace-link" href="${esc(d.credentials_url)}" target="_blank" rel="noopener noreferrer">학교 서버의 "내 클라우드" 열기 ${icon('arrow')}</a>`:''}`}</div></section>
 ${prepare}
 <section class="panel"><div class="toolbar"><div class="toolbar-title">도구 설정</div><span class="tag">AWS CLI</span></div><div class="panel-body">${tools}</div></section>
 <section class="panel"><div class="toolbar"><div class="toolbar-title">SIEM에서 보기</div>${d.siem?'<a class="workspace-link" href="/siem/" target="_blank" rel="noopener noreferrer">SIEM 열기 '+icon('arrow')+'</a>':''}</div><div class="panel-body"><p class="muted">내 계정의 API 호출 기록(CloudTrail 형식)은 이 Core의 SIEM에 들어옵니다. VPC 플로우 로그와 Network Firewall 경보는 클라우드에서 직접 켠 것만 들어옵니다.</p><div class="table-wrap"><table><thead><tr><th>기록</th><th>검색식</th></tr></thead><tbody>${[['API 호출 기록 전체','producer: "xoc-cloud"'],['거부된 호출','producer: "xoc-cloud" and event.outcome: "failure"'],['VPC 플로우 로그','cloud.event_type: "VpcFlowLog"'],['Network Firewall 경보','cloud.event_type: "NetworkFirewallAlert"']].map(([k,q])=>`<tr><td>${k}</td><td>${copyable(q)}</td></tr>`).join('')}</tbody></table></div></div></section>`;
  $('sync-status').textContent='실습 클라우드 · '+state;
+ await cloudResources(sequence);
 }
+// ADR 0030: what the accounts of this machine's practice cloud hold, as the host observer read them (every 15 s).
+// A person sees the learner's account; an administrator also sees agent accounts, read only.
+let cloudAccount='';
+async function cloudResources(sequence){
+ const box=$('cloud-resources');if(!box)return;
+ let d;try{d=await api('cloud/resources');}catch{if(sequence===loadSequence&&$('cloud-resources'))box.innerHTML='<div class="toolbar"><div class="toolbar-title">계정 리소스</div></div><div class="panel-body"><p class="muted">리소스 목록은 이 장비에 실습 클라우드가 설치되어 있을 때 표시됩니다.</p></div>';return;}
+ if(sequence!==loadSequence||!$('cloud-resources'))return;
+ const key=a=>a.role+':'+a.account_id;
+ if(!d.accounts.some(a=>key(a)===cloudAccount))cloudAccount=d.accounts.length?key(d.accounts[0]):'';
+ const label=a=>a.role==='learner'?`학습자 계정 · ${a.account_id}`:`에이전트 계정 · ${a.module||'-'} · ${a.account_id}${a.read_only?' · 보기 전용':''}`;
+ const picker=d.accounts.length>1?`<select class="xc-cloud-account" aria-label="계정 선택">${d.accounts.map(a=>`<option value="${esc(key(a))}"${key(a)===cloudAccount?' selected':''}>${esc(label(a))}</option>`).join('')}</select>`:'';
+ const a=d.accounts.find(x=>key(x)===cloudAccount);
+ const head=`<div class="toolbar"><div class="toolbar-title">계정 리소스</div>${picker}<span class="check-label">${d.fresh?'확인 '+esc(date(d.observed_at)):'관측 지연 · 마지막 확인 '+esc(date(d.observed_at))}</span></div>`;
+ if(!a){box.innerHTML=head+'<div class="panel-body">'+empty('표시할 계정이 없습니다','이 계정으로 볼 수 있는 실습 클라우드 계정이 없습니다.')+'</div>';return;}
+ if(a.state!=='ready'){box.innerHTML=head+'<div class="panel-body">'+empty('리소스를 읽지 못했습니다',a.state==='unreachable'?'실습 클라우드가 응답하지 않습니다. 설치 서버에서 sudo xoc cloud status로 확인해 주세요.':'실습 클라우드가 이 계정의 목록 요청을 거부했습니다.')+'</div>';return;}
+ const v=x=>x===null||x===undefined||x===''?'—':esc(String(x)),m=x=>`<span class="mono">${v(x)}</span>`,yes=x=>x?'예':'아니요';
+ const port=r=>r.protocol==='-1'?'전체':`${v(r.protocol)} ${r.from_port===r.to_port?v(r.from_port):v(r.from_port)+'-'+v(r.to_port)}`;
+ const rule=r=>`<div>${port(r)} · ${m(r.source)}${r.source==='0.0.0.0/0'||r.source==='::/0'?' <span class="tag warn">모든 주소 허용</span>':''}</div>`;
+ const table=(title,rows,cols,cell)=>rows.length?`<h4 class="resource-title">${title} <span class="muted">${rows.length}</span></h4><div class="table-wrap"><table class="resource-table" data-kind="${esc(title)}"><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cell(r).map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
+ let html='';
+ for(const [region,r] of Object.entries(a.regions)){
+  const part=table('VPC',r.vpcs,['VPC ID','이름','IPv4 CIDR','기본 VPC'],x=>[m(x.id),v(x.name),m(x.cidr),yes(x.default)])
+   +table('서브넷',r.subnets,['서브넷 ID','이름','VPC ID','IPv4 CIDR','가용 영역','퍼블릭 IP 자동 할당'],x=>[m(x.id),v(x.name),m(x.vpc),m(x.cidr),v(x.zone),yes(x.public_ip_on_launch)])
+   +table('인스턴스',r.instances,['인스턴스 ID','이름','상태','유형','서브넷 ID','프라이빗 IP','퍼블릭 IP','보안 그룹'],x=>[m(x.id),v(x.name),v(x.state),v(x.type),m(x.subnet),m(x.private_ip),m(x.public_ip),x.security_groups.map(m).join(' ')||'—'])
+   +table('보안 그룹',r.security_groups,['그룹 ID','그룹 이름','VPC ID','인바운드 규칙'],x=>[m(x.id),v(x.name),m(x.vpc),x.inbound.length?x.inbound.map(rule).join(''):'없음'])
+   +table('로드 밸런서',r.load_balancers,['이름','유형','체계','상태','DNS 이름'],x=>[v(x.name),v(x.type),v(x.scheme),v(x.state),m(x.dns_name)])
+   +table('DB 인스턴스',r.databases,['DB 식별자','엔진','상태','클래스','퍼블릭 액세스','엔드포인트'],x=>[m(x.id),v(x.engine),v(x.state),v(x.class),yes(x.public),m(x.address)]);
+  if(part)html+=`<section class="resource-region" data-region="${esc(region)}"><h3>${esc(region)}</h3>${part}</section>`;
+ }
+ html+=table('S3 버킷',a.buckets,['버킷 이름','리전','퍼블릭 액세스 차단','버킷 정책 공개 여부','생성 시각'],x=>[m(x.name),v(x.region),x.public_access_blocked?'켜짐':'<span class="tag warn">꺼짐</span>',x.public_policy?'<span class="tag warn">공개</span>':'공개 아님',v(date(x.created))]);
+ box.innerHTML=head+`<div class="panel-body">${html||empty('리소스가 없습니다','이 계정에는 아직 만든 리소스가 없습니다.')}<p class="muted lab-inside">${a.read_only?'에이전트 계정의 리소스입니다. 이 화면에서는 바꿀 수 없습니다. ':''}이 목록은 15초마다 다시 읽습니다.</p></div>`;
+ const select=box.querySelector('select.xc-cloud-account');if(select)select.onchange=()=>{cloudAccount=select.value;cloudResources(loadSequence);};
+}
+setInterval(()=>{if(session.authenticated&&view==='cloud'&&!document.hidden&&document.activeElement?.tagName!=='SELECT')cloudResources(loadSequence).catch(()=>{});},5000);
 const componentNames={platform:'Core 관리',"security-path":'방화벽·IPS·웹 방화벽 경로',management:'HTTPS 진입점과 공통 관리',"academy-reader":'아카데미',attacker:'공격 실습 단말',"office-pc":'업무용 PC',"web-terminal":'웹 터미널',"console-fw":'방화벽 콘솔',"console-ips":'IPS 콘솔',"console-waf":'웹 방화벽 콘솔',siem:'SIEM 수집·분석',"siem-ui":'SIEM 화면',noc:'데이터센터·관제 화면',portal:'서비스 현황',"target-dvwa":'실습 대상 DVWA',"target-juice":'실습 대상 Juice Shop',"fixture-security-probe":'연결 시험용 구성'};
 async function licenseView(sequence){
  const d=await api('license');if(sequence!==loadSequence)return;const l=d.license,e=d.edition;

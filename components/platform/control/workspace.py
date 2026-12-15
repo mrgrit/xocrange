@@ -265,6 +265,95 @@ def cloud(request):
     return JsonResponse(dict(value, edition=edition(), siem='/siem/' if settings.CONFIG.get('siem_available') else None))
 
 
+# ADR 0030: the resources of this Core's own practice cloud, as the host observer last read them (every 15 s).
+RESOURCE_KINDS = {
+    'vpcs': ('id', 'name', 'cidr', 'default', 'state'),
+    'subnets': ('id', 'name', 'vpc', 'cidr', 'zone', 'public_ip_on_launch'),
+    'instances': ('id', 'name', 'state', 'type', 'vpc', 'subnet', 'private_ip', 'public_ip', 'security_groups', 'launched'),
+    'security_groups': ('id', 'name', 'vpc', 'inbound'),
+    'load_balancers': ('name', 'type', 'scheme', 'state', 'dns_name', 'vpc'),
+    'databases': ('id', 'engine', 'state', 'class', 'public', 'address'),
+}
+BUCKET_FIELDS = ('name', 'region', 'created', 'public_access_blocked', 'public_policy', 'versioning')
+RESOURCE_LIMIT = 200
+RESOURCES_FRESH_SECONDS = 60     # the host observer reads them every 15 s
+
+
+def _value(value):
+    """A scalar the page may show: short text, a number or a flag. Anything else is dropped."""
+    if isinstance(value, bool) or value is None:
+        return value
+    if isinstance(value, int) and -1 <= value <= 65535:
+        return value
+    if isinstance(value, str):
+        return value[:120]
+    return None
+
+
+def _item(raw, fields):
+    item = {}
+    for name in fields:
+        value = raw.get(name)
+        if name == 'security_groups':
+            item[name] = [str(g)[:40] for g in value[:10] if isinstance(g, str)] if isinstance(value, list) else []
+        elif name == 'inbound':
+            item[name] = [{k: _value(r.get(k)) for k in ('protocol', 'from_port', 'to_port', 'source')}
+                          for r in value[:30] if isinstance(r, dict)] if isinstance(value, list) else []
+        else:
+            item[name] = _value(value)
+    return item
+
+
+def _account(raw):
+    if not isinstance(raw, dict) or raw.get('role') not in ('learner', 'agent') or not re.fullmatch(r'[0-9]{12}', str(raw.get('account_id'))):
+        return None
+    module = raw.get('module') if isinstance(raw.get('module'), str) and re.fullmatch(r'[a-z][a-z0-9-]{0,63}', raw['module']) else None
+    account = {'role': raw['role'], 'module': module, 'account_id': raw['account_id'], 'user_name': str(raw.get('user_name', ''))[:64],
+               'state': raw.get('state') if raw.get('state') in ('ready', 'unreachable', 'refused') else 'refused', 'regions': {}, 'buckets': []}
+    regions = raw.get('regions') if isinstance(raw.get('regions'), dict) else {}
+    for region, kinds in list(regions.items())[:8]:
+        if not re.fullmatch(r'[a-z]{2}-[a-z]+-[0-9]', str(region)) or not isinstance(kinds, dict):
+            continue
+        account['regions'][region] = {kind: [_item(r, fields) for r in (kinds.get(kind) or [])[:RESOURCE_LIMIT] if isinstance(r, dict)]
+                                      if isinstance(kinds.get(kind), list) else [] for kind, fields in RESOURCE_KINDS.items()}
+    buckets = raw.get('buckets') if isinstance(raw.get('buckets'), list) else []
+    account['buckets'] = [_item(b, BUCKET_FIELDS) for b in buckets[:RESOURCE_LIMIT] if isinstance(b, dict)]
+    return account
+
+
+def cloud_resources_document():
+    try:
+        value = document('CLOUD_RESOURCES_FILE', '/run/xoc-observation/cloud-resources.json')
+        if not isinstance(value, dict) or value.get('schema_version') != 'xoc.cloud-resources/0.1.0' or not isinstance(value.get('accounts'), list):
+            return None
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(value['observed_at'])).total_seconds()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    accounts = [a for a in (_account(raw) for raw in value['accounts'][:9]) if a]
+    return {'observed_at': value['observed_at'], 'fresh': 0 <= age <= RESOURCES_FRESH_SECONDS, 'accounts': accounts}
+
+
+@require_GET
+@protected('registry.read')
+def cloud_resources(request):
+    """ADR 0030: what the accounts of this Core's own practice cloud hold. A person sees the learner's account; an
+    administrator also sees the accounts of agent modules (read only); an agent account sees only its module's."""
+    value = cloud_resources_document()
+    if value is None:
+        return JsonResponse({'error': 'cloud_not_available'}, status=404)
+    profile = request.user.profile
+    agent = profile.agent_module or None
+    shown = []
+    for account in value['accounts']:
+        if agent:
+            allowed = account['role'] == 'agent' and account['module'] == agent
+        else:
+            allowed = account['role'] == 'learner' or profile.role == 'admin'
+        if allowed:
+            shown.append({**account, 'read_only': account['role'] == 'agent' and not agent})
+    return JsonResponse({'observed_at': value['observed_at'], 'fresh': value['fresh'], 'accounts': shown})
+
+
 @require_GET
 @protected('users.manage')
 def license_status(request):

@@ -18,6 +18,7 @@ provides:
 - core-account-viewer
 - core-account-operator
 - netsim-labs
+- practice-cloud-account
 conflicts: []
 networks:
 - int

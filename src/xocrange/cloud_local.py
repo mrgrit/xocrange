@@ -188,9 +188,7 @@ def install(root, package, public_host, domain, tier, directory=None):
     done = _run(argv, stdout=sys.stderr, env={**os.environ, 'NEEDRESTART_MODE': 'l', 'DEBIAN_FRONTEND': 'noninteractive'})   # stdout is this command's JSON
     if done.returncode:
         raise XocError('cloud_install_failed', f'The installer of the practice cloud ended with status {done.returncode}.')
-    tool, state = '/opt/xocrange-cloud/venv/bin/xoc-cloud', Path('/var/lib/xocrange-cloud')
-    as_cloud = lambda *argv: _run(['setpriv', '--reuid=xoccloud', '--regid=xoccloud', '--clear-groups', tool, *argv], capture_output=True,
-                                  env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'XOC_CLOUD_STATE': str(state), **_cloud_env()})
+    state, as_cloud = CLOUD_STATE, _as_cloud
     directory.mkdir(mode=0o755, parents=True, exist_ok=True)
     issued = state / 'issued'
     if not issued.is_dir():
@@ -230,6 +228,78 @@ def install(root, package, public_host, domain, tier, directory=None):
     os.chmod(directory / 'local.json', 0o644)
     os.chmod(directory, 0o755)                      # local.json and ca.crt are public; admin.token is 0600
     return status(directory)
+
+
+CLOUD_TOOL = '/opt/xocrange-cloud/venv/bin/xoc-cloud'
+CLOUD_STATE = Path('/var/lib/xocrange-cloud')
+_MODULE = re.compile(r'[a-z][a-z0-9-]{0,63}\Z')
+INVENTORY_LIMIT = 4 * 1024**2
+
+
+def _as_cloud(*argv):
+    """The cloud's own command line, as the cloud's service user (it owns the state)."""
+    return _run(['setpriv', '--reuid=xoccloud', '--regid=xoccloud', '--clear-groups', CLOUD_TOOL, *argv], capture_output=True,
+                env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'XOC_CLOUD_STATE': str(CLOUD_STATE), **_cloud_env()})
+
+
+def agent_accounts(directory=None):
+    """ADR 0030: the practice-cloud accounts of agent modules on this machine, [{module, account_id, user_name}].
+    Public values only (`agents.json`); the keys stay in the cloud's state and the module's own volume."""
+    directory = directory or LOCAL
+    try:
+        value = json.loads((directory / 'agents.json').read_text())
+    except (OSError, ValueError):
+        return []
+    found = []
+    for module, item in sorted(value.items()) if isinstance(value, dict) else ():
+        if (_MODULE.match(module) and isinstance(item, dict) and isinstance(item.get('account_id'), str) and _ACCOUNT.match(item['account_id'])
+                and isinstance(item.get('user_name'), str) and _USER.match(item['user_name'])):
+            found.append({'module': module, 'account_id': item['account_id'], 'user_name': item['user_name']})
+    return found[:8]
+
+
+def agent_account(module, directory=None, as_cloud=None, state=None):
+    """ADR 0030: the practice-cloud account of an agent module, made once and kept across updates. Returns
+    (the issued keys as `xoc-cloud account create --out` wrote them, this Core's cloud settings), or None when this
+    Core has no practice cloud of its own. Called by the installer (root)."""
+    directory, as_cloud, state = directory or LOCAL, as_cloud or _as_cloud, state or CLOUD_STATE
+    local = settings(directory)
+    if local is None:
+        return None
+    if not _MODULE.match(module):
+        raise XocError('cloud_account_failed', 'The module identifier cannot name a practice-cloud account.')
+    name = ('agent-' + module)[:63]
+    issued = state / 'issued' / f'{name}.json'
+    if not issued.is_file():
+        made = as_cloud('account', 'create', name, '--out', str(issued))
+        if made.returncode:
+            raise XocError('cloud_account_failed', f'The practice-cloud account of {module} could not be made: ' + (made.stderr or made.stdout).strip()[-300:])
+    try:
+        keys = json.loads(issued.read_text())
+        account = {'account_id': keys['account_id'], 'user_name': keys.get('user_name', 'admin')}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise XocError('cloud_account_failed', f'The practice-cloud account file of {module} cannot be read.') from exc
+    if not _ACCOUNT.match(str(account['account_id'])) or not _USER.match(str(account['user_name'])):
+        raise XocError('cloud_account_failed', 'The practice cloud returned an account this Core cannot use.')
+    try:
+        known = json.loads((directory / 'agents.json').read_text())
+        known = known if isinstance(known, dict) else {}
+    except (OSError, ValueError):
+        known = {}
+    if known.get(module) != account:
+        known[module] = account
+        temporary = directory / '.agents.json.tmp'
+        temporary.write_text(json.dumps(known, indent=2, sort_keys=True) + '\n')
+        os.chmod(temporary, 0o644)
+        temporary.replace(directory / 'agents.json')
+    return keys, local
+
+
+def fetch_inventory(local, account_id, directory=None, call=_call):
+    """ADR 0030: one account's resources (`xoc.cloud-inventory/0.1.0`) for the Core's practice-cloud page."""
+    if not _ACCOUNT.match(str(account_id)):
+        raise XocError('cloud_feed_invalid', 'Not an account ID.')
+    return call(local, f'/_xoc/accounts/{account_id}/inventory', directory or LOCAL, timeout=5, limit=INVENTORY_LIMIT)
 
 
 def _cloud_env():

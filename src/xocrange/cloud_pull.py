@@ -168,6 +168,44 @@ def refresh_access(target, publish, credentials=None, fetch=None, now=None):
     return value['state']
 
 
+RESOURCES_DOCUMENT = 'xoc.cloud-resources/0.1.0'
+INVENTORY_SCHEMA = 'xoc.cloud-inventory/0.1.0'
+
+
+def resources(now=None, local=None, fetch=None, agents=None):
+    """ADR 0030: what the accounts of this Core's own practice cloud hold, for the 6F page: the learner's account and
+    the accounts of agent modules. None when this Core has no cloud of its own (a school's shared cloud is not read
+    here: Range Control does not hand a Core its administration token). The platform checks every value again."""
+    from datetime import datetime, timezone
+    from . import cloud_local
+    local = local if local is not None else _local()
+    if local is None:
+        return None
+    fetch = fetch or (lambda account: cloud_local.fetch_inventory(local, account))
+    wanted = [{'role': 'learner', 'module': None, 'account_id': local['account_id'], 'user_name': local['user_name']}]
+    wanted += [{'role': 'agent', **item} for item in (cloud_local.agent_accounts() if agents is None else agents)]
+    accounts = []
+    for item in wanted:
+        try:
+            reply = fetch(item['account_id'])
+            if not isinstance(reply, dict) or reply.get('schema') != INVENTORY_SCHEMA or reply.get('account_id') != item['account_id']:
+                raise XocError('cloud_feed_invalid', 'The inventory reply has an unexpected shape.')
+            accounts.append({**item, 'state': 'ready', 'regions': reply.get('regions'), 'buckets': reply.get('buckets')})
+        except XocError as exc:
+            accounts.append({**item, 'state': 'unreachable' if exc.code == 'cloud_unreachable' else 'refused'})
+    return {'schema_version': RESOURCES_DOCUMENT, 'observed_at': (now or datetime.now(timezone.utc)).isoformat(), 'accounts': accounts}
+
+
+def refresh_resources(target, publish, **more):
+    """Publish the resources document (host observer, every run) or remove it when this Core has no cloud."""
+    value = resources(**more)
+    if value is None:
+        target.unlink(missing_ok=True)
+        return 'absent'
+    publish(value)
+    return 'ready'
+
+
 def _checked(reply):
     if (not isinstance(reply, dict) or reply.get('schema') not in SCHEMAS or not isinstance(reply.get('records'), list)
             or len(reply['records']) > 1000 or not isinstance(reply.get('next'), str) or len(reply['next']) > 8192):
