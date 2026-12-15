@@ -22,7 +22,7 @@
    - Joint Force(라이선스 유효): 작업 공간을 **칸으로 나눈다**(첫 화면 + 최대 3칸, 넘으면 가장 오래된 칸을 닫는다). 칸마다 "새 창"·"닫기"가 있다. 칸 안에서 다시 연 기능도 옆 칸으로 간다.
    - Windows 화면은 접속 표가 필요해 늘 새 창이다.
 3. **같은 Core만 Core 화면을 틀에 넣을 수 있다.** `X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`. 다른 사이트는 여전히 넣지 못한다. 칸 안의 화면은 `/core/#…`이고, 틀 안에서 열린 Core 화면은 왼쪽 메뉴와 윗줄을 숨긴다.
-4. **조작 이름.** 새로 넣은 조작 요소에는 `data-act`(예: `place.console-fw`, `pane.close.siem`)를 붙인다. 나머지 화면에 붙이는 일은 이어서 한다.
+4. **조작 이름.** 새로 넣은 조작 요소에는 `data-act`(예: `place.console-fw`, `pane.close.siem`)를 붙인다. 나머지 화면은 ADR 0023의 규칙으로 붙는다.
 
 ## 남은 것
 

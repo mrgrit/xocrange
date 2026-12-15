@@ -79,8 +79,18 @@ window.DataCenter=(()=>{
   node.hidden=false;$('dc-stage')?.classList.add('has-selection');
   FacilityKit.morph(node,`<div class="dc-inspector-heading"><span class="dc-kicker">LIVE FACILITY</span><button class="dc-icon-button" data-dc-facility-close aria-label="설비 상세 닫기">×</button></div>`+FacilityKit.inspector({kind:'asset',id:selectedFacility},{catalog:f,close:false}));
  }
+ // Sub-screen address (ADR 0023): #datacenter/<floor>[/<rack>[/<asset>]] or #datacenter/<floor>/<facility>. Kept in step without a reload.
+ function where(){let a='datacenter';if(mode==='floor'){a+='/2F';if(selectedRack){a+='/'+encodeURIComponent(selectedRack);if(selection)a+='/'+encodeURIComponent(selection);}}else if(['design','learning','facility'].includes(mode)&&designFloor){a+='/'+encodeURIComponent(designFloor);if(mode==='facility'&&selectedFacility)a+='/'+encodeURIComponent(selectedFacility);}return a;}
+ function address(){if(view!=='datacenter'||!data)return;const a='#'+where();if(location.hash!==a)history.replaceState(history.state,'',a);}
+ async function follow(want){
+  if(!want[0]||where()===['datacenter',...want.map(encodeURIComponent)].join('/'))return;
+  if(want[0]!=='2F'&&!data.floors.some(f=>f.id===want[0]))return;
+  await enter(want[0]);if(view!=='datacenter'||!data)return;
+  if(mode==='floor'&&data.racks.some(r=>r.id===want[1])){selectedRack=want[1];selection=data.assets.some(a=>a.asset_id===want[2]&&a.rack_id===want[1])?want[2]:null;inspector();scene();}
+  else if(mode==='facility'&&(data.facilities||[]).some(f=>f.id===want[1])){selectedFacility=want[1];inspector();scene();}
+ }
  function inspector(){
-  const node=$('dc-inspector');if(!node||!data)return;
+  const node=$('dc-inspector');if(!node||!data)return;address();
   if(mode==='facility'){facilityInspector(node);return;}
   if(selectedFacility&&liveAsset(selectedFacility)&&['building','floor'].includes(mode)){liveInspector(node);return;}
   if(mode==='building'){node.hidden=false;$('dc-stage')?.classList.add('has-selection');node.innerHTML=Places.directory();return;}   // ADR 0022: every function starts here
@@ -181,7 +191,7 @@ window.DataCenter=(()=>{
   if(!session.navigation?.some(p=>p.id==='datacenter')){$('system-view').innerHTML='<div class="panel">'+empty('설치되지 않은 기능','NOC 구성요소를 선택 설치하면 데이터센터를 볼 수 있습니다.')+'</div>';return;}
   const fresh=await api('datacenter');if(sequence!==loadSequence)return;FacilityKit.use('map',true);window.addEventListener('hashchange',watch);if(!FacilityKit.store.data)api('facility').then(FacilityKit.accept).catch(()=>{});let content;if(['design','learning'].includes(mode)&&['6F','7F'].includes(designFloor)&&session.navigation?.some(n=>n.id==='academy'))content=await DataCenterWorkspaces.snapshot();if(sequence!==loadSequence)return;data=fresh;if(content)data.learning_snapshot=content;if(sshUser===null)sshUser=data.host_access.username_hint||'';
   if(mode==='facility'&&enabled(data.floors.find(f=>f.id===designFloor))){act(()=>enter(designFloor));return;}
-  if(!data.allowed_floors.includes('2F')||mode==='design'&&!preview(designFloor)||mode==='learning'&&!enabled(data.floors.find(f=>f.id===designFloor))||mode==='facility')mode='building';if(!data.assets.some(a=>a.asset_id===selection))selection=null;if(!data.racks.some(r=>r.id===selectedRack))selectedRack=null;render();
+  if(!data.allowed_floors.includes('2F')||mode==='design'&&!preview(designFloor)||mode==='learning'&&!enabled(data.floors.find(f=>f.id===designFloor))||mode==='facility')mode='building';if(!data.assets.some(a=>a.asset_id===selection))selection=null;if(!data.racks.some(r=>r.id===selectedRack))selectedRack=null;const want=location.hash.slice(1).split('/').slice(1).map(x=>{try{return decodeURIComponent(x);}catch{return '';}}).filter(Boolean);render();if(want.length)await follow(want);
  }};
 })();
 async function datacenterView(sequence){await DataCenter.load(sequence);}
