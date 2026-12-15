@@ -26,8 +26,8 @@
 | 수업용 미니 PC 1호 | 192.168.12.110 | 릴리스 `xocrange-core-20261208-40bd8b6`(2026-12-08). 수업 중에는 올리지 않는다 |
 | 시험용 미니 PC 2호(전체 옵션 표준) | 192.168.12.111 | 릴리스 `xocrange-core-20261208-40bd8b6`, 모듈 m15-assessor·m15-notes·m4-facility, 클라우드 실습 설치. 소유자도 직접 올린다 |
 | 시험용 미니 PC 3호(Live Fire 모든 옵션) | 192.168.12.112 | 2026-12-08 새로 설치. 릴리스 `xocrange-core-20261208-40bd8b6`, 등록 `core3.lab`, 모듈 3개, 클라우드 `cloud.core3.lab:4567` |
-| 미니 PC 4호(`xoc-jf1`, **Joint Force 공식 장비** — 소유자 2026-12-15) | 192.168.12.113 | 릴리스 `xocrange-core-20261215-6dda89e`(2026-12-15, SIEM 검색·XOC 관제센터), Live Fire 등록 `jf1.lab`, Joint Force 라이선스(2027-01-13), 운영자 모듈 0.1.4. 개발 중에는 묻지 않고 올린다(소유자 2026-12-15), 실행기. 에이전트는 개발 VM `~/jf-113/`에서 붙인다(Joint Force `docs/development/JF-TEST-MINIPC4.md`). 개발 순서는 Joint Force `docs/development/JF-DEV-PLAN.md`. 옛 등록 `lf1.lab` 파일은 `/etc/xocrange/livefire.lf1-20261214` |
-| Joint Force 시험 Core | 192.168.16.52 | Joint Force 라이선스(2026-12-20 만료). Core는 `main` `c210f35` 소스 설치(2026-12-15, SIEM 검색·XOC 관제센터, ADR 0026), 운영자 모듈 0.1.4(재생이 SIEM 검색 화면을 연다). SIEM은 2026-12-15에 다시 비웠다. 시험용이라 공간이 모자라면 SIEM·보안 장비 로그를 지워도 된다(소유자 2026-12-15) |
+| 미니 PC 4호(`xoc-jf1`, **Joint Force 공식 장비** — 소유자 2026-12-15) | 192.168.12.113 | 릴리스 `xocrange-core-20261215-de2b23c`(2026-12-15, 8F Agent Office), Live Fire 등록 `jf1.lab`, Joint Force 라이선스(2027-01-13), 운영자 모듈 0.1.5. 개발 중에는 묻지 않고 올린다(소유자 2026-12-15), 실행기. 에이전트는 개발 VM `~/jf-113/`에서 붙인다(Joint Force `docs/development/JF-TEST-MINIPC4.md`). 개발 순서는 Joint Force `docs/development/JF-DEV-PLAN.md`. 옛 등록 `lf1.lab` 파일은 `/etc/xocrange/livefire.lf1-20261214` |
+| Joint Force 시험 Core | 192.168.16.52 | Joint Force 라이선스(2026-12-20 만료). Core는 `de2b23c` 직전 작업 트리 소스 설치(2026-12-15, 8F Agent Office, ADR 0027), 운영자 모듈 0.1.5 직전 판. SIEM은 2026-12-15에 다시 비웠다. 시험용이라 공간이 모자라면 SIEM·보안 장비 로그를 지워도 된다(소유자 2026-12-15) |
 | Range Control | 192.168.16.101 | Live Fire. `backups/forensic-20261206/`은 소유자 말 없이 지우지 않는다 |
 | 클라우드 서버 | 192.168.16.250 | 클라우드 실습 개발용 |
 | 시험 PC | 192.168.16.99 | 브라우저 확인용(`~/xc-browser/.venv`) |
