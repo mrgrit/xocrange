@@ -78,3 +78,18 @@ class MissionEvidence(models.Model):
     height = models.PositiveIntegerField()
     caption = models.CharField(max_length=200, default='')
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class NetLab(models.Model):
+    """ADR 0029: a network simulator lab kept on the Core for its owner (a person or a module's agent account)."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    title = models.CharField(max_length=80)
+    source = models.CharField(max_length=64, blank=True, default='')     # the bundled lab it started from, if any
+    document = models.JSONField()
+    revision = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['user', '-updated_at'], name='netlab_owner_recent')]

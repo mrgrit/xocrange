@@ -39,7 +39,7 @@ window.Places=(()=>{
    core('access','계정·접근 제어','access','에이전트 계정과 역할')]:[]);
   add('6F','아카데미',[
    nav('academy')&&core('academy','아카데미','academy','강좌·미션·실습 기록'),
-   s.netsim&&{id:'netsim',title:'네트워크 시뮬레이터',href:'/core/netsim/',hash:'netsim',note:'라우터·스위치 실습(브라우저 안)',kind:'netsim'},
+   s.netsim&&{id:'netsim',title:'네트워크 시뮬레이터',href:'/core/netsim/',hash:'netsim',note:'라우터·스위치 실습 · Core에 랩 저장',kind:'netsim'},
    s.cloud&&core('cloud','클라우드 실습','cloud','학교 서버의 실습 클라우드')]);
   add('B1','전력 · 냉각 설비',(s.navigation||[]).filter(p=>p.route.startsWith('/core/#module/')).map(p=>core('module-'+p.component_id,p.title,p.route.slice(7),'설치된 모듈')));
   return floors;

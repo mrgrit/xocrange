@@ -8,8 +8,8 @@
   "web/ui/assistant.js"
  ],
  "files": {
-  "core/boot.js": "54a070b5e7c43b9d979afbb158cac24e5bd58a370dc027ac4f38e3e4914bac7d",
-  "core/page.css": "9203ad0c0c638819158892e986890331b37ee1990bca19416dc09924196eaa20",
+  "core/boot.js": "8fd2af3c6f28657119db6fcc5cce235e9efe8e52c39f4c5cd0794f7959658ad9",
+  "core/page.css": "3d2a48ee94a2298fbe8a4e74685b83488e8bc14904a77e32034c1a8b3fc7e14d",
   "index.html": "29ea555abdfe05d4148dc39720b5265680f64fe7d7b02e4c874a2607a540976c",
   "labs/index.json": "185ee3d23463d6b6dc390eb8d0f0eec552aee92a06c37727e8f22589308fd963",
   "labs/na-01a-device-basics.json": "2dab6ff74174a6cc029bd0aa560b9bcee0a84d6a9776d2bcb66b7f43a37e7bcc",

@@ -91,5 +91,5 @@ def test_the_menu_entry_is_offered_to_every_signed_in_account_after_the_first_pa
     login(app, 'operator')
     assert app.get('/core/api/session').json()['netsim'] is False
     script = (ROOT/'components/platform/control/app.js').read_text()
-    assert "netsim:'네트워크 시뮬레이터'" in script and 'src="/core/netsim/"' in script
+    assert "netsim:'네트워크 시뮬레이터'" in script and 'id="netsim-frame" class="netsim-frame" src="${src}"' in script and "src='/core/netsim/'+" in script
     assert 'data-nav="netsim" id="netsim-nav" hidden' in (ROOT/'components/platform/control/page.html').read_text()

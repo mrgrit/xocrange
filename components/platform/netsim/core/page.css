@@ -5,3 +5,6 @@ html, body { height: 100%; margin: 0; }
 .xc-saved { color: var(--ns-mute); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Inside the Core page the page title already names the screen. */
 .xc-embedded .ns-brand { display: none; }
+/* ADR 0029: labs kept on the Core */
+.xc-labs { max-width: 260px; font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--ns-line); border-radius: 6px; background: var(--ns-bg, #fff); color: inherit; }
+.xc-keep[disabled] { opacity: .7; cursor: default; }

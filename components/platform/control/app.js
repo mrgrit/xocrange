@@ -190,8 +190,12 @@ async function licenseView(sequence){
 // 네트워크 시뮬레이터(ADR 0018): 파일만 내려주고 브라우저에서 돈다. 새로고침으로 다시 그려도 열려 있는 화면은 그대로 둔다.
 function netsimView(){
  if(!session.netsim){$('system-view').innerHTML='<div class="panel">'+empty('네트워크 시뮬레이터가 설치되어 있지 않습니다','Core를 업데이트하면 이 화면이 열립니다.')+'</div>';$('sync-status').textContent='없음';return;}
- if(!$('netsim-frame'))$('system-view').innerHTML=`<section class="panel netsim-panel"><div class="toolbar"><div class="toolbar-title">네트워크 시뮬레이터</div><span class="check-label">작업 중인 랩은 이 브라우저에 자동 저장됩니다. 다른 PC로 옮기려면 "저장"으로 파일을 받으세요.</span><a class="workspace-link" href="/core/netsim/" target="_blank" rel="noopener noreferrer">새 창에서 열기 ${icon('arrow')}</a></div><iframe id="netsim-frame" class="netsim-frame" src="/core/netsim/" title="네트워크 시뮬레이터"></iframe></section>`;
- $('sync-status').textContent='이 브라우저에서 동작';
+ // ADR 0029: #netsim/lab/<id> opens a lab kept on the Core, #netsim/watch/<id> an agent account's lab (administrator, read only).
+ const [,kind,id]=location.hash.slice(1).split('/'),src='/core/netsim/'+(['lab','watch'].includes(kind)&&/^[0-9a-f-]{36}$/.test(id||'')?`?${kind}=${id}`:'');
+ const frame=$('netsim-frame');
+ if(!frame)$('system-view').innerHTML=`<section class="panel netsim-panel"><div class="toolbar"><div class="toolbar-title">네트워크 시뮬레이터</div><span class="check-label">랩은 이 브라우저에 자동 저장되고, "Core에 저장"을 누르면 Core에 저장되어 다른 PC에서도 열립니다. 관리자는 에이전트 랩을 보기 전용으로 엽니다.</span><a class="workspace-link" id="netsim-window" href="${src}" target="_blank" rel="noopener noreferrer">새 창에서 열기 ${icon('arrow')}</a></div><iframe id="netsim-frame" class="netsim-frame" src="${src}" title="네트워크 시뮬레이터"></iframe></section>`;
+ else if(new URL(frame.src,location.href).pathname+new URL(frame.src,location.href).search!==src){frame.src=src;$('netsim-window').href=src;}
+ $('sync-status').textContent='브라우저에서 동작 · Core에 랩 저장';
 }
 async function systemView(sequence){
  if(view==='netsim'){netsimView();return;}

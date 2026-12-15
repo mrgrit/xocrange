@@ -17,6 +17,7 @@ provides:
 - agent-office
 - core-account-viewer
 - core-account-operator
+- netsim-labs
 conflicts: []
 networks:
 - int
@@ -54,6 +55,7 @@ build_inputs:
 - control/siem.py
 - control/agent_office.py
 - control/agents.py
+- control/netlabs.py
 - control/ops.css
 - control/facility-catalog.json
 - control/facility.py
@@ -76,6 +78,7 @@ build_inputs:
 - control/migrations/0003_lesson_notebooks.py
 - control/migrations/0004_livefire_records.py
 - control/migrations/0005_agent_accounts.py
+- control/migrations/0006_netlabs.py
 - control/workspace.js
 - control/workspace.css
 - health.py
