@@ -28,7 +28,7 @@ const Facility=(()=>{
   const top=crit[0]||warn[0],target=top?.asset_id;
   const head={critical:'위험 — 지금 대응이 필요합니다',warning:'주의 — 지켜봐야 할 항목이 있습니다',normal:'정상 — 모든 설비가 정상 범위입니다'}[level];
   return `<div class="fc-verdict" data-status="${level}"><span class="fc-verdict-icon">${ic(level==='normal'?'check':level==='warning'?'alert':'octagon')}</span><div class="fc-verdict-main"><strong>${head}</strong>`+
-   `<span>${top?`${K.pill(top.level)} ${esc(top.message)}`:'활성 경보가 없습니다.'}${target?` <button class="fc-link" data-asset="${esc(target)}">먼저 볼 곳: ${esc(K.assetOf(s,target)?.title||target)} ${ic('chev')}</button>`:''}</span></div>`+
+   `<span>${top?`${K.pill(top.level)} ${esc(top.message)}`:'활성 경보가 없습니다.'}${target?` <button class="fc-link" data-asset="${esc(target)}">우선 확인 대상: ${esc(K.assetOf(s,target)?.title||target)} ${ic('chev')}</button>`:''}</span></div>`+
    `<div class="fc-verdict-counts"><span data-status="critical"><b>${num(crit.length)}</b>위험 경보</span><span data-status="warning"><b>${num(warn.length)}</b>주의 경보</span><span><b>${num(V(s,'active_faults')??0)}</b>진행 중인 장애</span><span><b>${num((s.work||[]).length)}</b>진행 중인 작업</span></div></div>`;}
  function toolbar(d){
   const s=d.state;
@@ -39,9 +39,9 @@ const Facility=(()=>{
  function guide(){
   if(lsGet('xoc-dcoc-guide')==='closed')return '';
   return `<section class="fc-guide" data-panel="guide"><h3>${ic('help')}처음이라면 이 순서로 보세요</h3><ol>`+
-   `<li><b>1</b><div><strong>문제 찾기</strong><span>맨 위 판정 줄과 경보, 계통 그림의 빨간 고리에서 이상한 설비를 찾습니다. 관제 지도에서도 설비가 색으로 빛납니다.</span></div></li>`+
+   `<li><b>1</b><div><strong>문제 찾기</strong><span>상단 상태 표시줄과 경보, 계통도의 빨간 표시에서 이상 설비를 찾습니다. 관제 지도에서도 설비 상태가 색으로 표시됩니다.</span></div></li>`+
    `<li><b>2</b><div><strong>설비 누르고 조치</strong><span>설비를 누르면 오른쪽에 측정값과 '할 수 있는 조치'가 나옵니다. 조치를 골라 실행합니다.</span></div></li>`+
-   `<li><b>3</b><div><strong>결과 보기</strong><span>진행 막대가 끝나면 추이 그래프에서 수치가 돌아오는지 확인합니다. 모든 기록은 SIEM에서도 분석할 수 있습니다.</span></div></li>`+
+   `<li><b>3</b><div><strong>결과 보기</strong><span>진행 막대가 끝나면 추이 그래프에서 수치가 정상 범위로 복구되는지 확인합니다. 모든 기록은 SIEM에서도 분석할 수 있습니다.</span></div></li>`+
    `</ol><button class="fc-btn ghost" data-action="guide-close">${ic('x')}닫기</button></section>`;}
 
  /* ── KPI 6개 ───────────────────────────────────────────── */
@@ -245,7 +245,7 @@ const Facility=(()=>{
  function events(d){
   const s=d.state,list=[...s.events].reverse(),from=s.drill?.status==='running'?s.drill.started_at:s.events[0]?.at;
   const siem=session.siem_available?`<a class="fc-btn primary" data-action="siem-open" href="${esc(K.siemURL(from))}" target="_blank" rel="noopener noreferrer">${ic('search')}SIEM에서 분석 ${ic('ext')}</a>`:'';
-  return panel('events','기록','list',`<p class="fc-note">${ic('info')}조치·장애·경보·훈련 기록은 SIEM에도 남습니다(규칙 그룹 facility). 장애를 넣고 되돌린 내용은 감사 기록에도 남습니다.</p>`+
+  return panel('events','기록','list',`<p class="fc-note">${ic('info')}조치·장애·경보·훈련 기록은 SIEM에도 남습니다(규칙 그룹 facility). 장애 주입·복구 내역은 감사 기록에도 남습니다.</p>`+
    (list.length?`<ol class="fc-feed">${list.map((e,i)=>{const flag=/^훈련|강사 반 전체/.test(e.message);return `<li data-kind="${esc(e.kind)}" data-key="ev-${esc(e.at)}-${i}"><span class="fc-feed-ic">${ic(flag?'flag':EV[e.kind]||'info')}</span><time>${esc(K.clock(e.at))}</time><span>${esc(e.message)}</span></li>`;}).join('')}</ol>`:'<p class="fc-empty">기록이 없습니다.</p>'),{tools:siem});}
 
  /* ── 강사 도구(접이식): 기존 선택자를 그대로 둔다 ───────── */
@@ -262,12 +262,12 @@ const Facility=(()=>{
    `<label>장애<select id="facility-fault">${groups.map(([k,x])=>`<optgroup label="${esc(K.SYSTEMS[k])}">${x.map(f=>`<option value="${esc(f.id)}" ${f.id===form.fault?'selected':''}>${esc(f.title)}</option>`).join('')}</optgroup>`).join('')}</select></label>`+
    `<label>대상<select id="facility-target">${(chosen?.targets||[]).map(t=>`<option value="${esc(t.id)}" ${t.id===form.target?'selected':''}>${esc(t.title)}</option>`).join('')}</select></label>`+
    `<label>지속 시간(분)<input id="facility-minutes" type="number" min="1" max="120" value="${esc(String(form.minutes||chosen?.default_minutes||10))}"></label>`+
-   `<button class="fc-btn danger" data-facility="inject" ${chosen?'':'disabled'}>${ic('bolt')}장애 넣기</button></div></div>`+
+   `<button class="fc-btn danger" data-facility="inject" ${chosen?'':'disabled'}>${ic('bolt')}장애 주입</button></div></div>`+
    `<div class="fc-faults"><div class="fc-faults-head"><strong>진행 중인 장애 <span class="fc-count">${s.faults.length}</span></strong>${undoAll?`<button class="fc-btn ghost" data-facility="clear_all">${ic('undo')}모두 되돌리기</button>`:''}</div>`+
-   (s.faults.length?`<ul>${hidden.length?`<li class="fc-fault" data-kind="hidden">${ic('lock')}<div><strong>강사가 넣은 장애 ${hidden.length}건</strong><small>강사가 반 전체에 낸 장애입니다 · 원인은 증상으로 찾습니다 · 자동 종료까지 ${K.left(hidden.map(f=>f.expires_at).sort().at(-1))}</small></div></li>`:''}`+
+   (s.faults.length?`<ul>${hidden.length?`<li class="fc-fault" data-kind="hidden">${ic('lock')}<div><strong>강사가 주입한 장애 ${hidden.length}건</strong><small>강사가 반 전체에 낸 장애입니다 · 원인은 증상으로 찾습니다 · 자동 종료까지 ${K.left(hidden.map(f=>f.expires_at).sort().at(-1))}</small></div></li>`:''}`+
     visible.map(f=>`<li class="fc-fault" data-key="f-${esc(f.handle)}">${ic('bolt')}<div><strong>${esc(f.title)}</strong><small>${esc(f.target==='*'?'전체':f.target)} · ${esc(f.requested_by)} · 자동 복구까지 ${K.left(f.expires_at)}</small></div><button class="fc-btn ghost" data-facility="clear" data-handle="${esc(f.handle)}">${ic('undo')}되돌리기</button></li>`).join('')+`</ul>`
-    :'<p class="fc-empty">넣은 장애가 없습니다.</p>')+`</div></div>`:'';
-  return `<section class="fc-panel fc-instructor" data-panel="instructor" data-open="${open}"><button class="fc-instructor-toggle" data-action="instructor-toggle" aria-expanded="${open}">${ic('bolt')}<span><strong>강사 도구 · 장애 넣기</strong><small>수업 중 강사가 설비 고장을 직접 내는 곳입니다. 학생 훈련은 위의 '시나리오 훈련'을 쓰세요.</small></span>${s.faults.length?`<span class="fc-badge" data-status="warning">진행 ${s.faults.length}</span>`:''}${ic('chev','fc-chev')}</button>${body}</section>`;}
+    :'<p class="fc-empty">주입한 장애가 없습니다.</p>')+`</div></div>`:'';
+  return `<section class="fc-panel fc-instructor" data-panel="instructor" data-open="${open}"><button class="fc-instructor-toggle" data-action="instructor-toggle" aria-expanded="${open}">${ic('bolt')}<span><strong>강사 도구 · 장애 주입</strong><small>수업 중 강사가 설비 장애를 직접 주입하는 화면입니다. 학생 훈련은 위의 '시나리오 훈련'을 쓰세요.</small></span>${s.faults.length?`<span class="fc-badge" data-status="warning">진행 ${s.faults.length}</span>`:''}${ic('chev','fc-chev')}</button>${body}</section>`;}
 
  /* ── 그리기 ────────────────────────────────────────────── */
  function unavailable(d){const [title,text]=reasons[d.reason]||['시설 상태를 불러오지 못했습니다','잠시 뒤 다시 확인해 주세요.'];return '<section class="panel">'+empty(title,text)+'</section>';}

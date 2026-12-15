@@ -17,9 +17,16 @@ def test_core_floor_and_purchased_spaces_are_server_gated(app,registry_files,rol
     login(app,role)
     response=app.get('/core/api/datacenter');assert response.status_code==200
     data=response.json()
-    assert data['tier']=='community' and data['allowed_floors']==['2F','B1','SITE','6F']
+    # 1F 보안 로비 holds the admin desks (accounts, audit, license): admins only.
+    lobby=['1F'] if role=='admin' else []
+    assert data['tier']=='community' and data['allowed_floors']==['2F','B1','SITE','6F']+lobby
     assert set(data['preview_floors'])==(set(LOCKED)|{'6F'} if role=='admin' else set())
-    assert {f['id'] for f in data['floors'] if f['enabled']}=={'2F','B1','SITE','6F'}
+    assert {f['id'] for f in data['floors'] if f['enabled']}=={'2F','B1','SITE','6F',*lobby}
+    floor=app.get('/core/api/datacenter/floors/1F')
+    if role=='admin':
+        assert floor.status_code==200 and floor.json()['lobby'] is True and floor.json()['assets']==[]
+    else:
+        assert floor.status_code==403
     floors={f['id']:f for f in data['floors']}
     assert floors['6F']['access_requirement']=='community_bundle_and_purchased_catalog'
     academy=app.get('/core/api/datacenter/floors/6F').json()
@@ -29,7 +36,7 @@ def test_core_floor_and_purchased_spaces_are_server_gated(app,registry_files,rol
     assert floors['8F']['minimum_tier']=='joint-force'
     assert floors['8F']['access_requirement']=='joint_force_virtual_company'
     assert app.get('/core/api/datacenter/floors/2F').json()['assets']==data['assets']
-    for floor in LOCKED:
+    for floor in [f for f in LOCKED if f not in lobby]:
         r=app.get('/core/api/datacenter/floors/'+floor)
         assert r.status_code==403 and 'assets' not in r.json()
     assert 'no-store' in response['Cache-Control']
@@ -98,7 +105,7 @@ def test_design_preview_never_grants_commercial_access(app,registry_files,role):
             assert d['assets']==[] and d['actions']==[]
             assert d['workspace_design']==(floor in ('6F','7F'))
             assert 'no-store' in response['Cache-Control']
-        assert app.get('/core/api/datacenter/floors/'+floor).status_code==403
+        assert app.get('/core/api/datacenter/floors/'+floor).status_code==(200 if role=='admin' and floor=='1F' else 403)   # 1F: admin desks
     if role=='admin':
         for floor in ('2F','unknown'):
             assert app.get('/core/api/datacenter/design/'+floor).status_code==404

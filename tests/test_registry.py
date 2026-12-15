@@ -171,7 +171,7 @@ def test_screens_show_the_edition_of_the_active_license(app,registry_files,issue
     assert shown['edition']['state']=='active' and shown['edition']['tier']==shown['tier']==sign()['payload']['tier']!='community'
     assert app.get('/core/api/registry').json()['edition']['label']==shown['edition']['label']
     # The label never unlocks anything: the floors stay as Core serves them.
-    assert shown['allowed_floors']==['2F','B1','SITE','6F']
+    assert shown['allowed_floors']==['2F','B1','SITE','6F','1F']   # 1F: admin desks
     token.write_text(json.dumps(sign(expires_at='2021-01-01T00:00:00Z')))
     assert app.get('/core/api/datacenter').json()['edition']['state']=='expired'
     damaged=sign();damaged['payload']['tier']='joint-force';token.write_text(json.dumps(damaged))

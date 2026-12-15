@@ -81,7 +81,7 @@
       socket = null;
       if (event.code === 4000) { stopped = true; state('세션 종료', 'off'); message('셸이 끝났습니다. "새 세션"을 누르면 다시 시작합니다.'); return; }
       if (event.code === 4001 && event.reason === 'replaced') { stopped = true; state('다른 창에서 사용 중', 'off'); message('같은 계정의 다른 창이 이 터미널을 이어받았습니다. 이 창에서 계속하려면 창을 새로 고쳐 주세요.'); return; }
-      if (event.code === 4429) { stopped = true; state('자리 없음', 'off'); message('동시에 열 수 있는 터미널 수를 넘었습니다. 잠시 뒤 다시 시도해 주세요.'); return; }
+      if (event.code === 4429) { stopped = true; state('세션 수 초과', 'off'); message('동시에 열 수 있는 터미널 수를 넘었습니다. 잠시 뒤 다시 시도해 주세요.'); return; }
       later();
     };
   }

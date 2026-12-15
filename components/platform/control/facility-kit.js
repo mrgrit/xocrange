@@ -93,8 +93,8 @@ window.FacilityKit=(()=>{
  function simAt(iso){const w=Date.parse(iso),h=store.hist;if(!h.length||!Number.isFinite(w))return null;if(w<=h[0].w)return w<h[0].w-1000?null:h[0].t;
   for(let i=1;i<h.length;i++)if(w<=h[i].w){const a=h[i-1],b=h[i];return a.t+(b.t-a.t)*((w-a.w)/Math.max(1,b.w-a.w));}
   const z=h.at(-1);return z.t+(w-z.w)/60000*z.x;}
- const codes={unknown_fault:'없는 장애입니다.',unknown_target:'이 대상에는 할 수 없습니다.',unknown_group:'없는 부하 묶음입니다.',unknown_handle:'이미 복구된 장애입니다.',too_many_faults:'동시에 넣을 수 있는 장애 수를 넘었습니다.',invalid_request:'요청을 처리하지 못했습니다.',
-  unknown_op:'없는 조치입니다.',bad_value:'값이 허용 범위를 벗어났습니다.',node_not_drained:'먼저 노드를 작업에서 제외(drain)해야 합니다.',already_in_progress:'같은 작업이 이미 진행 중입니다.',too_much_work:'동시에 진행할 수 있는 작업 수를 넘었습니다.',already_done:'이미 그 상태입니다.',node_in_use:'그 노드는 학습 작업이 쓰고 있습니다.',job_running:'학습 작업이 이미 진행 중입니다.',job_not_running:'학습 작업이 진행 중이 아닙니다.',retripped:'차단기를 올리자마자 다시 떨어졌습니다. 부하를 먼저 줄이세요.',unknown_drill:'없는 훈련입니다.',node_unhealthy:'그 노드는 지금 쓸 수 없는 상태입니다.',last_replica:'마지막 복제본은 회수할 수 없습니다.',drill_running:'이미 훈련이 진행 중입니다.',no_drill:'진행 중인 훈련이 없습니다.',not_permitted:'강사가 넣은 장애는 강사만 끝낼 수 있습니다.'};
+ const codes={unknown_fault:'없는 장애입니다.',unknown_target:'이 대상에는 할 수 없습니다.',unknown_group:'없는 부하 묶음입니다.',unknown_handle:'이미 복구된 장애입니다.',too_many_faults:'동시에 주입할 수 있는 장애 수를 넘었습니다.',invalid_request:'요청을 처리하지 못했습니다.',
+  unknown_op:'없는 조치입니다.',bad_value:'값이 허용 범위를 벗어났습니다.',node_not_drained:'먼저 노드를 작업에서 제외(drain)해야 합니다.',already_in_progress:'같은 작업이 이미 진행 중입니다.',too_much_work:'동시에 진행할 수 있는 작업 수를 넘었습니다.',already_done:'이미 그 상태입니다.',node_in_use:'그 노드는 학습 작업이 쓰고 있습니다.',job_running:'학습 작업이 이미 진행 중입니다.',job_not_running:'학습 작업이 진행 중이 아닙니다.',retripped:'차단기 투입 직후 다시 트립되었습니다. 부하를 먼저 줄이세요.',unknown_drill:'없는 훈련입니다.',node_unhealthy:'그 노드는 지금 쓸 수 없는 상태입니다.',last_replica:'마지막 복제본은 회수할 수 없습니다.',drill_running:'이미 훈련이 진행 중입니다.',no_drill:'진행 중인 훈련이 없습니다.',not_permitted:'강사가 주입한 장애는 강사만 종료할 수 있습니다.'};
  function settle(s){if(!store.pending.length)return;const done=new Map(s.handled.map(h=>[h.request_id,h]));
   store.pending=store.pending.filter(p=>{const h=done.get(p.id);if(!h)return Date.now()-p.at<30000;
    if(h.status==='rejected')notice(codes[h.code]||'요청이 거절되었습니다.',true);else notice(p.label+' 적용했습니다.');return false;});}
@@ -183,18 +183,18 @@ window.FacilityKit=(()=>{
   return `<svg class="fc-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="height:${h}px" aria-hidden="true">${line!=null?`<line x1="0" x2="${w}" y1="${y(line).toFixed(1)}" y2="${y(line).toFixed(1)}" class="fc-limit" data-status="critical"/>`:''}<path d="${d}" class="fc-line" data-status="${status}"/><circle cx="${x(values.length-1).toFixed(1)}" cy="${y(v.at(-1)).toFixed(1)}" r="4" class="fc-dot" data-status="${status}"/></svg>`;}
 
  /* ── 조치 설명(무엇을 하는 조치인지만, 언제 써야 하는지는 쓰지 않는다) ── */
- const OP_NOTE={manual_transfer:'ATS를 손으로 다른 전원 쪽으로 넘깁니다.',start_generator:'비상 발전기를 수동으로 기동합니다.',isolate_fuel:'연료 배관 밸브를 잠가 새는 구간을 막습니다.',refuel:'연료 탱크를 다시 채웁니다.',
-  isolate_battery:'배터리 스트링을 UPS에서 떼어 냅니다.',replace_battery:'UPS 배터리를 새것으로 바꿉니다.',ups_online:'바이패스 중인 UPS를 정상 운전으로 되돌립니다.',rebalance_load:'부하 일부를 다른 회로로 옮깁니다.',
-  reset_breaker:'떨어진 랙 차단기를 다시 올립니다.',restore_feed:'끊긴 A계통 전원을 복구합니다.',start_standby:'대기 중인 예비 설비를 돌립니다.',stop_standby:'돌던 예비 설비를 대기로 돌립니다.',
-  repair_equipment:'멈춘 설비를 현장에서 수리합니다.',replace_filter:'항온항습기 필터를 새것으로 바꿉니다.',recalibrate_sensor:'온도 센서를 기준기로 다시 맞춥니다.',clean_hx:'열교환기 판을 세척합니다.',
-  release_damper:'프리쿨링 전환 밸브를 손으로 풉니다.',close_containment:'열린 열복도 차폐를 닫습니다.',clear_airflow:'타공 타일 주변을 정리해 바닥 기류를 살립니다.',install_blanking:'랙의 빈 칸에 블랭킹 패널을 끼웁니다.',
-  isolate_leak:'새는 구간 앞뒤 밸브를 잠급니다.',service_humidifier:'가습·제습기를 점검합니다.',confirm_alarm:'현장을 확인한 뒤 수신반 경보를 복구합니다.',secure_door:'출입문 상태를 확인하고 잠급니다.',
-  restore_cctv:'CCTV 영상 신호를 복구합니다.',power_cap:'GPU가 쓸 수 있는 전력의 상한을 정합니다.',power_smoothing:'학습 작업의 전력 급변을 완만하게 합니다.',checkpoint_now:'학습 상태를 지금 저장합니다.',
+ const OP_NOTE={manual_transfer:'ATS를 수동으로 다른 전원으로 절체합니다.',start_generator:'비상 발전기를 수동으로 기동합니다.',isolate_fuel:'연료 배관 밸브를 잠가 누유 구간을 격리합니다.',refuel:'연료 탱크를 다시 채웁니다.',
+  isolate_battery:'배터리 스트링을 UPS에서 분리합니다.',replace_battery:'UPS 배터리를 교체합니다.',ups_online:'바이패스 중인 UPS를 정상 운전으로 되돌립니다.',rebalance_load:'부하 일부를 다른 회로로 이전합니다.',
+  reset_breaker:'트립된 랙 차단기를 재투입합니다.',restore_feed:'끊긴 A계통 전원을 복구합니다.',start_standby:'대기 중인 예비 설비를 기동합니다.',stop_standby:'운전 중인 예비 설비를 대기로 전환합니다.',
+  repair_equipment:'멈춘 설비를 현장에서 수리합니다.',replace_filter:'항온항습기 필터를 교체합니다.',recalibrate_sensor:'온도 센서를 기준기로 재교정합니다.',clean_hx:'열교환기 판을 세척합니다.',
+  release_damper:'프리쿨링 전환 밸브를 수동으로 개방합니다.',close_containment:'열린 열복도 차폐를 닫습니다.',clear_airflow:'타공 타일 주변을 정리해 바닥 급기 기류를 확보합니다.',install_blanking:'랙의 빈 슬롯에 블랭킹 패널을 설치합니다.',
+  isolate_leak:'누수 구간 전후 밸브를 잠가 격리합니다.',service_humidifier:'가습·제습기를 점검합니다.',confirm_alarm:'현장을 확인한 뒤 수신반 경보를 복구합니다.',secure_door:'출입문 상태를 확인하고 잠급니다.',
+  restore_cctv:'CCTV 영상 신호를 복구합니다.',power_cap:'GPU가 쓸 수 있는 전력의 상한을 정합니다.',power_smoothing:'학습 작업의 전력 급변을 완화합니다.',checkpoint_now:'학습 상태를 지금 저장합니다.',
   restart_job:'학습 작업을 다시 시작합니다.',drain_node:'이 노드에 새 작업이 배정되지 않게 합니다.',undrain_node:'제외했던 노드를 다시 작업에 넣습니다.',reset_node:'노드의 GPU를 리셋합니다.',
-  run_diag:'노드를 정밀 진단합니다.',replace_gpu:'GPU 모듈을 교체합니다.',replace_psu:'노드 전원 공급기를 교체합니다.',scale_out:'이 노드에 추론 복제본을 하나 더 띄웁니다.',scale_in:'이 노드의 추론 복제본을 내립니다.',
+  run_diag:'노드를 정밀 진단합니다.',replace_gpu:'GPU 모듈을 교체합니다.',replace_psu:'노드 전원 공급기를 교체합니다.',scale_out:'이 노드에 추론 복제본을 하나 추가 배포합니다.',scale_in:'이 노드의 추론 복제본을 제거합니다.',
   restore_old_checkpoint:'학습을 이전 체크포인트로 되돌립니다.',restart_service:'추론 서버를 다시 시작합니다.',rollback_service:'추론 서버를 이전 버전으로 되돌립니다.',rate_limit:'추론 요청 제한을 켜거나 끕니다.',
-  port_disable:'이 링크의 스위치 포트를 닫습니다.',port_enable:'닫힌 스위치 포트를 엽니다.',replace_optic:'광모듈과 케이블을 바꿉니다.',reset_nic:'노드 네트워크 카드를 리셋합니다.',rollback_config:'스위치 설정을 이전 상태로 되돌립니다.',
-  replace_switch:'스위치를 예비품으로 교체합니다.',purge_checkpoints:'오래된 체크포인트 파일을 지웁니다.',cleanup_small_files:'작은 임시 파일을 정리합니다.',stagger_ckpt:'노드마다 체크포인트를 쓰는 시각을 엇갈리게 합니다.',replace_disk:'고장 디스크를 바꾸고 배열을 재구성합니다.'};
+  port_disable:'이 링크의 스위치 포트를 닫습니다.',port_enable:'닫힌 스위치 포트를 엽니다.',replace_optic:'광모듈과 케이블을 교체합니다.',reset_nic:'노드 네트워크 카드를 리셋합니다.',rollback_config:'스위치 설정을 이전 상태로 되돌립니다.',
+  replace_switch:'스위치를 예비품으로 교체합니다.',purge_checkpoints:'오래된 체크포인트 파일을 지웁니다.',cleanup_small_files:'작은 임시 파일을 정리합니다.',stagger_ckpt:'노드별 체크포인트 저장 시각을 분산합니다.',replace_disk:'고장 디스크를 교체하고 RAID를 재구성합니다.'};
  const opsFor=(s,target)=>(s?.catalog.operations||[]).filter(o=>o.targets.some(t=>t.id===target));
  const targetTitle=(s,target)=>{for(const o of s?.catalog.operations||[]){const t=o.targets.find(x=>x.id===target);if(t)return t.title;}return target;};
 
@@ -301,7 +301,7 @@ window.FacilityKit=(()=>{
   return {until:hidden.map(f=>f.expires_at).sort().at(-1),by:hidden[0].requested_by};}
  function banner(d,{scale=true,full=true,live=true,done=true}={}){
   const s=d.state,dr=s.drill,cd=live?classDrill(s):null;let out='';
-  if(cd)out+=`<div class="fc-banner" data-kind="class" data-panel="drill" data-drill-kind="class">${ic('flag')}<div class="fc-banner-main"><span class="fc-banner-kicker">강사 진행 훈련 · 반 전체</span><strong>강사가 반 전체에 장애를 냈습니다</strong><span>원인은 공개되지 않습니다. 경보와 계통 그림에서 증상을 찾아 대응하세요. 자동 종료까지 ${left(cd.until)}</span></div></div>`;
+  if(cd)out+=`<div class="fc-banner" data-kind="class" data-panel="drill" data-drill-kind="class">${ic('flag')}<div class="fc-banner-main"><span class="fc-banner-kicker">강사 진행 훈련 · 반 전체</span><strong>강사가 반 전체에 장애를 주입했습니다</strong><span>원인은 공개되지 않습니다. 경보와 계통도에서 증상을 찾아 대응하세요. 자동 종료까지 ${left(cd.until)}</span></div></div>`;
   if(live&&dr&&dr.status==='running'){const pct=clamp((dr.elapsed_min||0)/dr.minutes*100,0,100);
    out+=`<div class="fc-banner" data-kind="drill" data-panel="drill" data-drill-kind="scenario" data-drill="${esc2(dr.id)}">${ic('flag')}<div class="fc-banner-main"><span class="fc-banner-kicker">시나리오 훈련 진행 중</span><strong>${esc2(dr.title)}</strong>`+
     `<div class="fc-progress">${bar(pct,'normal')}<span>${num(dr.elapsed_min??0)} / ${dr.minutes}분 <small>시뮬레이션 시간</small></span></div></div>`+
@@ -317,7 +317,7 @@ window.FacilityKit=(()=>{
    return `<div class="fc-brief" data-drill="${esc2(pick.id)}"><button class="fc-link" data-action="gallery-back">← 훈련 목록</button><span class="fc-brief-course">${ic(cicon)}${esc2(cname)}</span><h2>${esc2(pick.title)}</h2>`+
     `<div class="fc-brief-meta">${stars(pick.level)}<span>${ic('clock')}${pick.minutes}분 <small>시뮬레이션 시간</small></span><span>${ic('scale')}${esc2(String(pick.time_scale))}배속으로 진행</span></div>`+
     `<section><h4>상황</h4><p class="fc-brief-text">${esc2(pick.brief||'—')}</p></section>`+
-    `<section><h4>이렇게 진행됩니다</h4><ol class="fc-steps"><li><b>1</b><span>시작하면 시뮬레이터가 시나리오 시간표대로 장애를 냅니다. 어떤 장애인지는 화면에 나오지 않습니다.</span></li><li><b>2</b><span>경보, 계통 그림, 관제 지도에서 증상을 찾고 설비를 눌러 상태를 확인합니다.</span></li><li><b>3</b><span>설비에서 조치를 실행하고, 수치가 정상으로 돌아오는지 추이 그래프로 확인합니다.</span></li></ol></section>`+
+    `<section><h4>이렇게 진행됩니다</h4><ol class="fc-steps"><li><b>1</b><span>시작하면 시뮬레이터가 시나리오 일정에 따라 장애를 주입합니다. 어떤 장애인지는 화면에 나오지 않습니다.</span></li><li><b>2</b><span>경보, 계통도, 관제 지도에서 증상을 찾고 설비를 눌러 상태를 확인합니다.</span></li><li><b>3</b><span>설비에서 조치를 실행하고, 수치가 정상 범위로 복구되는지 추이 그래프로 확인합니다.</span></li></ol></section>`+
     `<footer>${!d.can_operate?permissionNote(d):running?`<p class="fc-note">${ic('info')}이미 진행 중인 훈련이 있습니다. 끝내거나 중지한 뒤 시작할 수 있습니다.</p>`:''}<button class="fc-btn primary big" data-action="drill-start" data-facility="drill_start" data-drill="${esc2(pick.id)}" ${d.can_operate&&!running?'':'disabled'}>${ic('play')}훈련 시작</button></footer></div>`;}
   const shown=list.filter(x=>(COURSES[x.course]?x.course:'etc')===g.course&&(!g.level||x.level===g.level));
   return `<div class="fc-gallery-tools"><div class="fc-tabs" role="tablist">${courses.map(c=>`<button role="tab" data-action="gallery-course" data-course="${c}" aria-selected="${g.course===c}">${ic((COURSES[c]||['','flag'])[1])}${esc2((COURSES[c]||['기타'])[0])}<span class="fc-count">${list.filter(x=>(COURSES[x.course]?x.course:'etc')===c).length}</span></button>`).join('')}</div>`+
@@ -357,7 +357,7 @@ window.FacilityKit=(()=>{
   if(a==='drill-start'){const x=(s.catalog.drills||[]).find(y=>y.id===t.dataset.drill);if(x){$('fc-gallery')?.close();act(()=>send({action:'drill_start',drill:x.id},'훈련('+x.title+') 시작을'));}return;}
   if(a==='drill-stop'){   // 한 번 더 눌러야 중지한다(잘못 누름 방지, 브라우저 확인 창은 쓰지 않는다)
    if(Date.now()-(ui.stopArm||0)<5000){ui.stopArm=0;act(()=>send({action:'drill_stop'},'훈련 중지를'));}
-   else{ui.stopArm=Date.now();notice('한 번 더 누르면 훈련을 중지합니다. 훈련이 낸 장애도 함께 정리됩니다.');setTimeout(redraw,5100);}
+   else{ui.stopArm=Date.now();notice('한 번 더 누르면 훈련을 중지합니다. 훈련에서 주입한 장애도 함께 복구됩니다.');setTimeout(redraw,5100);}
    redraw();return;}
   if(a==='drill-dismiss'){(ui.dismissed||(ui.dismissed={}))[t.dataset.started]=true;redraw();return;}
  });

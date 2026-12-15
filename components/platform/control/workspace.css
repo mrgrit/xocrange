@@ -36,15 +36,8 @@
 button.workspace-link{background:none;border:0;cursor:pointer;padding:0}
 .netsim-panel{display:flex;flex-direction:column;overflow:clip}
 .netsim-frame{display:block;width:100%;height:calc(100vh - 230px);min-height:520px;border:0;background:#f4f6fa}
-/* ADR 0022 — 첫 화면의 층별 기능과 나뉜 작업 공간 */
-.dc-directory-floor{margin:14px 0 0;padding-top:12px;border-top:1px solid #ffffff14}
-.dc-directory-floor h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;color:#eee5fa}
-.dc-directory-floor h4 span{font:700 11px/1 ui-monospace,monospace;padding:4px 6px;border-radius:5px;background:#45305e;color:#e5d5fa}
-.dc-place{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;border-radius:8px;border:1px solid #ffffff1c;background:#ffffff08;color:#e6dcf5;cursor:pointer;font:inherit}
-.dc-place:hover,.dc-place:focus-visible{background:#45305e;border-color:#7d5c9c}
-.dc-place strong{font-size:13px;font-weight:600}
-.dc-place small{grid-column:1;color:#a99bbf;font-size:11px}
-.dc-place span{grid-row:1/span 2;grid-column:2;align-self:center;color:#c9b4ea}
+/* ADR 0022 — 층 안에서 여는 버튼과 나뉜 작업 공간 */
+.al-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .dc-place-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .dc-place-actions .dc-console-link{cursor:pointer;font:inherit}
 html.in-pane .sidebar,html.in-pane .topbar{display:none}

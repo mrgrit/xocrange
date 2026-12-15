@@ -48,14 +48,14 @@ def facility_catalog():
 
 SEGMENT_TITLES = {'ext': '외부망', 'pipe': '중계망(Transit)', 'dmz': 'DMZ', 'int': '내부망', 'office': '업무망'}
 SEGMENT_ROLES = {
-    'ext': '외부에서 들어온 요청이 처음 닿는 구간입니다. 진입 게이트웨이(ingress)와 방화벽의 외부 인터페이스가 연결됩니다.',
+    'ext': '외부 요청이 처음 수신되는 구간입니다. 진입 게이트웨이(ingress)와 방화벽의 외부 인터페이스가 연결됩니다.',
     'pipe': '방화벽과 IPS 두 장비만 잇는 중계 구간입니다. 방화벽을 지난 트래픽만 IPS로 전달됩니다. 업계에서는 트랜짓 네트워크(transit network)라고 부릅니다.',
-    'dmz': 'IPS와 웹 방화벽 사이의 구간입니다. 외부에 공개하는 웹 서비스의 앞단입니다.',
+    'dmz': 'IPS와 웹 방화벽 사이의 구간입니다. 외부에 공개하는 웹 서비스가 있는 구간입니다.',
     'int': '웹 방화벽 뒤의 내부망입니다. 실습 타깃과 내부 서비스가 연결되며 외부로 직접 나가지 않습니다.',
-    'office': '내부 근무자의 PC가 연결되는 업무망입니다. IPS 뒤에 있으며, 이 망의 PC는 웹 방화벽과 SIEM 에이전트 포트로만 나갈 수 있습니다.',
+    'office': '내부 근무자의 PC가 연결되는 업무망입니다. IPS 뒤에 있으며, 이 망의 PC는 웹 방화벽과 SIEM 에이전트 포트로만 통신할 수 있습니다.',
 }
 ROUTING_ROLES = {
-    'ingress': '외부망의 HTTPS 진입점입니다. 외부 요청을 받아 방화벽 쪽으로 넘깁니다.',
+    'ingress': '외부망의 HTTPS 진입점입니다. 외부 요청을 수신해 방화벽으로 전달합니다.',
     'fw': '외부망과 중계망을 잇는 라우터 역할도 합니다.',
     'ips': '중계망과 DMZ·업무망을 잇는 라우터 역할도 합니다.',
     'web': 'DMZ와 내부망을 잇는 리버스 프록시입니다.',
@@ -70,7 +70,7 @@ DESCRIPTIONS = {
     'dashboard': 'Wazuh Dashboard입니다. 보안 이벤트의 검색·분석과 Wazuh 관리 화면을 제공합니다. Core와 별도 계정을 사용합니다.',
     'platform': 'Core 공통 관리 서비스입니다. 로그인·역할·감사·설치된 서비스 목록과 보안 장비 콘솔의 접근을 관리합니다.',
     'lab-client': '연결 시험용 클라이언트입니다. 보안 검사 경로를 통과하는 정상 요청과, 차단되어야 하는 시험 요청(탐지 시그니처 포함)을 보냅니다.',
-    'attacker': '외부망의 공격 실습 단말입니다. 교재의 공격 명령을 여기서 실행하며, 보낸 요청은 방화벽·IPS·웹 방화벽을 지나 자기 주소로 기록됩니다.',
+    'attacker': '외부망의 공격 실습 단말입니다. 교재의 공격 명령을 여기서 실행하며, 보낸 요청은 방화벽·IPS·웹 방화벽을 거치며 이 단말의 주소가 출발지로 기록됩니다.',
     'office-pc': '업무망의 리눅스 PC입니다. 근무자 계정으로 SSH 로그인해 사용하며, 로그인·sudo·계정 변경 기록을 Wazuh 에이전트가 SIEM으로 보냅니다.',
     'lab-target': '연결 시험용 웹 타깃입니다. 정상 통신·접근 제한·경로 복구를 시험하는 응답 서버입니다.',
 }
@@ -165,12 +165,16 @@ def endpoint(request, floor=None):
         # strings can unlock a floor. Commercial providers follow C7 in K10.
         academy=any(c['id']=='academy-reader' for c in data['components'])
         desks=office_desks(data)
-        allowed=['2F','B1','SITE']+(['4F'] if desks else [])+(['6F'] if academy else [])
+        # 1F 보안 로비: the Core admin desks (accounts and access, audit records, license). Admins only.
+        lobby=request.user.profile.role=='admin'
+        allowed=['2F','B1','SITE']+(['4F'] if desks else [])+(['6F'] if academy else [])+(['1F'] if lobby else [])
         if floor is not None and floor not in allowed:
             return JsonResponse({'error':'floor_unavailable'},status=403)
         if floor=='4F':
             return JsonResponse({'floor':'4F','office_desks':True,'desks':desks,'assets':[],'commercial_execution':False,
                                  'locked_seats':'live-fire'})
+        if floor=='1F':
+            return JsonResponse({'floor':'1F','lobby':True,'assets':[],'commercial_execution':False})
         if floor=='6F':
             return JsonResponse({'floor':'6F','catalog_only':True,'entry_route':'/core/#academy','assets':[],
                                  'commercial_execution':False})
@@ -194,7 +198,8 @@ def endpoint(request, floor=None):
                      panels=available_panels, racks=[dict(r, asset_ids=[a['asset_id'] for a in value['assets'] if a['rack_id']==r['id']]) for r in RACKS],
                      host_access={'host':settings.CONFIG['public_host'], 'username_hint':ssh_username, 'port':22},
                      floors=[dict(id=i,title=t,subtitle=s,minimum_tier=m,enabled=i in allowed,
-                                  access_requirement={'4F':'community_office_desks_only',
+                                  access_requirement={'1F':'core_admin_desks_only',
+                                                      '4F':'community_office_desks_only',
                                                       '6F':'community_bundle_and_purchased_catalog',
                                                       '7F':'institution_scenario_purchase',
                                                       '8F':'joint_force_virtual_company'}.get(i,'edition'),

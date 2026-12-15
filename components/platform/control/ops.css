@@ -73,7 +73,7 @@ body.academy-view .workspace-main{background:var(--floor)}
 .facility-assets-filter button[aria-pressed=true]{background:#7350cf;border-color:#8a68e0;color:#fff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
-/* 지금 일어나는 일 — 모든 화면 윗줄 아래의 한 줄(live.js) */
+/* 최근 이벤트 표시줄 — 모든 화면 윗줄 아래(live.js) */
 #live-strip{display:flex;align-items:center;gap:14px;min-height:38px;padding:0 28px;background:#120f1d;border-bottom:1px solid var(--line);font-size:12px;color:var(--ink-2);overflow:hidden}
 #live-strip[hidden],html.in-pane #live-strip{display:none}
 .live-now{display:flex;align-items:center;gap:10px;min-width:0;flex:1}

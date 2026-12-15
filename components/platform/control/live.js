@@ -1,6 +1,6 @@
-/* 지금 일어나는 일(ADR 0024): 누가 무엇을 했는지와 장비가 무엇을 막았는지를 화면이 바로 보여 준다.
+/* 최근 이벤트 표시줄(ADR 0024): 누가 무엇을 했는지와 장비가 무엇을 막았는지를 화면이 바로 보여 준다.
    - 감사 기록을 몇 초마다 읽어 모든 화면 윗줄 아래에 가장 최근 일을 한 줄로 띄운다(새 일이면 빛난다).
-   - 방화벽·IPS·웹 방화벽 기록 원문을 판정(통과·차단·탐지) 줄로 읽는다. 관제 화면과 장비 화면이 같이 쓴다.
+   - 방화벽·IPS·웹 방화벽 기록 원문을 판정(허용·차단·탐지) 줄로 읽는다. 관제 화면과 장비 화면이 같이 쓴다.
    Core 안에 에이전트는 없다. 에이전트가 Core API로 한 일도 사람이 한 일처럼 감사 기록에 남고, 여기는 그것을 읽기만 한다. */
 'use strict';
 window.Live=(()=>{
@@ -29,7 +29,7 @@ window.Live=(()=>{
  const MONTH={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
  function signal(device,line){
   if(device==='fw'){const m=/^(\S+)\s.*?\[xoc-fw\]\s+(ACCEPT|DROP|REJECT)\b(.*)$/.exec(line);if(!m)return null;const f=k=>(new RegExp('\\b'+k+'=(\\S+)').exec(m[3])||[])[1]||'';
-   return {at:m[1],verdict:m[2]==='ACCEPT'?'pass':'block',flow:`${f('SRC')} → ${f('DST')}${f('DPT')?':'+f('DPT'):''}`,why:(f('PROTO')||'')+(m[2]==='ACCEPT'?' 허용 규칙 통과':' 차단 규칙에 걸림'),raw:line};}
+   return {at:m[1],verdict:m[2]==='ACCEPT'?'pass':'block',flow:`${f('SRC')} → ${f('DST')}${f('DPT')?':'+f('DPT'):''}`,why:(f('PROTO')||'')+(m[2]==='ACCEPT'?' 허용 규칙 일치':' 차단 규칙 일치'),raw:line};}
   if(device==='ips'){let j;try{j=JSON.parse(line);}catch{return null;}if(j.event_type!=='alert'||!j.alert)return null;
    return {at:j.timestamp,verdict:j.alert.action==='blocked'?'block':'detect',flow:`${j.src_ip} → ${j.dest_ip}:${j.dest_port}`,why:j.alert.signature||'',raw:line};}
   const m=/^\[\w{3} (\w{3}) (\d+) ([\d:.]+) (\d{4})\].*?\[client ([^\]]+?)(?::\d+)?\] ModSecurity: (Warning|Access denied[^.]*)\.(.*)$/.exec(line);if(!m)return null;
@@ -49,7 +49,7 @@ window.Live=(()=>{
  function draw(fresh){
   const n=strip();if(!n)return;const now=events[0];if(!now){n.hidden=true;return;}
   const d=describe(now);n.hidden=false;
-  n.innerHTML=`<span class="live-now"><span class="live-pulse ${d.tone}"></span><span class="live-text"><b>${e(d.actor)}</b> ${e(d.text)}</span><span class="live-ago">${ago(d.at)}</span></span><span class="live-trail" aria-hidden="true">${events.slice(0,12).map(a=>`<span class="${describe(a).tone}"></span>`).join('')}</span><a class="live-open" href="#audit" data-act="ui.live-open">기록 전체</a>`;
+  n.innerHTML=`<span class="live-now"><span class="live-pulse ${d.tone}"></span><span class="live-text"><b>${e(d.actor)}</b> ${e(d.text)}</span><span class="live-ago">${ago(d.at)}</span></span><span class="live-trail" aria-hidden="true">${events.slice(0,12).map(a=>`<span class="${describe(a).tone}"></span>`).join('')}</span><a class="live-open" href="#audit" data-act="ui.live-open">감사 로그 전체</a>`;
   if(fresh){n.classList.remove('fresh');void n.offsetWidth;n.classList.add('fresh');}
  }
  async function poll(){

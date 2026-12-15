@@ -592,7 +592,7 @@ async def console_request(terminals, request, name, rest):
             ticket = (parse_qs(urlsplit(request.path).query).get('ticket') or [None])[0]
             token = console_pass(terminals, ticket, name)
         except Refused:
-            return _notice(403, '화면을 열 수 없습니다', 'Core 화면에서 다시 여세요. 표는 30초 안에 한 번만 쓸 수 있습니다.')
+            return _notice(403, '화면을 열 수 없습니다', 'Core 화면에서 다시 여세요. 접속 토큰은 30초 안에 한 번만 사용할 수 있습니다.')
         cookie = f'{CONSOLE_COOKIE}={token}; Path={prefix}; HttpOnly; Secure; SameSite=Strict; Max-Age={CONSOLE_HOURS * 3600}'
         return 303, 'See Other', {**common, 'Set-Cookie': cookie, 'Location': prefix + CONSOLE_START.format(name=name)}, b''
     if rest == '':                                  # the cookie is not sent without the final slash: go to the viewer's page

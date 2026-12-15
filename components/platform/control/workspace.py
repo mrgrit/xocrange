@@ -117,10 +117,10 @@ def snapshot(data):
             'served_at':checked.isoformat(), 'edition':edition()}
 
 
-LAB_SEGMENTS = [('ext', '외부망', '10.20.30.0/24', '외부 요청이 처음 닿는 구간. 공격 실습 단말이 여기 있습니다.'),
+LAB_SEGMENTS = [('ext', '외부망', '10.20.30.0/24', '외부 요청이 처음 수신되는 구간. 공격 실습 단말이 여기 있습니다.'),
                 ('pipe', '중계망', '10.20.31.0/24', '방화벽과 IPS만 잇는 구간.'),
-                ('dmz', 'DMZ', '10.20.32.0/24', 'IPS와 웹 방화벽 사이. 웹 서비스의 앞단.'),
-                ('int', '내부망', '10.20.40.0/24', '웹 방화벽 뒤. 실습 대상과 내부 서비스.'),
+                ('dmz', 'DMZ', '10.20.32.0/24', 'IPS와 웹 방화벽 사이. 외부 공개 웹 서비스 구간.'),
+                ('int', '내부망', '10.20.40.0/24', '웹 방화벽 내측. 실습 대상과 내부 서비스.'),
                 ('office', '업무망', '10.20.70.0/24', '내부 근무자의 PC가 있는 구간. IPS 뒤.')]
 
 
@@ -202,7 +202,7 @@ def lab(request):
         if 'attacker' in installed and user and password:
             endpoints.append({'id': 'attacker', 'title': '공격 실습 단말', 'segment': 'ext', 'address': '10.20.30.202',
                               'ssh': f'ssh -p 2202 {user}@{host}', 'username': user, 'password': password,
-                              'note': '교재의 공격 명령을 여기서 실행합니다. 보낸 요청은 방화벽·IPS·웹 방화벽을 지나 이 단말의 주소로 기록됩니다.',
+                              'note': '교재의 공격 명령을 여기서 실행합니다. 보낸 요청은 방화벽·IPS·웹 방화벽을 거치며 이 단말의 주소가 출발지로 기록됩니다.',
                               'inside': [f'curl http://{names[0]}/' if names else None,
                                          f'ssh -p 2222 {user}@10.20.30.1' if 'office-pc' in installed else None]})
         if 'office-pc' in installed and user and password:

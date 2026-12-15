@@ -1,5 +1,5 @@
 /* 기능 위치(ADR 0022): 첫 화면(데이터센터)에서 모든 기능으로 가는 길과, 연 화면을 어디에 보이는가.
-   - 층마다 그 층의 기능을 둔다. 실습 도구(네트워크 시뮬레이터, 클라우드 실습)는 이 데이터센터의 설비가 아니라서 6F 아카데미에 둔다.
+   - 층마다 그 층의 기능을 둔다. 첫 화면에는 목록을 두지 않는다: 층을 눌러 들어가 그 층에서 찾는다. 실습 도구(네트워크 시뮬레이터, 클라우드 실습)는 이 데이터센터의 설비가 아니라서 6F 아카데미에 둔다.
    - 사람이 쓰는 판(Community, Live Fire): 첫 화면에서 연 기능은 새 창으로 열고 첫 화면은 그대로 남는다.
    - Joint Force: 작업 공간을 칸으로 나눈다(첫 화면 + 최대 3칸). 칸 안의 화면은 같은 출처의 틀이다. */
 'use strict';
@@ -17,7 +17,7 @@ window.Places=(()=>{
   const s=S(),admin=s.role==='admin',floors=[];
   const add=(floor,title,items)=>{items=items.filter(Boolean);if(items.length)floors.push({floor,title,items});};
   const core=(id,title,hash,note)=>({id,title,hash,note,kind:'core'});
-  add('1F','보안 로비',admin?[core('access','계정·접근 제어','access','사람과 에이전트 계정, 역할'),core('audit','감사 기록','audit','누가 무엇을 바꿨는지'),core('license','라이선스','license','판과 모듈 권한')]:[]);
+  add('1F','보안 로비',admin?[core('access','계정·접근 제어','access','사람과 에이전트 계정, 역할'),core('audit','감사 기록','audit','계정·권한·장비 설정 변경 이력'),core('license','라이선스','license','등급과 모듈 권한')]:[]);
   add('2F','일반 전산실',[
    ...(s.consoles||[]).map(c=>core('console-'+c,deviceNames[c]||c,c+'/policies','정책 보기·추가·적용')),
    s.siem_available&&{id:'siem',title:'SIEM',href:'/siem/',note:'경보·이벤트 분석(별도 로그인)',kind:'siem'},
@@ -79,11 +79,11 @@ window.Places=(()=>{
   // A link inside the first screen opens its screen beside it (new window or pane); the first screen stays.
   const link=e.target.closest('#dc-stage a[href^="#"]');if(link&&!e.defaultPrevented){const hash=link.getAttribute('href').slice(1);if(hash&&hash!=='datacenter'){e.preventDefault();e.stopPropagation();open({id:'route-'+hash.replace(/[^a-z0-9-]/gi,'-'),title:(link.textContent||'').trim().replace(/\s*[›↗→]\s*$/,'')||titleFor(hash),hash,kind:'core'});}}
  },true);
- // The floor directory shown on the first screen beside the building.
- function directory(){
-  const floors=catalog();
-  return `<div class="dc-inspector-heading"><span class="dc-kicker">FLOOR DIRECTORY</span></div><h3>층별 기능</h3><p class="dc-note">${split()?'기능을 누르면 작업 공간이 나뉘어 옆 칸에 열립니다.':'기능을 누르면 새 창에서 열립니다. 이 화면은 그대로 남습니다.'}</p>${floors.map(f=>`<section class="dc-directory-floor" data-floor="${esc(f.floor)}"><h4><span>${esc(f.floor)}</span>${esc(f.title)}</h4>${f.items.map(i=>`<button type="button" class="dc-place" data-place="${esc(i.id)}" data-act="place.${esc(i.id)}"><strong>${esc(i.title)}</strong>${i.note?`<small>${esc(i.note)}</small>`:''}<span aria-hidden="true">${split()?'▥':'↗'}</span></button>`).join('')}</section>`).join('')}`;
- }
+ // What a floor holds. The first screen shows no list: one picks a floor, then finds the function inside it
+ // (owner 2026-12-15: the agent clicks a floor and finds the menu there). A floor's label says what is inside.
+ function floorItems(floor){return (catalog().find(f=>f.floor===floor)||{items:[]}).items;}
+ const hints={'1F':'계정 · 감사 기록 · 라이선스','2F':'보안 장비 · SIEM · 관제','4F':'업무 PC 자리','6F':'강좌 · 실습 도구'};
+ function floorHint(floor){const items=floorItems(floor);if(!items.length)return '';return floor==='B1'?items.map(i=>i.title).join(' · '):hints[floor]||'';}
  function buttons(items){return items.map(i=>`<button type="button" class="workspace-link dc-console-link" data-place="${esc(i.id)}" data-act="place.${esc(i.id)}">${esc(i.title)} 열기 ${split()?'▥':'↗'}</button>`).join('');}
- return {catalog,find,forAsset,open,close,directory,buttons,get split(){return split();},inPane};
+ return {catalog,find,forAsset,open,close,floorItems,floorHint,buttons,get split(){return split();},inPane};
 })();

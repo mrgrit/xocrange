@@ -1,11 +1,11 @@
-/* 보안 경로 관제(ADR 0024): 요청이 지나가는 길을 무대처럼 보여 준다.
-   외부망의 출발점 → 진입점 → 방화벽 → 침입 방지 → 웹 방화벽 → 내부망 실습 대상을 한 줄의 선으로 잇고,
-   장비 기록에 새 줄이 생기면 그 판정대로 점이 선을 따라 움직인다(통과는 지나가고, 차단은 그 장비에서 터진다).
-   정책 판이 바뀌면 그 장비가 보라색으로 빛나고, 오른쪽 "지금 일어나는 일"에 누가 무엇을 했는지 쌓인다. */
+/* 보안 경로 관제(ADR 0024): 외부 요청이 인라인 보안 장비를 거쳐 내부망 엔드포인트로 전달되는 경로와 장비별 판정을 보여 준다.
+   외부망 클라이언트 → 진입 게이트웨이 → 방화벽 → IPS → 웹 방화벽 → 내부망 엔드포인트를 한 줄로 잇고,
+   장비 로그에 새 이벤트가 생기면 그 판정대로 표시가 경로를 따라 이동한다(허용은 다음 장비로, 차단은 그 장비에서 멈춘다).
+   정책 버전이 바뀌면 그 장비를 보라색으로 표시하고, 오른쪽 이벤트 로그에 보안 이벤트와 감사 이벤트를 시간순으로 쌓는다. */
 'use strict';
 window.NocStage=(()=>{
  const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const PATH=[['ingress',null,'진입점','HTTPS 요청을 받아 검사 구간으로 넘깁니다'],['fw','fw','방화벽','주소·포트로 허용과 차단'],['ips','ips','침입 방지','패킷 내용의 공격 서명'],['web','waf','웹 방화벽','웹 요청의 공격 패턴']];
+ const PATH=[['ingress',null,'진입 게이트웨이','HTTPS 리버스 프록시'],['fw','fw','방화벽','L3/L4 접근 제어 · nftables'],['ips','ips','IPS','시그니처 기반 탐지·차단 · Suricata'],['web','waf','웹 방화벽','HTTP 요청 검사 · ModSecurity CRS']];
  const ZONE={ext:'외부망',user:'사용자망',pipe:'중계망',dmz:'DMZ',int:'내부망',office:'업무망'};
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let state=null,timer=0,healthAt=0,listener=null,drawn={packets:0,ticks:0,feed:0};
@@ -23,22 +23,22 @@ window.NocStage=(()=>{
    ${s.dev?`<button class="ops-cp-open" data-place="console-${s.dev}" data-act="noc.open.${s.dev}" aria-label="${e(s.title)} 정책 화면 열기"></button>`:''}
    <span class="ops-cp-head"><span class="ops-dot"></span><strong>${e(s.title)}</strong>${s.dev?`<span class="ops-rev" data-rev="${s.dev}">정책 —</span>`:''}</span>
    <span class="ops-cp-role">${e(s.role)}</span>
-   ${s.dev?`<span class="ops-counts" data-counts="${s.dev}"><span class="pass"><b>0</b>통과</span><span class="block"><b>0</b>차단</span><span class="detect"><b>0</b>탐지</span></span><span class="ops-last" data-last="${s.dev}">기록을 읽는 중</span>`:'<span class="ops-counts quiet"><span>요청을 받아 넘김</span></span>'}
+   ${s.dev?`<span class="ops-counts" data-counts="${s.dev}"><span class="pass"><b>0</b>허용</span><span class="block"><b>0</b>차단</span><span class="detect"><b>0</b>탐지</span></span><span class="ops-last" data-last="${s.dev}">로그 수신 대기</span>`:'<span class="ops-counts quiet"><span>HTTPS 수신 · 전달</span></span>'}
   </div>`;
   return `<section class="ops-stage" id="noc-stage">
-   <header class="ops-head"><div><p>밖에서 온 요청은 진입점, 방화벽, 침입 방지, 웹 방화벽을 차례로 지나 실습 대상에 닿습니다. 장비가 기록을 남기면 점이 그 길을 따라 움직입니다.</p></div>
+   <header class="ops-head"><div><p>외부 요청은 진입 게이트웨이 → 방화벽 → IPS → 웹 방화벽을 거쳐 내부망 엔드포인트로 전달됩니다. 장비 로그의 이벤트를 판정(허용·차단·탐지)별로 표시합니다.</p></div>
     <div class="ops-health ${up===d.assets.length?'':'warn'}"><b>${up}</b><span>/ ${d.assets.length} 실행 중</span></div></header>
    <div class="ops-body">
     <div class="ops-map" id="ops-map">
-     <div class="ops-zone z-ext"><span>외부망</span></div><div class="ops-zone z-path"><span>검사 구간</span></div><div class="ops-zone z-int"><span>내부망</span></div>
-     <div class="ops-sources">${sources.map(a=>node(a,'ops-node src')).join('')||'<div class="ops-node src"><span class="ops-node-name">외부 사용자</span></div>'}</div>
+     <div class="ops-zone z-ext"><span>외부망</span></div><div class="ops-zone z-path"><span>인라인 보안 장비</span></div><div class="ops-zone z-int"><span>내부망</span></div>
+     <div class="ops-sources">${sources.map(a=>node(a,'ops-node src')).join('')||'<div class="ops-node src"><span class="ops-node-name">외부 클라이언트</span></div>'}</div>
      <div class="ops-path"><div class="ops-wire" aria-hidden="true"></div>${stages.map(cp).join('')}</div>
      <div class="ops-targets">${targets.map(a=>node(a,'ops-node dst')).join('')}</div>
      <div class="ops-packets" aria-hidden="true"></div>
     </div>
-    <aside class="ops-feed"><h3>지금 일어나는 일</h3><ol id="ops-feed"><li class="ops-feed-empty">장비 기록과 작업 기록을 기다리는 중</li></ol></aside>
+    <aside class="ops-feed"><h3>이벤트 로그</h3><ol id="ops-feed"><li class="ops-feed-empty">수신된 이벤트 없음</li></ol></aside>
    </div>
-   <footer class="ops-support"><span class="ops-support-title">함께 도는 서비스</span>${support.map(a=>`<span class="ops-pill ${running(a)?'':'down'}" data-asset="${e(a.asset_id)}"><span class="ops-dot"></span>${e(a.title)}</span>`).join('')}<a class="workspace-link" href="#portal" data-act="noc.go.portal">서비스 현황 전체</a></footer>
+   <footer class="ops-support"><span class="ops-support-title">관련 서비스 상태</span>${support.map(a=>`<span class="ops-pill ${running(a)?'':'down'}" data-asset="${e(a.asset_id)}"><span class="ops-dot"></span>${e(a.title)}</span>`).join('')}<a class="workspace-link" href="#portal" data-act="noc.go.portal">서비스 현황 전체</a></footer>
   </section>`;
  }
  // Feed: newest first, at most 40.
@@ -72,7 +72,7 @@ window.NocStage=(()=>{
  function counts(dev,list){
   const c={pass:0,block:0,detect:0};for(const s of list)c[s.verdict]++;
   const n=document.querySelector(`[data-counts="${dev}"]`);if(n){for(const k of Object.keys(c)){const b=n.querySelector('.'+k+' b');if(b&&b.textContent!==String(c[k])){b.textContent=c[k];b.parentElement.classList.remove('bump');void b.offsetWidth;b.parentElement.classList.add('bump');}}}
-  const last=document.querySelector(`[data-last="${dev}"]`);if(last){const s=list.find(x=>x.verdict!=='pass')||list[0];last.textContent=s?`${s.verdict==='pass'?'통과':s.verdict==='block'?'차단':'탐지'} · ${s.why||s.flow}`:'기록 없음';last.className='ops-last '+(s?.verdict||'');}
+  const last=document.querySelector(`[data-last="${dev}"]`);if(last){const s=list.find(x=>x.verdict!=='pass')||list[0];last.textContent=s?`${s.verdict==='pass'?'허용':s.verdict==='block'?'차단':'탐지'} · ${s.why||s.flow}`:'이벤트 없음';last.className='ops-last '+(s?.verdict||'');}
  }
  async function tick(){
   clearTimeout(timer);
@@ -95,7 +95,7 @@ window.NocStage=(()=>{
     for(const s of added.filter(s=>s.verdict!=='pass').slice(0,6))fresh.push({tone:s.verdict,text:`${s.verdict==='block'?'차단':'탐지'} · ${s.why}`,where:`${Live.DEVICE[dev]} · ${s.flow}`,at:s.at,fresh:true});
     if(state.first)for(const s of list.filter(s=>s.verdict!=='pass').slice(0,4))fresh.push({tone:s.verdict,text:`${s.verdict==='block'?'차단':'탐지'} · ${s.why}`,where:`${Live.DEVICE[dev]} · ${s.flow}`,at:s.at});
    });
-   if(state.first){const recent=(Live.recent()||[]).slice(0,6).map(a=>({tone:a.tone,who:a.actor,text:a.text,where:'작업 기록',at:a.at}));fresh.push(...recent);fresh.sort((a,b)=>new Date(a.at)-new Date(b.at));}
+   if(state.first){const recent=(Live.recent()||[]).slice(0,6).map(a=>({tone:a.tone,who:a.actor,text:a.text,where:'감사 이벤트',at:a.at}));fresh.push(...recent);fresh.sort((a,b)=>new Date(a.at)-new Date(b.at));}
    feed(fresh);drawn.feed+=fresh.length;drawn.ticks++;state.first=false;
    if(Date.now()-healthAt>15000){healthAt=Date.now();try{const d=await api('noc');health(d);}catch{}}
   }
@@ -108,7 +108,7 @@ window.NocStage=(()=>{
  function stop(){clearTimeout(timer);if(listener){Live.off(listener);listener=null;}}
  function mount(){
   stop();state={seen:{},version:{},first:true};healthAt=Date.now();
-  listener=items=>feed(items.map(a=>({tone:a.tone,who:a.actor,text:a.text,where:'작업 기록',at:a.at,fresh:true})));Live.on(listener);
+  listener=items=>feed(items.map(a=>({tone:a.tone,who:a.actor,text:a.text,where:'감사 이벤트',at:a.at,fresh:true})));Live.on(listener);
   tick();
  }
  // What was drawn, for screen tests: every dot comes from a device log line (JF-DEV-PLAN 7: nothing drawn that is not in a record).
