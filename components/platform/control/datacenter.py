@@ -4,7 +4,7 @@ from django.http import JsonResponse
 import re
 from django.views.decorators.http import require_GET
 from .security import protected
-from .workspace import registry, snapshot, panels, document, terminal_targets, terminal_consoles
+from .workspace import registry, snapshot, panels, document, terminal_targets, terminal_consoles, edition
 from datetime import datetime, timezone
 from pathlib import Path
 import json
@@ -167,7 +167,10 @@ def endpoint(request, floor=None):
         desks=office_desks(data)
         # 1F 보안 로비: the Core admin desks (accounts and access, audit records, license). Admins only.
         lobby=request.user.profile.role=='admin'
-        allowed=['2F','B1','SITE']+(['4F'] if desks else [])+(['6F'] if academy else [])+(['1F'] if lobby else [])
+        # XOC 관제센터 (Joint Force, admins): the security operations screens of this Core in one room.
+        ed=edition()
+        control=lobby and ed['tier']=='joint-force' and ed['state']=='active'
+        allowed=['2F','B1','SITE']+(['4F'] if desks else [])+(['6F'] if academy else [])+(['1F'] if lobby else [])+(['XOC'] if control else [])
         if floor is not None and floor not in allowed:
             return JsonResponse({'error':'floor_unavailable'},status=403)
         if floor=='4F':
@@ -175,6 +178,8 @@ def endpoint(request, floor=None):
                                  'locked_seats':'live-fire'})
         if floor=='1F':
             return JsonResponse({'floor':'1F','lobby':True,'assets':[],'commercial_execution':False})
+        if floor=='XOC':
+            return JsonResponse({'floor':'XOC','control_room':True,'assets':[],'commercial_execution':False})
         if floor=='6F':
             return JsonResponse({'floor':'6F','catalog_only':True,'entry_route':'/core/#academy','assets':[],
                                  'commercial_execution':False})
@@ -199,6 +204,7 @@ def endpoint(request, floor=None):
                      host_access={'host':settings.CONFIG['public_host'], 'username_hint':ssh_username, 'port':22},
                      floors=[dict(id=i,title=t,subtitle=s,minimum_tier=m,enabled=i in allowed,
                                   access_requirement={'1F':'core_admin_desks_only',
+                                                      'XOC':'joint_force_control_room_admin',
                                                       '4F':'community_office_desks_only',
                                                       '6F':'community_bundle_and_purchased_catalog',
                                                       '7F':'institution_scenario_purchase',

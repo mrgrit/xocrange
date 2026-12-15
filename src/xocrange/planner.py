@@ -271,6 +271,11 @@ def plan(root: Path, *, preset="bootstrap", include=(), without=(), allow_fixtur
         compose['services']['platform'].update(user='65532:33', volumes=['platform-config:/run/xoc-platform:ro', 'platform-data:/var/lib/xoc-platform', 'platform-socket:/run/xoc-platform-socket'], tmpfs=['/tmp:size=32m,mode=1777'])
         compose.setdefault('volumes', {})['platform-observation'] = {}
         compose['services']['platform']['volumes'].append('platform-observation:/run/xoc-observation:ro')
+        # ADR 0026: the Core SIEM search asks the host evidence service closed questions through its own socket,
+        # like an entitled module (ADR-0008); only the platform user may connect to it.
+        if 'siem' in selected:
+            compose['volumes']['evidence-platform'] = {}
+            compose['services']['platform']['volumes'].append('evidence-platform:/run/xoc-evidence:ro')
     if 'management' in selected:
         for device, service in (('fw','fw'), ('ips','ips'), ('waf','web')):
             # Keep persistent device policy even when its optional GUI is unselected.

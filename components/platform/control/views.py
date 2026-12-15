@@ -68,7 +68,7 @@ def page(request):
 
 @require_GET
 def asset(request, name):
-    if name not in ('app.js', 'style.css', 'workspace.js', 'workspace.css', 'facility.js', 'facility-kit.js', 'facility-map.js', 'facility.css', 'datacenter.js', 'datacenter-scene.js', 'datacenter-architecture.js', 'datacenter.css', 'datacenter-workspaces.js', 'places.js', 'acts.js', 'live.js', 'noc-stage.js', 'ops.css', 'brand.css', 'datacenter-avatars.js', 'academy.js', 'academy-markup.js', 'academy-notebook.js', 'academy-livefire.js', 'academy.css'):
+    if name not in ('app.js', 'style.css', 'workspace.js', 'workspace.css', 'facility.js', 'facility-kit.js', 'facility-map.js', 'facility.css', 'datacenter.js', 'datacenter-scene.js', 'datacenter-architecture.js', 'datacenter.css', 'datacenter-workspaces.js', 'places.js', 'acts.js', 'live.js', 'noc-stage.js', 'siem-search.js', 'ops.css', 'brand.css', 'datacenter-avatars.js', 'academy.js', 'academy-markup.js', 'academy-notebook.js', 'academy-livefire.js', 'academy.css'):
         return JsonResponse({'error': 'not_found'}, status=404)
     return HttpResponse((Path(__file__).parent/name).read_text(), content_type='text/javascript' if name.endswith('.js') else 'text/css')
 
@@ -91,6 +91,7 @@ def session_data(request):
         result['navigation'] = session_navigation(p.role) if not p.must_change_password else []
         from .workspace import screen_layers
         result['layers'] = screen_layers() if p.role == 'admin' and not p.must_change_password else []   # ADR 0025
+        result['siem_search'] = p.role == 'admin' and not p.must_change_password and bool(settings.CONFIG.get('siem_available'))   # ADR 0026
         from .workspace import edition
         result.update(edition=edition(), lab_domain=(settings.CONFIG.get('lab') or {}).get('domain'), public_host=settings.CONFIG['public_host'], release=settings.CONFIG.get('release'))
         from .workspace import cloud_access

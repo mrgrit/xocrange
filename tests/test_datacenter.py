@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from test_registry import registry_files
 from test_platform_security import application, app, login, send
+from test_entitlements import issuer
 
 LOCKED=('1F','3F','4F','5F','7F','8F','XOC')
 
@@ -205,3 +206,26 @@ def test_facility_floors_show_descriptions_and_baseline_only(app,registry_files,
     ups=next((f for f in facilities if f['type']=='ups'),None)
     if ups:
         assert {'label':'방식','value':'이중 변환(온라인)'} in ups['baseline']
+
+
+def test_xoc_control_room_opens_for_admins_under_an_active_joint_force_license(app, registry_files, issuer, tmp_path, monkeypatch):
+    """XOC 관제센터: the operations screens of this Core in one room, for Joint Force admins only."""
+    from django.conf import settings
+    from test_entitlements import IDENTITY
+    sign, keys = issuer
+    directory = tmp_path/'license'; (directory/'trust').mkdir(parents=True)
+    (directory/'identity.json').write_text(json.dumps(IDENTITY))
+    (directory/'trust/ephemeral-test.pem').write_text(keys['ephemeral-test'])
+    token = directory/'license.json'; token.write_text(json.dumps(sign(tier='joint-force')))
+    monkeypatch.setattr(settings, 'ENTITLEMENT_DIR', str(directory), raising=False)
+    login(app, 'operator')
+    assert 'XOC' not in app.get('/core/api/datacenter').json()['allowed_floors']
+    assert app.get('/core/api/datacenter/floors/XOC').status_code == 403
+    login(app)
+    assert 'XOC' in app.get('/core/api/datacenter').json()['allowed_floors']
+    room = app.get('/core/api/datacenter/floors/XOC').json()
+    assert room == {'floor': 'XOC', 'control_room': True, 'assets': [], 'commercial_execution': False}
+    token.write_text(json.dumps(sign(tier='live-fire')))
+    assert app.get('/core/api/datacenter/floors/XOC').status_code == 403
+    token.write_text(json.dumps(sign(tier='joint-force', expires_at='2021-01-01T00:00:00Z')))
+    assert app.get('/core/api/datacenter/floors/XOC').status_code == 403

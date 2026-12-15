@@ -1085,14 +1085,28 @@ function drawControlCenterRoom(fid,detail) {
     g.appendChild(roomLettering(4.98,6.68,z+.58,'EXPERIMENTS',.12,'#e0e9ec'));
   } else {
     // 두 관제 직무는 별도의 콘솔·모니터 벽을 갖는다.
+    // In the working control room (Joint Force) each wall screen opens one operations screen of this Core.
+    const live=fid==='XOC'&&window.Places&&Places.floorItems('XOC').length>0;
+    const screens=[[{act:'jf.replay.open',title:'에이전트 기록 재생'},{place:'audit',title:'감사 기록'},{place:'access',title:'계정 · 접근 제어'}],
+                   [{place:'noc',title:'보안 경로 관제'},{place:'siem-search',title:'SIEM 검색'},{place:'siem',title:'SIEM 대시보드'}]];
     for(let side=0;side<2;side++) {
       const x=.65+side*5.9;
       for(let panel=0;panel<3;panel++) {
         const f=el('g',{transform:roomFace(x+panel*1.55,.24,z+.57)});
+        const item=live?screens[side][panel]:null;
+        const target=item&&(item.place?Places.floorItems('XOC').find(p=>p.id===item.place):window.JFLayer?item:null);
         f.appendChild(roomRect(0,0,1.4,.94,'#152b39',{rx:.035}));
-        f.appendChild(roomRect(.06,.07,1.28,.8,'#214353'));
-        for(let line=0;line<5;line++)f.appendChild(roomRect(.14,.16+line*.11,.84-(line%3)*.14,.025,side?'#91b7d3':'#7fae9c'));
-        g.appendChild(f);
+        f.appendChild(roomRect(.06,.07,1.28,.8,target?'#1d5466':'#214353'));
+        if(target)f.appendChild(roomRect(.14,.66,1.12,.025,side?'#91b7d3':'#7fae9c'));
+        else for(let line=0;line<5;line++)f.appendChild(roomRect(.14,.16+line*.11,.84-(line%3)*.14,.025,side?'#91b7d3':'#7fae9c'));
+        if(target) {
+          // The drawn scene is cloned into the page, so the screen carries attributes for the page's delegated handlers
+          // (data-place → Places.open; data-wall-action → the module layer), not listeners of its own.
+          const button=el('g',{class:'dc-wall-screen','data-act':item.place?'place.'+item.place:item.act,'aria-label':item.title+' 열기',
+            ...(item.place?{'data-place':item.place}:{'data-wall-action':item.act})});
+          // Wall lettering keeps the title readable (the panel face transform would mirror text).
+          button.append(f,roomLettering(x+panel*1.55+.12,.2,z+1.08,item.title,.15,'#e8f6f4',{'font-family':'system-ui,sans-serif'}));g.appendChild(button);
+        } else g.appendChild(f);
       }
       g.appendChild(roomLettering(x,.26,z+1.75,side?'SECURITY OPERATIONS':'AI AGENT OPERATIONS',.19,side?'#b5ccde':accent));
     }
@@ -1290,6 +1304,8 @@ function drawControlCenterRoom(fid,detail) {
   // Cloning removes all original event listeners, including door handlers.
   node=node.cloneNode(true);
   for(const el of node.querySelectorAll('[tabindex],[role],[href]'))for(const a of ['tabindex','role','href'])el.removeAttribute(a);
+  // XOC wall screens stay keyboard-reachable buttons (they open through the page's delegated handlers).
+  for(const n of node.querySelectorAll('.dc-wall-screen')){n.setAttribute('role','button');n.setAttribute('tabindex','0');}
   // Facility floors keep data-facility so Core can attach its own read-only selection (ADR 0010).
   if(keepFacilities)for(const n of node.querySelectorAll('[data-asset^="preview-gpu-"]'))n.setAttribute('data-facility','gpu-'+String(Number(n.getAttribute('data-asset').slice(12))+1).padStart(2,'0'));
   const strip=keepFacilities?['data-asset','data-worker']:['data-asset','data-worker','data-facility'];

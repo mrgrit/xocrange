@@ -20,7 +20,8 @@ window.Places=(()=>{
   add('1F','보안 로비',admin?[core('access','계정·접근 제어','access','사람과 에이전트 계정, 역할'),core('audit','감사 기록','audit','계정·권한·장비 설정 변경 이력'),core('license','라이선스','license','등급과 모듈 권한')]:[]);
   add('2F','일반 전산실',[
    ...(s.consoles||[]).map(c=>core('console-'+c,deviceNames[c]||c,c+'/policies','정책 보기·추가·적용')),
-   s.siem_available&&{id:'siem',title:'SIEM',href:'/siem/',note:'경보·이벤트 분석(별도 로그인)',kind:'siem'},
+   s.siem_search&&core('siem-search','SIEM 검색','siem','저장된 보안 이벤트 검색'),
+   s.siem_available&&{id:'siem',title:'SIEM 대시보드',href:'/siem/',note:'경보·이벤트 분석(별도 로그인)',kind:'siem'},
    nav('noc')&&core('noc','보안 경로 관제','noc','진입 → 방화벽 → IPS → WAF'),
    nav('portal')&&core('portal','서비스 현황','portal','설치된 서비스와 상태'),
    core('lab','실습 환경','lab','실습 대상 주소와 공격 단말'),
@@ -28,6 +29,14 @@ window.Places=(()=>{
   add('4F','운영 사무실',[
    terminals().includes('office-pc')&&{id:'terminal-office-pc',title:'웹 터미널 · 업무용 PC',href:'/terminal/#office-pc',note:'업무망 리눅스 PC',kind:'terminal',target:'office-pc'},
    ...(s.desktops||[]).map(d=>({id:'desktop-'+d,title:'Windows 화면',note:'업무망 Windows 실습 PC',kind:'desktop',target:d}))]);
+  // XOC 관제센터 (Joint Force): the operations wall screens. The same functions stay reachable from 1F and 2F.
+  const jf=(s.edition||{}).tier==='joint-force'&&(s.edition||{}).state==='active';
+  add('XOC','xOC 관제센터',jf&&admin?[
+   nav('noc')&&core('noc','보안 경로 관제','noc','진입 → 방화벽 → IPS → WAF'),
+   s.siem_search&&core('siem-search','SIEM 검색','siem','저장된 보안 이벤트 검색'),
+   s.siem_available&&{id:'siem',title:'SIEM 대시보드',href:'/siem/',note:'경보·이벤트 분석(별도 로그인)',kind:'siem'},
+   core('audit','감사 기록','audit','사람과 에이전트의 변경 기록'),
+   core('access','계정·접근 제어','access','에이전트 계정과 역할')]:[]);
   add('6F','아카데미',[
    nav('academy')&&core('academy','아카데미','academy','강좌·미션·실습 기록'),
    s.netsim&&{id:'netsim',title:'네트워크 시뮬레이터',href:'/core/netsim/',hash:'netsim',note:'라우터·스위치 실습(브라우저 안)',kind:'netsim'},
@@ -38,7 +47,7 @@ window.Places=(()=>{
  function find(id){for(const f of catalog())for(const i of f.items)if(i.id===id)return i;return null;}
  // What a device in the 2F racks opens.
  function forAsset(a){
-  const ids={fw:['console-fw'],ips:['console-ips'],web:['console-waf'],siem:['siem'],indexer:['siem'],dashboard:['siem'],platform:['portal','terminal-host'],attacker:['terminal-attacker','lab'],'office-pc':['terminal-office-pc']}[a.service]||(a.kind==='target'?['lab']:[]);
+  const ids={fw:['console-fw'],ips:['console-ips'],web:['console-waf'],siem:['siem-search','siem'],indexer:['siem-search','siem'],dashboard:['siem'],platform:['portal','terminal-host'],attacker:['terminal-attacker','lab'],'office-pc':['terminal-office-pc']}[a.service]||(a.kind==='target'?['lab']:[]);
   return ids.map(find).filter(Boolean);
  }
  function split(){const e=S().edition||{};return e.tier==='joint-force'&&e.state==='active';}
@@ -82,7 +91,7 @@ window.Places=(()=>{
  // What a floor holds. The first screen shows no list: one picks a floor, then finds the function inside it
  // (owner 2026-12-15: the agent clicks a floor and finds the menu there). A floor's label says what is inside.
  function floorItems(floor){return (catalog().find(f=>f.floor===floor)||{items:[]}).items;}
- const hints={'1F':'계정 · 감사 기록 · 라이선스','2F':'보안 장비 · SIEM · 관제','4F':'업무용 PC','6F':'강좌 · 실습 도구'};
+ const hints={'1F':'계정 · 감사 기록 · 라이선스','2F':'보안 장비 · SIEM · 관제','4F':'업무용 PC','6F':'강좌 · 실습 도구','XOC':'보안 경로 관제 · SIEM 검색 · 에이전트 기록'};
  function floorHint(floor){const items=floorItems(floor);if(!items.length)return '';return floor==='B1'?items.map(i=>i.title).join(' · '):hints[floor]||'';}
  function buttons(items){return items.map(i=>`<button type="button" class="workspace-link dc-console-link" data-place="${esc(i.id)}" data-act="place.${esc(i.id)}">${esc(i.title)} 열기 ${split()?'▥':'↗'}</button>`).join('');}
  return {catalog,find,forAsset,open,close,floorItems,floorHint,buttons,get split(){return split();},inPane};

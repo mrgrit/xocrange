@@ -54,7 +54,15 @@
 .dc-facility{cursor:pointer}.dc-facility:hover,.dc-facility:focus-visible,.dc-facility.selected{filter:drop-shadow(0 0 5px #8ddcff99)}
 .dc-facility-group{font-size:11px;color:#86a9bf;margin:16px 0 0;letter-spacing:.5px}.dc-checks{margin:0;padding-left:18px;color:#bdd0df;font-size:12px;line-height:1.8}
 .dc-link{color:#b8eee9;font-size:11px;text-decoration:none;border:1px solid #58416f;border-radius:5px;padding:7px 10px;white-space:nowrap}.dc-link:hover{background:#44305a}
+button.dc-link{background:none;cursor:pointer;font:inherit;font-size:11px}
 @media(max-width:720px){.dc-link{display:none}}
 .dc-live-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:8px 0 14px}
 .dc-live-metrics div{display:flex;flex-direction:column;gap:2px}
 .dc-live-metrics strong{font-size:15px}
+/* XOC 관제센터: wall screens that open an operations screen */
+.dc-wall-screen{cursor:pointer}
+.dc-wall-screen:hover rect,.dc-wall-screen:focus-visible rect{filter:brightness(1.35)}
+.dc-wall-screen:focus{outline:none}
+/* Split workspace: a narrow pane wraps the datacenter header instead of squeezing the floor title into a column. */
+.pane{container-type:inline-size}
+@container (max-width:980px){.dc-header{flex-wrap:wrap;gap:8px}.dc-heading{flex:1 1 100%}.dc-heading h2{white-space:nowrap;font-size:20px}.dc-heading h2>span{display:none}.dc-header-right{flex-wrap:wrap;gap:8px;justify-content:flex-start}.dc-header-metric{padding-left:8px}}

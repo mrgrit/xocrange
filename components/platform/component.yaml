@@ -47,6 +47,8 @@ build_inputs:
 - control/acts.js
 - control/live.js
 - control/noc-stage.js
+- control/siem-search.js
+- control/siem.py
 - control/ops.css
 - control/facility-catalog.json
 - control/facility.py

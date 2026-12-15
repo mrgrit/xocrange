@@ -90,6 +90,25 @@ def event_excerpt(event: str) -> str:
         return excerpt(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(',', ':')))
     except ValueError:
         return excerpt(event)
+# ADR 0026: the fields the Core SIEM search shows for one event, as a small JSON object (always under 1000 characters).
+SHOWN = ('timestamp', 'event.action', 'event.outcome', 'event.severity', 'network.protocol', 'network.source.ip',
+         'network.destination.ip', 'network.destination.port', 'rule.id', 'http.request.method', 'url.path',
+         'http.response.status_code', 'process.name', 'user.name', 'host.name')
+
+
+def event_fields(event: str) -> str:
+    try:
+        data = json.loads(event)
+    except ValueError:
+        return excerpt(event)
+    out = {}
+    for name in SHOWN:
+        value = data
+        for part in name.split('.'):
+            value = value.get(part) if isinstance(value, dict) else None
+        if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+            out[name] = excerpt(value)[:56] if isinstance(value, str) else value
+    return json.dumps(out, ensure_ascii=False, separators=(',', ':'))[:1000]
 # Raw device record sources by Assessor log name (collector FILES).
 LOG_SOURCES = {'nftables': 'nftables', 'suricata': 'suricata', 'modsec': 'modsecurity',
                'apache-access': 'apache-access', 'apache-error': 'apache-error'}
@@ -207,10 +226,11 @@ class Evaluator:
                 raise XocError('attacker_unknown', 'source_is_attacker needs attacker_ips in the request.')
             clauses.append("json_extract(event, '$.network.source.ip') IN (%s)" % ','.join('?' * len(self.attackers)))
             args.extend(sorted(self.attackers))
+        newest = bool(p.get('newest_first'))      # ADR 0026: the Core SIEM search shows the latest first, as fields
         rows = self.db.execute('SELECT id, observed, event FROM events WHERE ' + ' AND '.join(clauses)
-                               + ' ORDER BY observed LIMIT ?', (*args, MAX_SCAN)).fetchall()
+                               + ' ORDER BY observed' + (' DESC' if newest else '') + ' LIMIT ?', (*args, MAX_SCAN)).fetchall()
         evidence = [{'kind': 'c1_event', 'ref': 'c1:' + r[0], 'sha256': hashlib.sha256(r[2].encode()).hexdigest(),
-                     'observed_at': r[1], 'excerpt': event_excerpt(r[2])} for r in rows[:MAX_EVIDENCE]]
+                     'observed_at': r[1], 'excerpt': (event_fields if newest else event_excerpt)(r[2])} for r in rows[:MAX_EVIDENCE]]
         return len(rows) >= p.get('min_count', 1), len(rows), evidence, None
 
     def check_c1_aggregate(self, check):

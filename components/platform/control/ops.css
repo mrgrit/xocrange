@@ -200,3 +200,11 @@ body.ws-split .ops-body{grid-template-columns:1fr}body.ws-split .ops-feed ol{max
 .ops-feed-item small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ops-head{align-items:center}.ops-body{min-height:440px}
 .ops-wire{height:3px;box-shadow:0 0 18px #8b6bc999,0 0 2px #fff4}
+/* SIEM 검색(ADR 0026) */
+.siem-form{display:grid;grid-template-columns:repeat(5,minmax(120px,1fr)) auto;gap:10px;align-items:end;margin:0 0 12px}
+.siem-form label{display:grid;gap:4px;font-size:12px;color:var(--dim,#a99bbf)}
+.siem-form .siem-value{grid-column:span 1}
+.siem-form button{height:36px;padding:0 18px;border:1px solid;border-radius:6px;cursor:pointer}
+.siem-summary{margin:4px 0 10px;color:#ddd3ee;font-size:13px}
+#siem-results td.mono{font-size:12px}
+@media (max-width:1100px){.siem-form{grid-template-columns:repeat(2,1fr)}}
