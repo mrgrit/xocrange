@@ -26,7 +26,7 @@
 | 수업용 미니 PC 1호 | 192.168.12.110 | 릴리스 `xocrange-core-20261208-40bd8b6`(2026-12-08). 수업 중에는 올리지 않는다 |
 | 시험용 미니 PC 2호(전체 옵션 표준) | 192.168.12.111 | 릴리스 `xocrange-core-20261208-40bd8b6`, 모듈 m15-assessor·m15-notes·m4-facility, 클라우드 실습 설치. 소유자도 직접 올린다 |
 | 시험용 미니 PC 3호(Live Fire 모든 옵션) | 192.168.12.112 | 2026-12-08 새로 설치. 릴리스 `xocrange-core-20261208-40bd8b6`, 등록 `core3.lab`, 모듈 3개, 클라우드 `cloud.core3.lab:4567` |
-| 미니 PC 4호(`xoc-jf1`, Joint Force 시험 장비) | 192.168.12.113 | `main` `43be804` 소스 설치, Live Fire 등록 `jf1.lab`, Joint Force 라이선스(2027-01-13), 운영자 모듈 0.1.2, 실행기. 에이전트는 개발 VM `~/jf-113/`에서 붙인다(Joint Force `docs/development/JF-TEST-MINIPC4.md`). 옛 등록 `lf1.lab` 파일은 `/etc/xocrange/livefire.lf1-20261214` |
+| 미니 PC 4호(`xoc-jf1`, **Joint Force 공식 장비** — 소유자 2026-12-15) | 192.168.12.113 | `main` `43be804` 소스 설치, Live Fire 등록 `jf1.lab`, Joint Force 라이선스(2027-01-13), 운영자 모듈 0.1.2, 실행기. 에이전트는 개발 VM `~/jf-113/`에서 붙인다(Joint Force `docs/development/JF-TEST-MINIPC4.md`). 개발 순서는 Joint Force `docs/development/JF-DEV-PLAN.md`, 다음 Core 릴리스 파일로 바꾼다. 옛 등록 `lf1.lab` 파일은 `/etc/xocrange/livefire.lf1-20261214` |
 | Joint Force 시험 Core | 192.168.16.52 | Joint Force 라이선스(2026-12-20 만료). Core는 `main` `9733174` 소스 설치(2026-12-08), 운영자 모듈 0.1.2(도구 서버 포함, 빈 선택 인자 수정). SIEM은 2026-12-08에 비웠다(소유자 결정) |
 | Range Control | 192.168.16.101 | Live Fire. `backups/forensic-20261206/`은 소유자 말 없이 지우지 않는다 |
 | 클라우드 서버 | 192.168.16.250 | 클라우드 실습 개발용 |
