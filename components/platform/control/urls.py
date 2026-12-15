@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, console, workspace, datacenter, academy, facility, notes, netsim, siem
+from . import views, console, workspace, datacenter, academy, facility, notes, netsim, siem, agent_office
 
 urlpatterns = [path('core/api/datacenter', datacenter.endpoint),
                path('core/api/academy', academy.catalog),
@@ -28,5 +28,5 @@ urlpatterns = [path('core/api/datacenter', datacenter.endpoint),
                path('core/netsim/', netsim.serve), path('core/netsim/<path:name>', netsim.serve),
                path('core/api/session', views.session), path('core/api/login', views.sign_in),
                path('core/api/logout', views.sign_out), path('core/api/password', views.change_password),
-               path('core/api/users', views.users), path('core/api/audit', views.audits), path('core/api/agent-activity', workspace.agent_activity), path('core/api/siem/search', siem.search), path('core/layer/<slug:identifier>.js', workspace.screen_layer),
+               path('core/api/users', views.users), path('core/api/audit', views.audits), path('core/api/agent-activity', workspace.agent_activity), path('core/api/siem/search', siem.search), path('core/api/agent-office', agent_office.overview), path('core/api/agent-office/<slug:kind>/<slug:name>', agent_office.document), path('core/api/agent-office/<slug:kind>/<slug:name>/save', agent_office.save), path('core/api/agent-office/<slug:kind>/<slug:name>/delete', agent_office.delete), path('core/layer/<slug:identifier>.js', workspace.screen_layer),
                path('core/api/devices', views.devices), path('core/api/devices/<str:device>', views.devices)]

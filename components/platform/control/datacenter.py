@@ -170,7 +170,10 @@ def endpoint(request, floor=None):
         # XOC 관제센터 (Joint Force, admins): the security operations screens of this Core in one room.
         ed=edition()
         control=lobby and ed['tier']=='joint-force' and ed['state']=='active'
-        allowed=['2F','B1','SITE']+(['4F'] if desks else [])+(['6F'] if academy else [])+(['1F'] if lobby else [])+(['XOC'] if control else [])
+        # 8F Agent Office (ADR 0027): the module that holds agent-office fills it; Core gives the floor and the file channel.
+        from .agent_office import offered as office_offered
+        office=control and office_offered()
+        allowed=['2F','B1','SITE']+(['4F'] if desks else [])+(['6F'] if academy else [])+(['1F'] if lobby else [])+(['XOC'] if control else [])+(['8F'] if office else [])
         if floor is not None and floor not in allowed:
             return JsonResponse({'error':'floor_unavailable'},status=403)
         if floor=='4F':
@@ -178,6 +181,8 @@ def endpoint(request, floor=None):
                                  'locked_seats':'live-fire'})
         if floor=='1F':
             return JsonResponse({'floor':'1F','lobby':True,'assets':[],'commercial_execution':False})
+        if floor=='8F':
+            return JsonResponse({'floor':'8F','agent_office':True,'assets':[],'commercial_execution':False})
         if floor=='XOC':
             return JsonResponse({'floor':'XOC','control_room':True,'assets':[],'commercial_execution':False})
         if floor=='6F':

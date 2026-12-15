@@ -148,6 +148,13 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
         volume('note-drafts', uid, gid, 0o755)
         requests = volume('note-requests', 65532, 65532, 0o755)
         write(requests/'.core', b'', 0, 0o444)
+    writers = [v for v in services.values() if 'agent-office-state:/run/xoc-agent-office' in v.get('volumes', [])]
+    if writers:
+        # ADR 0027: the same two-directory channel for agent definitions and skills.
+        uid, gid = (int(x) for x in str(writers[0]['user']).split(':'))
+        volume('agent-office-state', uid, gid, 0o755)
+        requests = volume('agent-office-requests', 65532, 65532, 0o755)
+        write(requests/'.core', b'', 0, 0o444)
     if 'office-pc' in selected:
         from .office_setup import account
         account(volume('office-config', 0), config)

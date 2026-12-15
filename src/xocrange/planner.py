@@ -105,6 +105,12 @@ NOTE_ASSIST = "note-assist"
 # holds this capability writes the draft. Files only, one direction each, as with the facility module.
 NOTE_REQUESTS = ("note-requests", "/run/xoc-note-requests")
 NOTE_DRAFTS = ("note-drafts", "/run/xoc-note-drafts")
+# ADR 0027: the module that holds agent-office keeps the agent definitions and skills an administrator edits on
+# the 8F screen. The platform writes the administrator's requests, the module validates them, keeps versions and
+# writes the current state. Files only, as in ADR 0014/0017.
+AGENT_OFFICE = "agent-office"
+AGENT_OFFICE_STATE = ("agent-office-state", "/run/xoc-agent-office")
+AGENT_OFFICE_REQUESTS = ("agent-office-requests", "/run/xoc-agent-office-requests")
 
 
 def evidence_volumes(identifier):
@@ -330,6 +336,19 @@ def plan(root: Path, *, preset="bootstrap", include=(), without=(), allow_fixtur
             mount = f'{volume}:{target}:ro'
             if owner == holders[0] and mount not in compose['services'][name]['volumes']:
                 compose['services'][name]['volumes'].append(mount)
+    holders = [i for i in selected if AGENT_OFFICE in entries[i]["manifest"]["requires"]["capabilities"]]
+    if holders:
+        manifest = entries[holders[0]]["manifest"]
+        if len(holders) > 1 or manifest["kind"] != "module" or not manifest["commercial"]:
+            raise XocError("capability_not_permitted", "One commercial module may hold the agent office.")
+        if 'management' not in selected:
+            raise XocError("missing_capability", "The agent office needs the Core management screen.")
+        for (volume, target), module_mode, platform_mode in ((AGENT_OFFICE_STATE, '', ':ro'), (AGENT_OFFICE_REQUESTS, ':ro', '')):
+            compose.setdefault('volumes', {})[volume] = {}
+            compose['services']['platform']['volumes'].append(f'{volume}:{target}{platform_mode}')
+            for name, owner in owners.items():
+                if owner == holders[0]:
+                    compose['services'][name].setdefault('volumes', []).append(f'{volume}:{target}{module_mode}')
     holders = [i for i in selected if NOTE_ASSIST in entries[i]["manifest"]["requires"]["capabilities"]]
     if holders:
         manifest = entries[holders[0]]["manifest"]

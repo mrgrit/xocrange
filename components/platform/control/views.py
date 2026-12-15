@@ -91,6 +91,8 @@ def session_data(request):
         result['navigation'] = session_navigation(p.role) if not p.must_change_password else []
         from .workspace import screen_layers
         result['layers'] = screen_layers() if p.role == 'admin' and not p.must_change_password else []   # ADR 0025
+        from .agent_office import offered as office_offered
+        result['agent_office'] = p.role == 'admin' and not p.must_change_password and office_offered()   # ADR 0027
         result['siem_search'] = p.role == 'admin' and not p.must_change_password and bool(settings.CONFIG.get('siem_available'))   # ADR 0026
         from .workspace import edition
         result.update(edition=edition(), lab_domain=(settings.CONFIG.get('lab') or {}).get('domain'), public_host=settings.CONFIG['public_host'], release=settings.CONFIG.get('release'))

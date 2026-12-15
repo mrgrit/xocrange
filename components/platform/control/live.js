@@ -19,7 +19,8 @@ window.Live=(()=>{
    console_preview:()=>`${dev} 정책 변경 검토${ver!=null?' (r'+ver+')':''}`,
    console_apply:()=>out==='applied'?`${dev} 정책 적용 r${ver} → r${ver+1}`:`${dev} 정책 적용 ${denied?'거부':'요청'}`,
    terminal_open:()=>`웹 터미널 열기 · ${TERMINAL[t]||t}`,terminal_records:()=>`명령 기록 보기 · ${TERMINAL[t]||t}`,console_open:()=>`Windows 화면 열기 · ${t}`,
-   access:()=>'로그인 없는 요청 차단',authorization:()=>'권한 없는 요청 차단',csrf:()=>'출처 확인 실패 요청 차단',note_assist:()=>'실습 노트 정리 요청'};
+   access:()=>'로그인 없는 요청 차단',authorization:()=>'권한 없는 요청 차단',csrf:()=>'출처 확인 실패 요청 차단',note_assist:()=>'실습 노트 정리 요청',
+   agent_office_put:()=>`에이전트 정의 저장 요청 · ${t}`,agent_office_delete:()=>`에이전트 정의 삭제 요청 · ${t}`};
   const text=(map[a.action]||(()=>a.action.startsWith('facility_')?'설비 조치 · '+a.action.slice(9):a.action))();
   const tone=denied?'block':['applied','changed'].includes(out)||a.action==='console_apply'&&out==='applied'?'change':'ok';
   return {actor:a.actor,text,tone,at:a.at,id:a.id};
