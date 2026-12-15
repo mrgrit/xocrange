@@ -184,6 +184,7 @@ def plan(root: Path, *, preset="bootstrap", include=(), without=(), allow_fixtur
             # The catalog bounds/verifies binary screenshots separately from
             # the 1 MiB JSON/manifest limit; hash their exact installed bytes.
             inputs[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    layers = []
     for identifier in selected:
         entry = entries[identifier]
         manifest, manifest_path = entry["manifest"], entry["path"]
@@ -194,6 +195,15 @@ def plan(root: Path, *, preset="bootstrap", include=(), without=(), allow_fixtur
             source = within(package, relative)
             record(source)
             allowed_build_files.add(source)
+        # ADR 0025: a module may ship one screen layer script. It must be one of its hashed build inputs; the
+        # installer copies it to the platform and the page loads it only while the module's license allows it.
+        if "screen_layer" in manifest:
+            layer_file = manifest["screen_layer"]["file"]
+            if manifest["kind"] != "module" or layer_file not in manifest["build_inputs"] or ".." in layer_file.split("/"):
+                raise XocError("screen_layer", "A screen layer must be a module's own build input.")
+            layer_path = within(package, layer_file)
+            layers.append({"component_id": identifier, "source": str(layer_path.relative_to(root)),
+                           "sha256": hashlib.sha256(layer_path.read_bytes()).hexdigest()})
         if "compose" not in manifest:
             raise XocError("missing_compose", f"Ready component must provide a Compose fragment: {identifier}")
         fragment_path = within(package, manifest["compose"])
@@ -362,7 +372,8 @@ def plan(root: Path, *, preset="bootstrap", include=(), without=(), allow_fixtur
     manifests = [entries[key]['manifest'] for key in selected]
     registry = {'components': [{k: m[k] for k in ('id','title','version','provides','requires','commercial','minimum_tier')} for m in manifests],
                 'panels': registrations(manifests), 'service_owners': owners,
-                'targets': [dict(t, component_id=m['id']) for m in manifests for t in m.get('http_targets', [])]}
+                'targets': [dict(t, component_id=m['id']) for m in manifests for t in m.get('http_targets', [])],
+                'layers': layers}
     lock = {"schema_version": "xoc.plan/0.1.0", "core_version": __version__, "preset": preset,
             "selected": selected, "requested": sorted(requested), "excluded": sorted(excluded),
             "fixtures_allowed": allow_fixtures, "experimental_allowed": allow_experimental,

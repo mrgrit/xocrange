@@ -1,4 +1,5 @@
 """Provision the common gateway and private management volumes without SIEM."""
+import hashlib
 import json
 import os
 import re
@@ -79,6 +80,20 @@ def prepare(engine, project, root, selected, host=None, state=STATE, tls=TLS_STA
     write(config_volume/'config.json', json.dumps(platform_config), 65532)
     if planned is not None:
         write(config_volume/'registry.json', json.dumps(build_registry(planned, config['installation_id'])), 65532)
+        # ADR 0025: module screen layers, copied from the hashed release tree; the platform checks the hash again.
+        layers = config_volume/'layers'
+        layers.mkdir(mode=0o700, exist_ok=True)
+        os.chown(layers, 65532, 65532)
+        wanted = set()
+        for layer in planned['registry'].get('layers', []):
+            data = (root/layer['source']).read_bytes()
+            if hashlib.sha256(data).hexdigest() != layer['sha256']:
+                raise XocError('screen_layer', 'A module screen layer changed after planning.')
+            write(layers/(layer['component_id'] + '.js'), data, 65532)
+            wanted.add(layer['component_id'] + '.js')
+        for old in layers.iterdir():
+            if old.name not in wanted:
+                old.unlink()
     volume('platform-observation', 0, 33, 0o750)
     if 'academy-reader' in selected:
         from .content import bundle

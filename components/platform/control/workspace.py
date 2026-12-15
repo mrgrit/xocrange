@@ -316,3 +316,57 @@ def library(request, article=None):
             'articles':[{k:a[k] for k in ('id','title','summary','minutes')} for a in available]})
     except (OSError, ValueError, KeyError, TypeError):
         return JsonResponse({'error':'content_unavailable'},status=503)
+
+
+# ADR 0025: a licensed module's screen layer, and the agent tool calls it shows.
+def screen_layers():
+    """Installed modules that ship a screen layer and whose license allows them now."""
+    try:
+        data = registry()
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    installed = {c['id']: c for c in data['components']}
+    out = []
+    for layer in data.get('layers', []):
+        component = installed.get(layer.get('component_id'))
+        if component is None:
+            continue
+        try:
+            access(component)
+        except Exception:  # noqa: BLE001 - an unlicensed or unreadable module gets no layer
+            continue
+        out.append(component['id'])
+    return out
+
+
+@require_GET
+@protected('audit.read')
+def screen_layer(request, identifier):
+    import hashlib
+    from django.http import HttpResponse
+    if identifier not in screen_layers():
+        return JsonResponse({'error': 'not_found'}, status=404)
+    expected = next(l['sha256'] for l in registry()['layers'] if l['component_id'] == identifier)
+    path = Path(getattr(settings, 'LAYER_DIR', '/run/xoc-platform/layers'))/(identifier + '.js')
+    try:
+        with path.open('rb') as stream:
+            raw = stream.read(1048577)
+    except OSError:
+        return JsonResponse({'error': 'layer_unavailable'}, status=503)
+    if len(raw) > 1048576 or hashlib.sha256(raw).hexdigest() != expected:
+        return JsonResponse({'error': 'layer_integrity'}, status=503)
+    response = HttpResponse(raw, content_type='text/javascript')
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
+@require_GET
+@protected('audit.read')
+def agent_activity(request):
+    try:
+        value = document('AGENT_ACTIVITY_FILE', '/run/xoc-observation/agent-activity.json')
+        if value.get('schema_version') != 'xoc.agent-activity-view/0.1.0' or not isinstance(value.get('records'), list):
+            raise ValueError
+    except (OSError, ValueError, AttributeError):
+        return JsonResponse({'records': [], 'available': False})
+    return JsonResponse({'records': value['records'][-1000:], 'observed_at': value.get('observed_at'), 'available': True})

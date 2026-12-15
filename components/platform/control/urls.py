@@ -28,5 +28,5 @@ urlpatterns = [path('core/api/datacenter', datacenter.endpoint),
                path('core/netsim/', netsim.serve), path('core/netsim/<path:name>', netsim.serve),
                path('core/api/session', views.session), path('core/api/login', views.sign_in),
                path('core/api/logout', views.sign_out), path('core/api/password', views.change_password),
-               path('core/api/users', views.users), path('core/api/audit', views.audits),
+               path('core/api/users', views.users), path('core/api/audit', views.audits), path('core/api/agent-activity', workspace.agent_activity), path('core/layer/<slug:identifier>.js', workspace.screen_layer),
                path('core/api/devices', views.devices), path('core/api/devices/<str:device>', views.devices)]

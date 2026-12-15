@@ -17,6 +17,8 @@ async function api(path,body){
 function notice(text,error=false){clearTimeout(noticeTimer);$('notice').textContent=text;$('notice').classList.toggle('error',error);$('notice').hidden=false;noticeTimer=setTimeout(()=>$('notice').hidden=true,error?12000:5000);}
 async function act(fn){try{await fn();}catch(e){notice(e.message,true);}}
 function date(value){return value?new Date(value).toLocaleString('ko-KR',{hour12:false}):'—';}
+// ADR 0025: a licensed module's screen layer (top window only; Core checks license and hash before serving it).
+function loadLayers(){if(window.top!==window.self)return;for(const id of session.layers||[]){if(!/^[a-z][a-z0-9-]{0,63}$/.test(id)||document.querySelector(`script[data-layer="${id}"]`))continue;const s=document.createElement('script');s.src='/core/layer/'+id+'.js';s.dataset.layer=id;document.head.append(s);}}
 function badge(action){const text={accept:'허용',drop:'차단',reject:'거부',alert:'탐지',pass:'통과',deny:'차단',block:'차단'}[action]||action;return `<span class="badge ${['accept','pass'].includes(action)?'allow':['drop','reject','deny','block'].includes(action)?'deny':'detect'}">${esc(text)}</span>`;}
 function empty(title,description,button=''){return `<div class="empty">${icon('list')}<strong>${esc(title)}</strong><p>${esc(description)}</p>${button}</div>`;}
 function field(name,label,value='',placeholder='',type='text'){return `<label>${label}<input name="${name}" value="${esc(value)}" placeholder="${esc(placeholder)}" type="${type}" maxlength="300"></label>`;}
@@ -24,7 +26,7 @@ function select(name,label,options,value){return `<label>${label}<select name="$
 function check(name,label,value){return `<label class="checkbox"><input type="checkbox" name="${name}" ${value?'checked':''}>${esc(label)}</label>`;}
 function route(){const parts=location.hash.slice(1).split('/');view=labels[parts[0]]?parts[0]:(session.navigation?.some(p=>p.id==='datacenter')?'datacenter':session.navigation?.some(p=>p.id==='portal')?'portal':session.consoles?.[0]||'lab');tab=['academy','module'].includes(view)&&/^(?:[a-z][a-z0-9-]{0,63}|M(?:[1-9]|1[0-9]))$/.test(parts[1]||'')?parts[1]:tabLabels[parts[1]]?parts[1]:'policies';search='';actionFilter='';sub=parts.slice(2).map(x=>{try{return decodeURIComponent(x);}catch{return '';}});act(load);}
 async function refreshSession(){
- try{session=await api('session');}finally{$('login-form').querySelector('button').disabled=false;}$('login').hidden=session.authenticated;$('account').hidden=!session.authenticated;
+ try{session=await api('session');}finally{$('login-form').querySelector('button').disabled=false;}loadLayers();$('login').hidden=session.authenticated;$('account').hidden=!session.authenticated;
  if(!session.authenticated){Academy.clear();DataCenter.clear();terminalDock('close');return;}
  $('identity').textContent=session.username+' · '+({admin:'관리자',operator:'운영자',viewer:'조회자'}[session.role]||session.role);
  $('siem-link').hidden=!session.siem_available;workspaceNavigation();$('terminal-open').hidden=$('terminal-nav').hidden=!(session.terminal||[]).length;

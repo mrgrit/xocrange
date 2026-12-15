@@ -31,6 +31,14 @@ def publish(name, value):
 
 publish('health', observe(engine, planned['compose']['name'], registry))
 
+# ADR 0025: the last agent tool calls (receipt fields only) for the screen layer of an agent module.
+# Read-only and bounded; never blocks the service health.
+try:
+    from xocrange.agent_activity import recent
+    publish('agent-activity', recent())
+except Exception:  # noqa: BLE001
+    pass
+
 
 # Where the school's practice cloud is, for the platform's page (ADR 0015 §3). Only an enrolled Core asks Range
 # Control, at most once a minute. Never blocks the service health or the network view.

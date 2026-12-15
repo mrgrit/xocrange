@@ -58,7 +58,8 @@ def build_registry(planned, installation_id):
         assets.append(validate(asset, 'c5-asset'))
     return dict(schema_version='xoc.registry/0.1.0', plan_id=planned['lock']['plan_id'],
                 installation_id=installation_id, components=metadata['components'],
-                panels=metadata['panels'], assets=assets)
+                panels=metadata['panels'], assets=assets,
+                layers=[{'component_id': l['component_id'], 'sha256': l['sha256']} for l in metadata.get('layers', [])])
 
 
 def observe(engine, project, registry):

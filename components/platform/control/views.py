@@ -89,6 +89,8 @@ def session_data(request):
         result.update(authenticated=True, username=request.user.username, role=p.role, must_change_password=p.must_change_password)
         from .workspace import session_navigation
         result['navigation'] = session_navigation(p.role) if not p.must_change_password else []
+        from .workspace import screen_layers
+        result['layers'] = screen_layers() if p.role == 'admin' and not p.must_change_password else []   # ADR 0025
         from .workspace import edition
         result.update(edition=edition(), lab_domain=(settings.CONFIG.get('lab') or {}).get('domain'), public_host=settings.CONFIG['public_host'], release=settings.CONFIG.get('release'))
         from .workspace import cloud_access
