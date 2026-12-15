@@ -1,10 +1,10 @@
 /* 기능 위치(ADR 0022): 첫 화면(데이터센터)에서 모든 기능으로 가는 길과, 연 화면을 어디에 보이는가.
    - 층마다 그 층의 기능을 둔다. 실습 도구(네트워크 시뮬레이터, 클라우드 실습)는 이 데이터센터의 설비가 아니라서 6F 아카데미에 둔다.
    - 사람이 쓰는 판(Community, Live Fire): 첫 화면에서 연 기능은 새 창으로 열고 첫 화면은 그대로 남는다.
-   - Joint Force: 작업 공간을 칸으로 나눈다(첫 화면 + 최대 3칸). 칸 안의 화면은 같은 출처의 틀이다(`?pane=1`). */
+   - Joint Force: 작업 공간을 칸으로 나눈다(첫 화면 + 최대 3칸). 칸 안의 화면은 같은 출처의 틀이다. */
 'use strict';
 window.Places=(()=>{
- const inPane=new URLSearchParams(location.search).has('pane');
+ const inPane=window.top!==window.self;   // a Core screen inside a pane of the same Core (the front answers 400 to a query on /core/)
  if(inPane)document.documentElement.classList.add('in-pane');
  const MAX=3;let panes=[];
  const S=()=>(typeof session==='object'&&session)||{};   // app.js's session (a global binding, not a window property)
@@ -67,7 +67,7 @@ window.Places=(()=>{
   if(open){open.node.classList.remove('pane-flash');void open.node.offsetWidth;open.node.classList.add('pane-flash');return;}
   if(panes.length>=MAX)close(panes[0].id);
   const node=document.createElement('section');node.className='pane';node.dataset.pane=place.id;
-  const src=place.kind==='core'?'/core/?pane=1'+(place.hash?'#'+place.hash:''):place.href;
+  const src=address(place);
   node.innerHTML=`<header class="pane-bar"><strong>${esc(place.title)}</strong><span class="pane-actions"><button type="button" class="quiet" data-pane-window="${esc(place.id)}" data-act="pane.window.${esc(place.id)}">새 창</button><button type="button" class="quiet" data-pane-close="${esc(place.id)}" data-act="pane.close.${esc(place.id)}" aria-label="${esc(place.title)} 칸 닫기">닫기 ×</button></span></header><iframe title="${esc(place.title)}" src="${esc(src)}"></iframe>`;
   g.append(node);panes.push({id:place.id,place,node});layout();
  }

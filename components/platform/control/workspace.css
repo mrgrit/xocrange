@@ -51,7 +51,9 @@ html.in-pane .sidebar,html.in-pane .topbar{display:none}
 html.in-pane .workspace-main{margin-left:0;width:100%}
 html.in-pane .content{padding:10px 12px;max-width:none}
 html.in-pane .dc-stage{height:calc(100dvh - 20px);min-height:0}
+body.split .shell{width:100%}
 body.split .workspace-main{height:100dvh;display:flex;flex-direction:column}
+body.split .dc-stage.has-selection .dc-layout{grid-template-columns:minmax(0,1fr) 250px}
 .pane-grid{display:contents}
 body.split .pane-grid{display:grid;flex:1;min-height:0;gap:8px;padding:8px;background:#ece8f3;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr)}
 body.split .pane-grid[data-n="3"] .pane-main{grid-row:span 2}
