@@ -1,7 +1,7 @@
 """ADR 0029: network simulator labs kept on the Core.
 
 The simulator still runs in the browser (and, for a Joint Force agent, in its tool server); the Core keeps the lab
-document (`net.toJSON()` of the simulator, format `xoc-netsim`) for its owner, so the same lab opens on the 6F screen
+document (`net.toJSON()` of the simulator, format `xoc-netsim`, sent as a JSON string) for its owner, so the same lab opens on the 6F screen
 wherever it was changed. The Core checks the document's shape and size only; it does not run, grade or interpret it.
 An administrator may watch (read only) the labs of agent accounts: what an agent builds is seen from the datacenter.
 """
@@ -30,7 +30,15 @@ def _title(value):
     return value.strip()
 
 
-def _document(value):
+def _document(text):
+    # The document travels as one JSON string: the WAF exempts that one field on these routes (its IOS command text reads
+    # as command injection to CRS), and parsing every device field as a request argument costs the WAF seconds per save.
+    if not isinstance(text, str) or len(text.encode()) > DOCUMENT_LIMIT:
+        raise ValidationError('invalid_document' if not isinstance(text, str) else 'document_too_large')
+    try:
+        value = json.loads(text)
+    except (ValueError, RecursionError):
+        raise ValidationError('invalid_document')
     if not isinstance(value, dict) or value.get('format') != 'xoc-netsim' or type(value.get('version')) is not int:
         raise ValidationError('invalid_document')
     if not isinstance(value.get('devices'), list) or len(value['devices']) > 200 or not all(isinstance(d, dict) for d in value['devices']):

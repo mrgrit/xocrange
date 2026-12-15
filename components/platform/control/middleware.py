@@ -19,7 +19,7 @@ class Boundary:
             if re.fullmatch(r'/core/api/academy/records(?:/[0-9a-f-]{36})?',request.path): limit=750000
             if re.fullmatch(r'/core/api/academy/records/[0-9a-f-]{36}/images',request.path): limit=750000
             if re.fullmatch(r'/core/api/agent-office/(?:agent|skill)/[a-z0-9-]{1,64}/save',request.path): limit=400000   # ADR 0027: up to 64 KiB of text
-            if re.fullmatch(r'/core/api/netsim/labs(?:/[0-9a-f-]{36}/save)?',request.path): limit=600000   # ADR 0029: a lab document up to 512 KiB
+            if re.fullmatch(r'/core/api/netsim/labs(?:/[0-9a-f-]{36}/save)?',request.path): limit=900000   # ADR 0029: a lab document up to 512 KiB, sent as an escaped JSON string
             if request.META.get('CONTENT_LENGTH', '0').isdigit() and int(request.META.get('CONTENT_LENGTH', '0')) > limit:
                 return JsonResponse({'error': 'body_too_large'}, status=413)
             if request.GET or request.META.get('HTTP_AUTHORIZATION'):

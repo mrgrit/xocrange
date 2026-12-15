@@ -84,7 +84,7 @@ async function push(net) {
   if (text === last) { status(`Core에 저장됨 · r${current.revision}`); return; }
   try {
     const title = (net.meta.name || '').trim().slice(0, 80) || '이름 없는 랩';
-    const result = await api(`netsim/labs/${current.id}/save`, { document: doc, revision: current.revision, title });
+    const result = await api(`netsim/labs/${current.id}/save`, { document: text, revision: current.revision, title });
     current.revision = result.revision;
     last = text;
     status(`Core에 저장됨 · r${current.revision} · ${when(new Date())}`);
@@ -121,7 +121,7 @@ keep.addEventListener('click', async () => {
     const doc = editor.export();
     delete doc.checks;
     const title = (editor.net.meta.name || '').trim().slice(0, 80) || '이름 없는 랩';
-    const lab = await api('netsim/labs', { title, document: doc });
+    const lab = await api('netsim/labs', { title, document: JSON.stringify(doc) });   // one string field: see ADR 0029
     location.search = `?lab=${lab.id}`;
   } catch (error) {
     keep.disabled = false;
