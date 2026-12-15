@@ -25,7 +25,7 @@ const Academy=(()=>{
    const c=await api('academy/courses/'+encodeURIComponent(parts[2]));if(sequence!==loadSequence)return;course=c;renderCourse();return;
   }
   const [d,guides]=await Promise.all([api('academy'),api('library')]);if(sequence!==loadSequence)return;
-  $('system-view').innerHTML=`<div class="ac-home ac-library-home">${DataCenterWorkspaces.catalog(d)}<details class="ac-guides"><summary>Core 운영 가이드</summary><div class="ac-guide-grid">${guides.articles.map(g=>`<a class="panel" href="#academy/${g.id}"><h4>${esc(g.title)}</h4><p>${esc(g.summary)}</p></a>`).join('')}</div></details></div>`;
+  $('system-view').innerHTML=`<div class="ac-home ac-library-home">${DataCenterWorkspaces.catalog(d)}<details class="ac-guides"><summary id="academy-guides">Core 운영 가이드</summary><div class="ac-guide-grid">${guides.articles.map(g=>`<a class="panel" href="#academy/${g.id}"><h4>${esc(g.title)}</h4><p>${esc(g.summary)}</p></a>`).join('')}</div></details></div>`;
   DataCenterWorkspaces.bindCatalog($('system-view'));
   $('sync-status').textContent='아카데미 · 개인 학습 기록';
  }
