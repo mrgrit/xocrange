@@ -30,6 +30,11 @@ STATE_LIMIT = 1048576
 STALE_SECONDS = 60             # the module rewrites its state every few seconds
 REQUEST_TTL = timedelta(minutes=10)
 REQUEST_LIMIT = 16
+TASK_TEXT_LIMIT = 2000
+REPORT_LIMIT = 16384
+TASK_STATUS = ('queued', 'running', 'done', 'failed')
+TASK_KEYS = {'task_id', 'text', 'requested_by', 'created_at', 'skills', 'status'}
+TASK_OPTIONAL = {'started_at', 'finished_at', 'report', 'model', 'turns', 'duration_seconds'}
 
 
 def _state_dir():
@@ -111,6 +116,40 @@ def state():
     return value
 
 
+def tasks():
+    """The module's task list (tasks.json beside state.json), or None when the module keeps no tasks. Anything outside the
+    contract discards the whole list. Texts are shown as text, never as markup."""
+    path = _state_dir()/'tasks.json'
+    if not path.exists():
+        return None
+    def fail():
+        raise ValueError('agent_office_tasks')
+    value = json.loads(_load(path, STATE_LIMIT))
+    if not isinstance(value, dict) or set(value) != {'schema_version', 'updated_at', 'tasks'} or value['schema_version'] != 'xoc.agent-office-tasks/0.1.0':
+        fail()
+    if not _stamp(value['updated_at']) or not isinstance(value['tasks'], list) or len(value['tasks']) > 50:
+        fail()
+    for t in value['tasks']:
+        if not isinstance(t, dict) or not TASK_KEYS <= set(t) <= TASK_KEYS | TASK_OPTIONAL:
+            fail()
+        if not isinstance(t['task_id'], str) or not RID.fullmatch(t['task_id']) or t['status'] not in TASK_STATUS or not isinstance(t['skills'], bool):
+            fail()
+        if not isinstance(t['text'], str) or not 1 <= len(t['text']) <= TASK_TEXT_LIMIT or CONTROL.search(t['text']):
+            fail()
+        if not isinstance(t['requested_by'], str) or not 1 <= len(t['requested_by']) <= 150 or CONTROL.search(t['requested_by']):
+            fail()
+        if not all(_stamp(t[k]) for k in ('created_at', 'started_at', 'finished_at') if k in t):
+            fail()
+        if 'report' in t and (not isinstance(t['report'], str) or len(t['report']) > REPORT_LIMIT or CONTROL.search(t['report'])):
+            fail()
+        if 'model' in t and (not isinstance(t['model'], str) or len(t['model']) > 80 or CONTROL.search(t['model'])):
+            fail()
+        for key, top in (('turns', 100000), ('duration_seconds', 86400)):
+            if key in t and (isinstance(t[key], bool) or not isinstance(t[key], int) or not 0 <= t[key] <= top):
+                fail()
+    return value['tasks']
+
+
 def _prune(handled, now):
     """Remove requests the module answered and ones nobody picked up. Returns how many still wait."""
     waiting = 0
@@ -150,8 +189,15 @@ def overview(request):
         return JsonResponse({'error': exc.code}, status=403)
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return JsonResponse({'error': 'agent_office_unavailable'}, status=503)
-    return JsonResponse({'documents': value['documents'], 'handled': value['handled'], 'alive': value['alive'],
-                         'updated_at': value['updated_at'], 'waiting': waiting})
+    try:
+        listed, tasks_error = tasks(), None
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        listed, tasks_error = [], 'agent_office_tasks_unavailable'       # the documents stay usable
+    answer = {'documents': value['documents'], 'handled': value['handled'], 'alive': value['alive'],
+              'updated_at': value['updated_at'], 'waiting': waiting, 'tasks': listed}
+    if tasks_error:
+        answer['tasks_error'] = tasks_error
+    return JsonResponse(answer)
 
 
 @require_GET
@@ -238,3 +284,37 @@ def save(request, kind, name):
 @protected('users.manage')
 def delete(request, kind, name):
     return _request(request, kind, name, 'delete')
+
+
+@require_POST
+@protected('users.manage')
+def task(request):
+    """A request sentence for the operator agent (ADR 0027 revision). Core keeps nothing but the audit row with the text's hash;
+    the module keeps the task and its report, the runner on the model host runs it."""
+    from .views import data as body
+    try:
+        value = body(request, ('text', 'skills'), ())
+        text, skills = value['text'], value['skills']
+        if not isinstance(text, str) or not text.strip() or len(text) > TASK_TEXT_LIMIT or CONTROL.search(text) or not isinstance(skills, bool):
+            raise ValueError
+    except (ValueError, TypeError, KeyError, ValidationError):
+        return JsonResponse({'error': 'invalid_input'}, status=400)
+    document_ = {'schema_version': 'xoc.agent-office-task/0.1.0', 'request_id': secrets.token_hex(16),
+                 'created_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'requested_by': request.user.username[:150], 'text': text.strip(), 'skills': skills}
+    try:
+        missing = _available()
+        if missing:
+            return missing
+        problem = _hand_over(request, document_)
+        if problem:
+            return problem
+    except entitlements.Denied as exc:
+        audit(request, 'agent_office_task', 'denied', 'task')
+        return JsonResponse({'error': exc.code}, status=403)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return JsonResponse({'error': 'agent_office_unavailable'}, status=503)
+    raw = document_['text'].encode()
+    audit(request, 'agent_office_task', 'requested', 'task', after={'request_id': document_['request_id'], 'size': len(raw),
+                                                                     'sha256': hashlib.sha256(raw).hexdigest(), 'skills': skills})
+    return JsonResponse({'request_id': document_['request_id']}, status=202)

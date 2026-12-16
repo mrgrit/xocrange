@@ -24,6 +24,21 @@
 3. **8F Agent Office 층.** Joint Force 라이선스가 유효하고 관리자이며 `agent-office` 모듈이 있을 때 8F가 열린다(서버가 판단).
    Core는 층과 빈 자리(`#agent-office-slot`, 이벤트 `xoc:module-slot`)만 준다. 목록·편집 화면은 모듈의 화면 층(ADR 0025)이 그린다.
 
-## 남은 것
+## 개정(2026-12-16): 작업 요청과 결과 보고
 
-- 작업 요청·결과 보고 창(JF-DEV-PLAN 3단계 5번)도 같은 층에 둔다. 통로는 이 ADR의 파일 통로를 넓혀 쓴다.
+JF-DEV-PLAN 3단계 5번. 사람이 8F에서 운영 에이전트에게 일을 시키고 보고를 받는다. Core는 여전히 글을 나를 뿐이다.
+
+1. **요청.** `POST /core/api/agent-office/tasks` `{text, skills}`(관리자, `users.manage`). 요청 문장은 2000자 이하, 제어 문자 없음.
+   `skills: false`면 그 실행에는 skill을 주지 않는다(같은 요청을 skill 있음·없음으로 비교). 같은 요청 폴더에 파일 하나
+   (`xoc.agent-office-task/0.1.0`). 감사 기록 `agent_office_task`에는 문장의 sha256과 길이만 남긴다.
+2. **목록과 보고.** 모듈은 `state.json` 옆에 `tasks.json`(`xoc.agent-office-tasks/0.1.0`: 최근 50건, 상태 `queued`·`running`·
+   `done`·`failed`, 시작·끝 시각, 보고 16KiB 이하, 모델 이름, 턴 수, 걸린 시간)을 쓴다. `GET /core/api/agent-office`가 `tasks`로
+   돌려준다. 파일이 없으면 `null`(작업을 받지 않는 모듈), 계약 밖이면 빈 목록과 `tasks_error`(문서 목록은 그대로 쓴다).
+   계약을 따로 둔 까닭: 설치 순서가 어떻든 예전 Core·예전 모듈이 `state.json`을 그대로 읽는다. 예전 모듈은 작업 요청을 모르는
+   요청으로 거절한다.
+3. **실행은 Core 밖.** 모듈이 작업을 보관하고, 모델 호스트의 실행기가 가져가 실행하고 보고를 돌려준다(Joint Force ADR 0008).
+   Core는 모델을 부르지 않는다. 보고와 요청 문장은 화면에서 글자로만 보인다(마크업으로 해석하지 않는다).
+4. **WAF.** 8F의 두 글 필드는 데이터로 저장되고 실행되지 않는데 웹 공격 skill·요청은 공격 문자열을 인용한다. 그래서 그 경로의
+   그 필드 하나만 CRS에서 뺀다: 저장 경로의 `content`(규칙 110105), 작업 요청 경로의 `text`(110106). 이름·`skills`·다른 필드는
+   전체 규칙을 그대로 받는다.
+

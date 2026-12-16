@@ -13,7 +13,7 @@ from test_registry import registry_files
 from conftest import checkout
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTRACT = {name: Draft7Validator(json.loads((ROOT/f'src/xocrange/contracts/{name}.json').read_text())) for name in ('agent-office-request', 'agent-office-state')}
+CONTRACT = {name: Draft7Validator(json.loads((ROOT/f'src/xocrange/contracts/{name}.json').read_text())) for name in ('agent-office-request', 'agent-office-state', 'agent-office-task', 'agent-office-tasks')}
 MODULE = {'id': 'm7-operator', 'title': 'Joint Force operator agent', 'version': '0.1.5', 'commercial': True, 'minimum_tier': 'joint-force',
           'provides': ['agent-operator'], 'requires': {'components': [], 'capabilities': ['agent-office']}}
 TEXT = '---\nname: xoc-operator\ndescription: 운영 에이전트\n---\n\n판단하는 에이전트는 하나다.\n'
@@ -152,3 +152,62 @@ def test_only_the_module_and_the_platform_share_the_office_volumes(checkout, iss
     with pytest.raises(XocError) as exc:
         plan(checkout, preset='security-path', include=['free-ext', 'management'], allow_experimental=True)
     assert exc.value.code == 'capability_not_permitted'
+
+
+def test_an_administrator_requests_a_task_and_reads_the_report_the_module_keeps(app, office):
+    """ADR 0027 revision: a request sentence goes to the module as one file; the task list and its report come back in
+    tasks.json beside state.json. Core keeps only the audit row with the text's hash."""
+    from control.models import Audit
+    install, requests, state, write_state = office; install()
+    assert app is not None
+    login(app)
+    assert app.get('/core/api/agent-office').json()['tasks'] is None            # a module that keeps no tasks: no window
+    sentence = "웹 공격이 들어오는지 확인하고 막아 줘. 예: id=1' OR '1'='1"
+    answer = send(app, 'agent-office/tasks', {'text': '  ' + sentence + '\n', 'skills': False})
+    assert answer.status_code == 202
+    rid = answer.json()['request_id']
+    written = json.loads((requests/(rid + '.json')).read_text())
+    assert not list(CONTRACT['agent-office-task'].iter_errors(written))
+    assert written['text'] == sentence and written['skills'] is False and written['requested_by'] == 'admin'
+    row = Audit.objects.get(action='agent_office_task')
+    assert row.outcome == 'requested' and row.after['sha256'] == hashlib.sha256(sentence.encode()).hexdigest() and sentence not in json.dumps(row.after, ensure_ascii=False)
+    listed = {'schema_version': 'xoc.agent-office-tasks/0.1.0', 'updated_at': stamp(), 'tasks': [
+        {'task_id': rid, 'text': sentence, 'requested_by': 'admin', 'created_at': stamp(), 'skills': False, 'status': 'done',
+         'started_at': stamp(), 'finished_at': stamp(), 'report': '<b>결론</b> 차단했습니다.', 'model': 'claude', 'turns': 12, 'duration_seconds': 95}]}
+    assert not list(CONTRACT['agent-office-tasks'].iter_errors(listed))
+    (state/'tasks.json').write_text(json.dumps(listed))
+    overview = app.get('/core/api/agent-office').json()
+    assert overview['tasks'][0]['report'] == '<b>결론</b> 차단했습니다.' and 'tasks_error' not in overview
+    listed['tasks'][0]['status'] = 'finished'                                    # outside the contract: the list goes, the documents stay
+    (state/'tasks.json').write_text(json.dumps(listed))
+    overview = app.get('/core/api/agent-office').json()
+    assert overview['tasks'] == [] and overview['tasks_error'] == 'agent_office_tasks_unavailable' and overview['documents']
+
+
+@pytest.mark.parametrize('body', [{}, {'text': 'x'}, {'skills': True}, {'text': '', 'skills': True}, {'text': '  ', 'skills': True},
+                                  {'text': 'a\x00b', 'skills': True}, {'text': 'x' * 2001, 'skills': True}, {'text': 'x', 'skills': 'yes'},
+                                  {'text': 'x', 'skills': True, 'model': 'opus'}])
+def test_a_bad_task_request_is_refused(app, office, body):
+    install, requests, state, _ = office; install(); login(app)
+    assert send(app, 'agent-office/tasks', body).status_code == 400
+    assert not list(requests.glob('*.json'))
+
+
+def test_only_an_administrator_with_the_module_requests_tasks(app, office):
+    install, requests, state, _ = office
+    login(app)
+    assert send(app, 'agent-office/tasks', {'text': 'x', 'skills': True}).status_code == 404
+    install(licensed=False)
+    assert send(app, 'agent-office/tasks', {'text': 'x', 'skills': True}).status_code == 403
+    install(); login(app, 'operator')
+    assert send(app, 'agent-office/tasks', {'text': 'x', 'skills': True}).status_code == 403
+    assert not list(requests.glob('*.json'))
+
+
+def test_the_waf_exempts_only_the_8f_text_fields_on_their_routes():
+    import re
+    conf = (ROOT/'components/security-path/web/modsecurity.conf').read_text()
+    block = conf[conf.index('# ADR 0027 (revision 2026-12-16)'):conf.index('# ADR 0029: a network simulator lab')]
+    assert re.findall(r'ctl:[^,"]+', block) == ['ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:content', 'ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:text']
+    assert re.findall(r'REQUEST_URI "([^"]+)"', block) == [r'@rx ^/core/api/agent-office/(?:agent|skill)/[a-z0-9][a-z0-9-]{0,63}/save$', '@streq /core/api/agent-office/tasks']
+    assert block.count('@streq POST') == 2
