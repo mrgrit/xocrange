@@ -2,15 +2,19 @@
 
 The host observer reads the SIEM store read-only and publishes the last calls to the platform's
 observation volume. Only the receipt fields travel (time, role, tool, decision, code, skill, module,
-receipt id); arguments and results stay as hashes in the store and are not published.
+receipt id) and the hash of the arguments (2026-12-16, ADR 0025 §3 revision: the screen layer matches it against the
+facility and device ids the administrator already sees, to point at the one the agent read). Arguments and results
+themselves stay in the store; the result hash is not published.
 """
 from datetime import datetime, timezone
 import json
+import re
 import sqlite3
 from pathlib import Path
 
 SCHEMA = "xoc.agent-activity-view/0.1.0"
 FIELDS = ("role", "tool", "decision", "code", "skill", "module", "mode", "receipt")
+HASH = re.compile(r"[0-9a-f]{64}")
 
 
 def recent(store=Path('/var/lib/xocrange/siem'), limit=300):
@@ -30,6 +34,8 @@ def recent(store=Path('/var/lib/xocrange/siem'), limit=300):
             agent = event["agent"]
             record = {"at": event.get("timestamp") or event.get("observed_at")}
             record.update({k: agent[k] for k in FIELDS if isinstance(agent.get(k), str)})
+            if isinstance(agent.get("arguments_sha256"), str) and HASH.fullmatch(agent["arguments_sha256"]):
+                record["arguments_sha256"] = agent["arguments_sha256"]
         except (ValueError, KeyError, TypeError):
             continue
         value["records"].append(record)

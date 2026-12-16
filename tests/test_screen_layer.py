@@ -74,7 +74,7 @@ def test_agent_activity_is_admin_only_and_carries_receipt_fields(app, registry_f
     assert value['available'] is True and value['records'][0]['tool'] == 'siem_search'
 
 
-def test_recent_reads_only_agent_receipts_without_hashes(tmp_path):
+def test_recent_reads_only_agent_receipts_and_the_argument_hash(tmp_path):
     db = sqlite3.connect(tmp_path/'events.sqlite3')
     db.execute('CREATE TABLE events (id TEXT PRIMARY KEY, ref TEXT, producer TEXT, observed TEXT, event TEXT, sent TEXT, confirmed TEXT, rule_id TEXT)')
     agent = {'role': 'operator', 'tool': 'siem_search', 'decision': 'deny', 'code': 'not_allowed', 'receipt': 'rcpt-' + 'a'*16,
@@ -86,8 +86,15 @@ def test_recent_reads_only_agent_receipts_without_hashes(tmp_path):
     value = recent(tmp_path)
     assert value['schema_version'] == 'xoc.agent-activity-view/0.1.0'
     assert value['records'] == [{'at': '2026-12-15T08:00:00Z', 'role': 'operator', 'tool': 'siem_search', 'decision': 'deny',
-                                 'code': 'not_allowed', 'module': 'm7-operator', 'receipt': 'rcpt-' + 'a'*16}]
+                                 'code': 'not_allowed', 'module': 'm7-operator', 'receipt': 'rcpt-' + 'a'*16, 'arguments_sha256': 'b'*64}]
     assert recent(tmp_path/'missing')['records'] == []
+    # Only a well-formed argument hash travels; the result hash never does.
+    db = sqlite3.connect(tmp_path/'events.sqlite3')
+    db.execute("INSERT INTO events VALUES ('3','r','xoc-agent','2026-12-15T08:00:03Z',?,NULL,NULL,NULL)",
+               (json.dumps({'timestamp': '2026-12-15T08:00:03Z', 'agent': dict(agent, arguments_sha256='not a hash', result_sha256='c'*64)}),))
+    db.commit(); db.close()
+    last = recent(tmp_path)['records'][-1]
+    assert 'arguments_sha256' not in last and 'result_sha256' not in last
 
 
 def test_planner_accepts_only_a_modules_own_layer_file(tmp_path):
