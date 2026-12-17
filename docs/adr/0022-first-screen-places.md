@@ -27,6 +27,13 @@
 3. **같은 Core만 Core 화면을 틀에 넣을 수 있다.** `X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`. 다른 사이트는 여전히 넣지 못한다. 칸 안의 화면은 `/core/#…`이고, 틀 안에서 열린 Core 화면은 왼쪽 메뉴와 윗줄을 숨긴다.
 4. **조작 이름.** 새로 넣은 조작 요소에는 `data-act`(예: `place.console-fw`, `pane.close.siem`)를 붙인다. 나머지 화면은 ADR 0023의 규칙으로 붙는다.
 
+## 개정(2026-12-17): 작업 칸
+
+- 데이터센터 첫 화면 전체를 담는 칸(`Places.work(key, title)`)을 둔다. 칸 안의 화면이 기능을 열면 옆 칸이 아니라 그 칸 안에서 열린다(틀에 `data-in-place`). Windows 화면은 늘 새 창이다.
+- 한 칸을 한 작업자가 쓴다. Joint Force는 에이전트마다 한 칸을 준다(Joint Force ADR 0012). 칸 이름은 그 작업자 이름이다. 같은 key로 다시 부르면 칸 이름만 바꾼다.
+- 칸이 다 찼을 때 기능을 열면 가장 오래된 기능 칸을 먼저 닫는다. 모두 작업 칸이면 가장 오래된 작업 칸을 닫는다.
+- 실행 검증과 코드 존재의 구분은 `docs/development/CORE-STANDARD.md`의 검증 기록에 적는다.
+
 ## 남은 것
 
 - 7F Live Fire, 8F Agent Office는 아직 기능이 없다(모듈이 채울 자리).

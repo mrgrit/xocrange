@@ -1,11 +1,14 @@
 /* 기능 위치(ADR 0022): 첫 화면(데이터센터)에서 모든 기능으로 가는 길과, 연 화면을 어디에 보이는가.
    - 층마다 그 층의 기능을 둔다. 첫 화면에는 목록을 두지 않는다: 층을 눌러 들어가 그 층에서 찾는다. 실습 도구(네트워크 시뮬레이터, 클라우드 실습)는 이 데이터센터의 설비가 아니라서 6F 아카데미에 둔다.
    - 사람이 쓰는 판(Community, Live Fire): 첫 화면에서 연 기능은 새 창으로 열고 첫 화면은 그대로 남는다.
-   - Joint Force: 작업 공간을 칸으로 나눈다(첫 화면 + 최대 3칸). 칸 안의 화면은 같은 출처의 틀이다. */
+   - Joint Force: 작업 공간을 칸으로 나눈다(첫 화면 + 최대 3칸). 칸 안의 화면은 같은 출처의 틀이다.
+   - 작업 칸(ADR 0022 개정 2026-12-17): 첫 화면 전체를 담는 칸. 칸 안에서 연 기능은 옆 칸이 아니라 그 칸 안에서 열린다.
+     한 칸을 한 작업자가 쓴다(Joint Force는 에이전트마다 한 칸). */
 'use strict';
 window.Places=(()=>{
  const inPane=window.top!==window.self;   // a Core screen inside a pane of the same Core (the front answers 400 to a query on /core/)
  if(inPane)document.documentElement.classList.add('in-pane');
+ const own=inPane&&(()=>{try{return !!(window.frameElement&&window.frameElement.hasAttribute('data-in-place'));}catch{return false;}})();   // a work pane
  const MAX=3;let panes=[];
  const S=()=>(typeof session==='object'&&session)||{};   // app.js's session (a global binding, not a window property)
  const nav=id=>(S().navigation||[]).find(p=>p.id===id);
@@ -56,6 +59,7 @@ window.Places=(()=>{
  function open(place){
   if(typeof place==='string')place=find(place)||{id:place,title:titleFor(place),hash:place,kind:'core'};
   if(!place)return;
+  if(own&&place.kind!=='desktop'){location.href=address(place);return;}   // a work pane keeps what it opens
   if(inPane&&window.parent!==window){try{if(window.parent.Places){window.parent.Places.open(place);return;}}catch{}}
   if(place.kind==='desktop'){if(typeof openDesktop==='function')act(()=>openDesktop(place.target));return;}   // needs a ticket and a full window
   if(!split()){const w=window.open(address(place),'xoc-'+place.id);if(w)w.opener=null;return;}
@@ -74,11 +78,24 @@ window.Places=(()=>{
   const g=grid();if(!g){const w=window.open(address(place),'xoc-'+place.id);if(w)w.opener=null;return;}
   const open=panes.find(p=>p.id===place.id);
   if(open){open.node.classList.remove('pane-flash');void open.node.offsetWidth;open.node.classList.add('pane-flash');return;}
-  if(panes.length>=MAX)close(panes[0].id);
+  if(panes.length>=MAX)close(oldest());
   const node=document.createElement('section');node.className='pane';node.dataset.pane=place.id;
   const src=address(place);
   node.innerHTML=`<header class="pane-bar"><strong>${esc(place.title)}</strong><span class="pane-actions"><button type="button" class="quiet" data-pane-window="${esc(place.id)}" data-act="pane.window.${esc(place.id)}">새 창</button><button type="button" class="quiet" data-pane-close="${esc(place.id)}" data-act="pane.close.${esc(place.id)}" aria-label="${esc(place.title)} 칸 닫기">닫기 ×</button></span></header><iframe title="${esc(place.title)}" src="${esc(src)}"></iframe>`;
   g.append(node);panes.push({id:place.id,place,node});layout();
+ }
+ // A full pane gives way: the oldest screen pane first, a work pane only when all are work panes.
+ function oldest(){return (panes.find(p=>!p.work)||panes[0]).id;}
+ // A work pane: the whole first screen in one pane. Called again with the same key, it renames the pane and keeps it.
+ function work(key,title){
+  const id='work-'+String(key).replace(/[^a-z0-9-]/gi,'-'),g=grid();if(!g)return null;
+  const had=panes.find(p=>p.id===id);
+  if(had){had.node.querySelector('.pane-bar strong').textContent=title;had.node.querySelector('iframe').title=title;return had.node;}
+  if(panes.length>=MAX)close(oldest());
+  const node=document.createElement('section');node.className='pane pane-work';node.dataset.pane=id;
+  node.innerHTML=`<header class="pane-bar"><strong>${esc(title)}</strong><span class="pane-actions"><button type="button" class="quiet" data-pane-close="${esc(id)}" data-act="pane.close.${esc(id)}" aria-label="${esc(title)} 칸 닫기">닫기 ×</button></span></header><iframe title="${esc(title)}" src="/core/#datacenter" data-in-place=""></iframe>`;
+  g.append(node);panes.push({id,place:{id,title,hash:'datacenter',kind:'core'},node,work:true});layout();
+  return node;
  }
  function close(id){const i=panes.findIndex(p=>p.id===id);if(i<0)return;panes[i].node.remove();panes.splice(i,1);layout();}
  document.addEventListener('click',e=>{
@@ -94,5 +111,5 @@ window.Places=(()=>{
  const hints={'1F':'계정 · 감사 기록 · 라이선스','2F':'보안 장비 · SIEM · 관제','4F':'업무용 PC','6F':'강좌 · 실습 도구','XOC':'보안 경로 관제 · SIEM 검색 · 에이전트 기록','8F':'에이전트 정의 · skill'};
  function floorHint(floor){if(floor==='8F')return S().agent_office?hints['8F']:'';const items=floorItems(floor);if(!items.length)return '';return floor==='B1'?items.map(i=>i.title).join(' · '):hints[floor]||'';}
  function buttons(items){return items.map(i=>`<button type="button" class="workspace-link dc-console-link" data-place="${esc(i.id)}" data-act="place.${esc(i.id)}">${esc(i.title)} 열기 ${split()?'▥':'↗'}</button>`).join('');}
- return {catalog,find,forAsset,open,close,floorItems,floorHint,buttons,get split(){return split();},inPane};
+ return {catalog,find,forAsset,open,close,work,floorItems,floorHint,buttons,get split(){return split();},inPane,own};
 })();

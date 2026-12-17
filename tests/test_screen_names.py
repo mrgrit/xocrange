@@ -44,3 +44,15 @@ def test_the_live_screens_are_served_recorded_and_read_only_this_core(app):
     assert re.findall(r"fetch\('([^']*)'", live) == ['/core/api/audit']                    # reads the audit list, nothing else
     assert 'fetch(' not in stage and 'XMLHttpRequest' not in live + stage and 'http' not in stage.replace('https', '')
     assert page.index('/core/assets/ops.css') > page.index('/core/assets/brand.css')         # the theme comes last
+
+
+def test_a_work_pane_holds_the_whole_first_screen_and_keeps_what_it_opens():
+    # ADR 0022 revision 2026-12-17: one worker per pane (Joint Force: one agent per pane).
+    text = (CONTROL/'places.js').read_text()
+    assert "src=\"/core/#datacenter\" data-in-place=\"\"" in text                     # the first screen, not one function
+    assert "hasAttribute('data-in-place')" in text
+    assert "if(own&&place.kind!=='desktop'){location.href=address(place);return;}" in text
+    assert text.index('if(own&&') < text.index('window.parent.Places.open(place)')        # before handing it to the outer screen
+    assert 'function oldest(){return (panes.find(p=>!p.work)||panes[0]).id;}' in text      # screen panes give way first
+    assert text.count('close(oldest())') == 2 and 'close(panes[0].id)' not in text
+    assert 'open,close,work,' in text
