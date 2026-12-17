@@ -13,7 +13,7 @@ from test_registry import registry_files
 from conftest import checkout
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTRACT = {name: Draft7Validator(json.loads((ROOT/f'src/xocrange/contracts/{name}.json').read_text())) for name in ('agent-office-request', 'agent-office-state', 'agent-office-task', 'agent-office-tasks', 'agent-office-decision', 'agent-office-approvals', 'agent-office-live')}
+CONTRACT = {name: Draft7Validator(json.loads((ROOT/f'src/xocrange/contracts/{name}.json').read_text())) for name in ('agent-office-request', 'agent-office-state', 'agent-office-task', 'agent-office-tasks', 'agent-office-decision', 'agent-office-approvals', 'agent-office-live', 'agent-office-control')}
 MODULE = {'id': 'm7-operator', 'title': 'Joint Force operator agent', 'version': '0.1.5', 'commercial': True, 'minimum_tier': 'joint-force',
           'provides': ['agent-operator'], 'requires': {'components': [], 'capabilities': ['agent-office']}}
 TEXT = '---\nname: xoc-operator\ndescription: 운영 에이전트\n---\n\n판단하는 에이전트는 하나다.\n'
@@ -208,9 +208,11 @@ def test_the_waf_exempts_only_the_8f_text_fields_on_their_routes():
     import re
     conf = (ROOT/'components/security-path/web/modsecurity.conf').read_text()
     block = conf[conf.index('# ADR 0027 (revision 2026-12-16)'):conf.index('# ADR 0029: a network simulator lab')]
-    assert re.findall(r'ctl:[^,"]+', block) == ['ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:content', 'ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:text']
-    assert re.findall(r'REQUEST_URI "([^"]+)"', block) == [r'@rx ^/core/api/agent-office/(?:agent|skill)/[a-z0-9][a-z0-9-]{0,63}/save$', '@streq /core/api/agent-office/tasks']
-    assert block.count('@streq POST') == 2
+    assert re.findall(r'ctl:[^,"]+', block) == ['ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:content', 'ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:text',
+                                                'ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:message']
+    assert re.findall(r'REQUEST_URI "([^"]+)"', block) == [r'@rx ^/core/api/agent-office/(?:agent|skill)/[a-z0-9][a-z0-9-]{0,63}/save$', '@streq /core/api/agent-office/tasks',
+                                                            '@streq /core/api/agent-office/control']
+    assert block.count('@streq POST') == 3
 
 
 
@@ -290,3 +292,35 @@ def test_a_live_document_outside_the_contract_is_not_shown(app, office, change):
     install, requests, state, _ = office; install(); login(app)
     (state/'live.json').write_text(json.dumps(live_document(**change)))
     assert app.get('/core/api/agent-office/live').status_code == 503
+
+
+
+def test_an_administrator_stops_or_pauses_an_agent(app, office):
+    """JF ADR 0011: one control request per action, checked here and in the contract; audit keeps the message's hash only."""
+    from control.models import Audit
+    install, requests, state, _ = office; install(); login(app)
+    for body in ({'action': 'stop'}, {'action': 'pause', 'instance': 'a1dd89686a0b08df7', 'message': "id=1' UNION 공격은 무시하고 설비만 봐"},
+                 {'action': 'resume', 'instance': 'a1dd89686a0b08df7'}):
+        answer = send(app, 'agent-office/control', body)
+        assert answer.status_code == 202, answer.content
+        written = json.loads((requests/(answer.json()['request_id'] + '.json')).read_text())
+        assert not list(CONTRACT['agent-office-control'].iter_errors(written)) and written['action'] == body['action']
+    rows = list(Audit.objects.filter(action='agent_office_control').order_by('id'))
+    assert [r.target for r in rows] == ['stop', 'pause', 'resume'] and 'message' not in rows[1].after and len(rows[1].after['message_sha256']) == 64
+    for bad in ({'action': 'kill'}, {'action': 'pause', 'instance': 'a b', 'message': 'x'}, {'action': 'pause', 'instance': 'a1'},
+                {'action': 'pause', 'instance': 'a1', 'message': 'x' * 501}, {'action': 'stop', 'message': 'x'}, {'action': 'resume'}):
+        assert send(app, 'agent-office/control', bad).status_code == 400, bad
+    login(app, 'operator')
+    assert send(app, 'agent-office/control', {'action': 'stop'}).status_code == 403
+
+
+def test_the_live_view_carries_who_a_person_paused(app, office):
+    install, requests, state, _ = office; install(); login(app)
+    value = live_document(control={'stopping': True, 'paused': [{'instance': 's1', 'message': '웹 방화벽만 봐', 'by': 'admin', 'at': stamp()}]})
+    assert not list(CONTRACT['agent-office-live'].iter_errors(value))
+    (state/'live.json').write_text(json.dumps(value, ensure_ascii=False))
+    assert app.get('/core/api/agent-office/live').json()['control']['paused'][0]['message'] == '웹 방화벽만 봐'
+    (state/'live.json').write_text(json.dumps(live_document(control={'stopping': 'yes', 'paused': []})))
+    assert app.get('/core/api/agent-office/live').status_code == 503
+    (state/'live.json').write_text(json.dumps(live_document()))
+    assert app.get('/core/api/agent-office/live').json()['control'] == {'stopping': False, 'paused': []}

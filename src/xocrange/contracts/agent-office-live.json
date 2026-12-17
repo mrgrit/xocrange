@@ -1,34 +1,148 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Agent office live v0.1 (ADR 0027 revision 2026-12-17, JF ADR 0010): live.json beside state.json, written by the module on every tool call, read by the platform for the live cursors. Which agent (definition name and running instance) calls which tool now; hashes only.",
+  "title": "Agent office live v0.1 (ADR 0027 revision 2026-12-17, JF ADR 0010): live.json beside state.json, written by the module on every tool call, read by the platform for the live cursors. Which agent (definition name and running instance) calls which tool now; hashes only. Optional control (JF ADR 0011): whether a person stopped the task and which agents a person paused, with the message.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "updated_at", "task", "calls"],
+  "required": [
+    "schema_version",
+    "updated_at",
+    "task",
+    "calls"
+  ],
   "properties": {
-    "schema_version": {"const": "xoc.agent-office-live/0.1.0"},
-    "updated_at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
+    "schema_version": {
+      "const": "xoc.agent-office-live/0.1.0"
+    },
+    "updated_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
     "task": {
       "oneOf": [
-        {"type": "null"},
-        {"type": "object", "additionalProperties": false, "required": ["task_id", "text", "started_at"],
-         "properties": {"task_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
-                        "text": {"type": "string", "minLength": 1, "maxLength": 200},
-                        "started_at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"}}}
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "task_id",
+            "text",
+            "started_at"
+          ],
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "started_at": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            }
+          }
+        }
       ]
     },
     "calls": {
-      "type": "array", "maxItems": 60,
+      "type": "array",
+      "maxItems": 60,
       "items": {
-        "type": "object", "additionalProperties": false,
-        "required": ["at", "agent", "instance", "tool", "arguments_sha256", "state", "code"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at",
+          "agent",
+          "instance",
+          "tool",
+          "arguments_sha256",
+          "state",
+          "code"
+        ],
         "properties": {
-          "at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
-          "agent": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"},
-          "instance": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
-          "tool": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
-          "arguments_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-          "state": {"enum": ["running", "allowed", "failed", "denied"]},
-          "code": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"}
+          "at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          },
+          "agent": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
+          "instance": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "tool": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "arguments_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "allowed",
+              "failed",
+              "denied"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          }
+        }
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stopping",
+        "paused"
+      ],
+      "properties": {
+        "stopping": {
+          "type": "boolean"
+        },
+        "paused": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "instance",
+              "message",
+              "by",
+              "at"
+            ],
+            "properties": {
+              "instance": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 150
+              },
+              "at": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              }
+            }
+          }
         }
       }
     }

@@ -204,8 +204,20 @@ def live():
     def fail():
         raise ValueError('agent_office_live')
     value = json.loads(_load(path, STATE_LIMIT))
-    if not isinstance(value, dict) or set(value) != {'schema_version', 'updated_at', 'task', 'calls'} or value['schema_version'] != 'xoc.agent-office-live/0.1.0':
+    if not isinstance(value, dict) or not {'schema_version', 'updated_at', 'task', 'calls'} <= set(value) <= {'schema_version', 'updated_at', 'task', 'calls', 'control'} \
+            or value['schema_version'] != 'xoc.agent-office-live/0.1.0':
         fail()
+    control = value.get('control', {'stopping': False, 'paused': []})
+    if not isinstance(control, dict) or set(control) != {'stopping', 'paused'} or not isinstance(control['stopping'], bool) \
+            or not isinstance(control['paused'], list) or len(control['paused']) > 20:
+        fail()
+    for held in control['paused']:
+        if not isinstance(held, dict) or set(held) != {'instance', 'message', 'by', 'at'} or not all(isinstance(held[k], str) for k in held):
+            fail()
+        if not INSTANCE.fullmatch(held['instance']) or not 1 <= len(held['message']) <= 500 or not 1 <= len(held['by']) <= 150 \
+                or CONTROL.search(held['message'] + held['by']) or not _stamp(held['at']):
+            fail()
+    value['control'] = control
     task = value['task']
     if not _stamp(value['updated_at']) or not isinstance(value['calls'], list) or len(value['calls']) > 60:
         fail()
@@ -239,7 +251,55 @@ def live_view(request):
         return JsonResponse({'error': 'agent_office_live_unavailable'}, status=503)
     if value is None:
         return JsonResponse({'available': False, 'task': None, 'calls': []})
-    return JsonResponse({'available': True, 'updated_at': value['updated_at'], 'task': value['task'], 'calls': value['calls']})
+    return JsonResponse({'available': True, 'updated_at': value['updated_at'], 'task': value['task'], 'calls': value['calls'],
+                         'control': value['control']})
+
+
+@require_POST
+@protected('users.manage')
+def control(request):
+    """A person steps in (JF ADR 0011): stop the running task, pause one running agent with a message, or let it go on.
+    Core carries the request to the module and keeps an audit row (the message's hash, not its text)."""
+    from .views import data as body
+    try:
+        value = body(request, ('action',), ('instance', 'message'))
+        action, instance, message = value['action'], value.get('instance'), value.get('message')
+        if action not in ('stop', 'pause', 'resume'):
+            raise ValueError
+        if action != 'stop' and (not isinstance(instance, str) or not INSTANCE.fullmatch(instance)):
+            raise ValueError
+        if action == 'pause' and (not isinstance(message, str) or not message.strip() or len(message) > 500 or CONTROL.search(message)):
+            raise ValueError
+        if action != 'pause' and message is not None:
+            raise ValueError
+    except (ValueError, TypeError, KeyError, ValidationError):
+        return JsonResponse({'error': 'invalid_input'}, status=400)
+    document_ = {'schema_version': 'xoc.agent-office-control/0.1.0', 'request_id': secrets.token_hex(16),
+                 'created_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                 'requested_by': request.user.username[:150], 'action': action}
+    if action != 'stop':
+        document_['instance'] = instance
+    if action == 'pause':
+        document_['message'] = message.strip()
+    try:
+        missing = _available()
+        if missing:
+            return missing
+        problem = _hand_over(request, document_)
+        if problem:
+            return problem
+    except entitlements.Denied as exc:
+        audit(request, 'agent_office_control', 'denied', action)
+        return JsonResponse({'error': exc.code}, status=403)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return JsonResponse({'error': 'agent_office_unavailable'}, status=503)
+    after = {'request_id': document_['request_id'], 'action': action}
+    if instance:
+        after['instance'] = instance
+    if action == 'pause':
+        after['message_sha256'] = hashlib.sha256(document_['message'].encode()).hexdigest()
+    audit(request, 'agent_office_control', 'requested', action, after=after)
+    return JsonResponse({'request_id': document_['request_id']}, status=202)
 
 
 def _prune(handled, now):

@@ -67,3 +67,10 @@ Joint Force ADR 0010.
 2. **C1 `xoc-agent` 선택 필드.** `agent_name`(정의 이름)과 `agent_instance`(실행 중인 인스턴스)를 받아 이벤트의 `agent`에
    둔다. 형식이 틀리면 그 기록 전체를 거절한다. 화면 층용 최근 호출 목록(ADR 0025)에도 두 필드가 실린다. C1 버전은 그대로
    `xoc.event/0.3.0`이다(선택 필드 추가, 기존 기록은 그대로 유효).
+
+## 개정(2026-12-17): 사람이 끼어들기
+
+Joint Force ADR 0011. `POST /core/api/agent-office/control`(관리자) `{action: stop}` 또는 `{action: pause, instance, message≤500}`
+또는 `{action: resume, instance}`. Core는 요청 파일(`xoc.agent-office-control/0.1.0`)을 쓰고 감사 기록 `agent_office_control`에
+동작·인스턴스·말의 해시를 남긴다. 말은 에이전트에게 가는 데이터라 WAF 규칙 110107이 그 경로의 `message` 한 필드만 CRS에서 뺀다.
+`live.json`에 선택 필드 `control`(`stopping`, `paused`: 인스턴스·말·사람·시각, 20개 이하)이 생겼다. 없으면 멈춘 것이 없는 것으로 본다.
