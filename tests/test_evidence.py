@@ -79,6 +79,19 @@ def test_wazuh_alerts_by_rule_group_level_and_literal(sources):
         ('passed', 1), ('passed', 1), ('passed', 1), ('failed', 0), ('failed', 0)]
 
 
+def test_every_alert_of_a_period_by_level_only_needs_v04(sources):
+    """Evidence query v0.4 (JF ADR 0006 revision 2026-12-17): an agent counts every alert of a period by naming only a
+    minimum level, instead of trying rule groups one by one. Older query versions still need a rule, group or text."""
+    from xocrange.evidence import QUERY_V4
+    only = {'type': 'wazuh_alert', 'target': 'siem', 'params': {'min_level': 0}}
+    assert results(sources, only, {**only, 'params': {'min_level': 11}}, schema_version=QUERY_V4) == [('passed', 1), ('failed', 0)]
+    assert evaluate(sources, query(only, schema_version=QUERY_V4))['schema_version'] == 'xoc.evidence-result/0.4.0'
+    with pytest.raises(XocError):
+        evaluate(sources, query(only))
+    with pytest.raises(Exception):                                             # nothing at all is still not a question
+        evaluate(sources, query({'type': 'wazuh_alert', 'target': 'siem', 'params': {}}, schema_version=QUERY_V4))
+
+
 def test_raw_device_records_must_match_the_device(sources):
     assert results(sources,
                    {'type': 'log_contains', 'target': 'ips', 'params': {'log': 'suricata', 'pattern': 'probe 9100002'}},

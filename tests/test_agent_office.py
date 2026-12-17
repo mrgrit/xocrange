@@ -111,7 +111,7 @@ def test_admin_reads_documents_and_requests_changes_as_files(app, office):
 @pytest.mark.parametrize('body', [{}, {'content': ''}, {'content': '   '}, {'content': 'a\x00b'}, {'content': 'x' * 65537}, {'content': 1}, {'content': TEXT, 'extra': 1}])
 def test_bad_content_is_refused(app, office, body):
     install, requests, state, _ = office; install(); login(app)
-    assert send(app, 'agent-office/agent/xoc-hand/save', body).status_code == 400
+    assert send(app, 'agent-office/agent/xoc-executor/save', body).status_code == 400
     assert not list(requests.glob('*.json'))
 
 
@@ -265,7 +265,7 @@ def test_an_approval_list_outside_the_contract_is_not_shown(app, office, change)
 
 
 def live_document(**changes):
-    call = {'at': stamp(), 'agent': 'xoc-scout', 'instance': 'a1dd89686a0b08df7', 'tool': 'siem_search_events',
+    call = {'at': stamp(), 'agent': 'xoc-collector', 'instance': 'a1dd89686a0b08df7', 'tool': 'siem_search_events',
             'arguments_sha256': 'a' * 64, 'state': 'running', 'code': 'ok'}
     value = {'schema_version': 'xoc.agent-office-live/0.1.0', 'updated_at': stamp(),
              'task': {'task_id': 'b' * 32, 'text': '설비 경보를 확인해 줘', 'started_at': stamp()}, 'calls': [call, dict(call, agent='xoc-operator', instance='main', state='allowed')]}
@@ -280,7 +280,7 @@ def test_the_live_cursors_read_which_agent_calls_now(app, office):
     assert not list(CONTRACT['agent-office-live'].iter_errors(value))
     (state/'live.json').write_text(json.dumps(value, ensure_ascii=False))
     answer = app.get('/core/api/agent-office/live').json()
-    assert answer['available'] and answer['task']['text'] == '설비 경보를 확인해 줘' and [c['agent'] for c in answer['calls']] == ['xoc-scout', 'xoc-operator']
+    assert answer['available'] and answer['task']['text'] == '설비 경보를 확인해 줘' and [c['agent'] for c in answer['calls']] == ['xoc-collector', 'xoc-operator']
     login(app, 'operator')
     assert app.get('/core/api/agent-office/live').status_code == 403
 

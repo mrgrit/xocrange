@@ -26,6 +26,8 @@ QUERY_V2 = 'xoc.evidence-query/0.2.0'   # adds c1_aggregate (Joint Force skills)
 RESULT_V2 = 'xoc.evidence-result/0.2.0'
 QUERY_V3 = 'xoc.evidence-query/0.3.0'   # adds terminal_command (ADR 0019)
 RESULT_V3 = 'xoc.evidence-result/0.3.0'
+QUERY_V4 = 'xoc.evidence-query/0.4.0'   # an alert question may name only min_level: every alert of the period (JF ADR 0006 revision)
+RESULT_V4 = 'xoc.evidence-result/0.4.0'
 MAX_GROUPS = 200
 MAX_EVIDENCE = 16
 MAX_FILE = 256 * 1024
@@ -206,7 +208,7 @@ class Evaluator:
                 if reason:
                     item['reason'] = reason[:500]
                 results.append(item)
-        version = {QUERY_V2: RESULT_V2, QUERY_V3: RESULT_V3}.get(self.request.get('schema_version'), RESULT)
+        version = {QUERY_V2: RESULT_V2, QUERY_V3: RESULT_V3, QUERY_V4: RESULT_V4}.get(self.request.get('schema_version'), RESULT)
         return {'schema_version': version, 'request_id': self.request['request_id'],
                 'evaluated_at': stamp(self.sources.now()), 'results': results}
 
@@ -511,10 +513,13 @@ def read_bounded(base: Path, relative: str) -> bytes:
 
 def evaluate(sources: Sources, request: dict) -> dict:
     validate(request, 'evidence-query')
-    if 'checks' not in request or request.get('schema_version') not in (QUERY, QUERY_V2, QUERY_V3):
+    if 'checks' not in request or request.get('schema_version') not in (QUERY, QUERY_V2, QUERY_V3, QUERY_V4):
         raise XocError('schema_violation', 'Expected an evidence query.')
-    if request['schema_version'] != QUERY_V3 and any(c.get('type') == 'terminal_command' for c in request['checks']):
+    if request['schema_version'] not in (QUERY_V3, QUERY_V4) and any(c.get('type') == 'terminal_command' for c in request['checks']):
         raise XocError('schema_violation', 'terminal_command needs evidence query v0.3.')
+    if request['schema_version'] != QUERY_V4 and any(c.get('type') == 'wazuh_alert' and not {'rule_id', 'groups', 'pattern'} & set(c.get('params') or {})
+                                                     for c in request['checks']):
+        raise XocError('schema_violation', 'An alert question with only min_level needs evidence query v0.4.')
     if request['schema_version'] == QUERY and any(c.get('type') == 'c1_aggregate' for c in request['checks']):
         raise XocError('schema_violation', 'c1_aggregate needs evidence query v0.2.')
     return validate(Evaluator(sources, request).run(), 'evidence-query')
