@@ -13,7 +13,7 @@ from test_registry import registry_files
 from conftest import checkout
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTRACT = {name: Draft7Validator(json.loads((ROOT/f'src/xocrange/contracts/{name}.json').read_text())) for name in ('agent-office-request', 'agent-office-state', 'agent-office-task', 'agent-office-tasks', 'agent-office-decision', 'agent-office-approvals')}
+CONTRACT = {name: Draft7Validator(json.loads((ROOT/f'src/xocrange/contracts/{name}.json').read_text())) for name in ('agent-office-request', 'agent-office-state', 'agent-office-task', 'agent-office-tasks', 'agent-office-decision', 'agent-office-approvals', 'agent-office-live')}
 MODULE = {'id': 'm7-operator', 'title': 'Joint Force operator agent', 'version': '0.1.5', 'commercial': True, 'minimum_tier': 'joint-force',
           'provides': ['agent-operator'], 'requires': {'components': [], 'capabilities': ['agent-office']}}
 TEXT = '---\nname: xoc-operator\ndescription: 운영 에이전트\n---\n\n판단하는 에이전트는 하나다.\n'
@@ -259,3 +259,34 @@ def test_an_approval_list_outside_the_contract_is_not_shown(app, office, change)
                                                     'approvals': [approval('a' * 32, **change)]}))
     overview = app.get('/core/api/agent-office').json()
     assert overview['approvals'] == [] and overview['approvals_error'] == 'agent_office_approvals_unavailable' and overview['documents']
+
+
+
+def live_document(**changes):
+    call = {'at': stamp(), 'agent': 'xoc-scout', 'instance': 'a1dd89686a0b08df7', 'tool': 'siem_search_events',
+            'arguments_sha256': 'a' * 64, 'state': 'running', 'code': 'ok'}
+    value = {'schema_version': 'xoc.agent-office-live/0.1.0', 'updated_at': stamp(),
+             'task': {'task_id': 'b' * 32, 'text': '설비 경보를 확인해 줘', 'started_at': stamp()}, 'calls': [call, dict(call, agent='xoc-operator', instance='main', state='allowed')]}
+    return value | changes
+
+
+def test_the_live_cursors_read_which_agent_calls_now(app, office):
+    """JF ADR 0010: live.json, checked against the contract, for anyone who may read the audit."""
+    install, requests, state, _ = office; install(); login(app)
+    assert app.get('/core/api/agent-office/live').json() == {'available': False, 'task': None, 'calls': []}
+    value = live_document()
+    assert not list(CONTRACT['agent-office-live'].iter_errors(value))
+    (state/'live.json').write_text(json.dumps(value, ensure_ascii=False))
+    answer = app.get('/core/api/agent-office/live').json()
+    assert answer['available'] and answer['task']['text'] == '설비 경보를 확인해 줘' and [c['agent'] for c in answer['calls']] == ['xoc-scout', 'xoc-operator']
+    login(app, 'operator')
+    assert app.get('/core/api/agent-office/live').status_code == 403
+
+
+@pytest.mark.parametrize('change', [{'calls': [{'at': 'x'}]}, {'task': {'task_id': 'b' * 32, 'text': '', 'started_at': '2026-12-17T00:00:00Z'}},
+                                    {'extra': 1}, {'calls': [dict(live_document()['calls'][0], agent='Xoc')]},
+                                    {'calls': [dict(live_document()['calls'][0], state='done')]}])
+def test_a_live_document_outside_the_contract_is_not_shown(app, office, change):
+    install, requests, state, _ = office; install(); login(app)
+    (state/'live.json').write_text(json.dumps(live_document(**change)))
+    assert app.get('/core/api/agent-office/live').status_code == 503

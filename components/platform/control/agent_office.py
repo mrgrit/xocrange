@@ -189,6 +189,59 @@ def approvals():
     return value['approvals']
 
 
+AGENT = re.compile(r'[a-z][a-z0-9-]{0,63}')
+INSTANCE = re.compile(r'[A-Za-z0-9_-]{1,64}')
+HASH = re.compile(r'[0-9a-f]{64}')
+LIVE_STATES = ('running', 'allowed', 'failed', 'denied')
+
+
+def live():
+    """Which agent calls which tool now (live.json beside state.json, JF ADR 0010), or None when the module writes none.
+    Anything outside the contract discards the whole document."""
+    path = _state_dir()/'live.json'
+    if not path.exists():
+        return None
+    def fail():
+        raise ValueError('agent_office_live')
+    value = json.loads(_load(path, STATE_LIMIT))
+    if not isinstance(value, dict) or set(value) != {'schema_version', 'updated_at', 'task', 'calls'} or value['schema_version'] != 'xoc.agent-office-live/0.1.0':
+        fail()
+    task = value['task']
+    if not _stamp(value['updated_at']) or not isinstance(value['calls'], list) or len(value['calls']) > 60:
+        fail()
+    if task is not None and (not isinstance(task, dict) or set(task) != {'task_id', 'text', 'started_at'} or not isinstance(task['task_id'], str)
+                             or not RID.fullmatch(task['task_id']) or not isinstance(task['text'], str) or not 1 <= len(task['text']) <= 200
+                             or CONTROL.search(task['text']) or not _stamp(task['started_at'])):
+        fail()
+    for c in value['calls']:
+        if not isinstance(c, dict) or set(c) != {'at', 'agent', 'instance', 'tool', 'arguments_sha256', 'state', 'code'}:
+            fail()
+        if not all(isinstance(c[k], str) for k in c) or not _stamp(c['at']) or c['state'] not in LIVE_STATES:
+            fail()
+        if not (AGENT.fullmatch(c['agent']) and INSTANCE.fullmatch(c['instance']) and TOOL.fullmatch(c['tool'])
+                and HASH.fullmatch(c['arguments_sha256']) and TOOL.fullmatch(c['code'])):
+            fail()
+    return value
+
+
+@require_GET
+@protected('audit.read')
+def live_view(request):
+    """The live cursors' source: the module's live.json as checked above (`available: false` when there is none)."""
+    try:
+        missing = _available()
+        if missing:
+            return missing
+        value = live()
+    except entitlements.Denied as exc:
+        return JsonResponse({'error': exc.code}, status=403)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return JsonResponse({'error': 'agent_office_live_unavailable'}, status=503)
+    if value is None:
+        return JsonResponse({'available': False, 'task': None, 'calls': []})
+    return JsonResponse({'available': True, 'updated_at': value['updated_at'], 'task': value['task'], 'calls': value['calls']})
+
+
 def _prune(handled, now):
     """Remove requests the module answered and ones nobody picked up. Returns how many still wait."""
     waiting = 0

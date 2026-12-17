@@ -13,7 +13,7 @@ import sqlite3
 from pathlib import Path
 
 SCHEMA = "xoc.agent-activity-view/0.1.0"
-FIELDS = ("role", "tool", "decision", "code", "skill", "module", "mode", "receipt")
+FIELDS = ("role", "tool", "decision", "code", "skill", "module", "mode", "receipt", "agent_name", "agent_instance")
 HASH = re.compile(r"[0-9a-f]{64}")
 
 

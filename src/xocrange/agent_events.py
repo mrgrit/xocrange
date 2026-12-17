@@ -20,6 +20,8 @@ SKILL = re.compile(r"[a-z][a-z0-9-]{1,63}@\d+\.\d+\.\d+")
 RECEIPT = re.compile(r"rcpt-[a-f0-9]{16}")
 HASH = re.compile(r"[a-f0-9]{64}")
 MODULE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}")
+AGENT = re.compile(r"[a-z][a-z0-9-]{0,63}")              # JF ADR 0010: the agent definition that made the call
+INSTANCE = re.compile(r"[A-Za-z0-9_-]{1,64}")             # and which running instance of it
 
 
 def _bad():
@@ -35,7 +37,7 @@ def xoc_agent(raw, ctx):
         _bad()
     agent = {"role": role, "tool": tool, "decision": decision}
     for key, pattern in (("code", NAME), ("skill", SKILL), ("receipt", RECEIPT), ("arguments_sha256", HASH),
-                         ("result_sha256", HASH), ("module", MODULE)):
+                         ("result_sha256", HASH), ("module", MODULE), ("agent_name", AGENT), ("agent_instance", INSTANCE)):
         value = data.get(key)
         if value is None:
             continue

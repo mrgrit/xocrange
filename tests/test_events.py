@@ -171,8 +171,16 @@ def test_agent_activity_is_c1_v03_and_keeps_only_hashes(context):
         assert v2["schema_version"] == "xoc.event/0.2.0"                               # existing producers stay v0.2
 
 
+def test_agent_activity_keeps_which_agent_called(context):
+    """JF ADR 0010: the agent definition and the running instance that made the call travel with the receipt."""
+    import json
+    event, = normalize("xoc-agent", json.dumps(AGENT | {"agent_name": "xoc-scout", "agent_instance": "a1dd89686a0b08df7"}).encode(), context)
+    assert event["agent"]["agent_name"] == "xoc-scout" and event["agent"]["agent_instance"] == "a1dd89686a0b08df7"
+
+
 @pytest.mark.parametrize("change", [{"schema_version": "x"}, {"role": "admin"}, {"tool": "Shell; rm"}, {"decision": "maybe"},
-                                    {"receipt": "nope"}, {"skill": "x"}, {"mode": "auto"}, {"arguments_sha256": "zz"}])
+                                    {"receipt": "nope"}, {"skill": "x"}, {"mode": "auto"}, {"arguments_sha256": "zz"},
+                                    {"agent_name": "Xoc Scout"}, {"agent_instance": "a/b"}])
 def test_agent_activity_fails_closed(context, change):
     import json
     with pytest.raises(XocError):
