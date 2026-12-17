@@ -42,3 +42,16 @@ JF-DEV-PLAN 3단계 5번. 사람이 8F에서 운영 에이전트에게 일을 �
    그 필드 하나만 CRS에서 뺀다: 저장 경로의 `content`(규칙 110105), 작업 요청 경로의 `text`(110106). 이름·`skills`·다른 필드는
    전체 규칙을 그대로 받는다.
 
+
+## 개정(2026-12-17): 되돌리기 어려운 변경의 승인
+
+Joint Force ADR 0009. 운영 에이전트가 되돌리기 어려운 변경(예: ATS 수동 절체)을 제안하면 사람이 8F에서 승인·거절한다.
+
+1. **목록.** 모듈은 `state.json` 옆에 `approvals.json`(`xoc.agent-office-approvals/0.1.0`, 최근 50건)을 쓴다: 도구 이름, 인자
+   (8개 이하, 짧은 글자·숫자), 요약, 근거, 상태(`pending`·`executed`·`failed`·`rejected`·`expired`), 기한, 결정한 사람·시각, 결과.
+   `GET /core/api/agent-office`의 `approvals`(파일이 없으면 `null`, 계약 밖이면 빈 목록과 `approvals_error`).
+2. **결정.** `POST /core/api/agent-office/approvals/<id>` `{decision: approve|reject}`(관리자, `users.manage`). Core는 그 승인이
+   목록에서 아직 `pending`일 때만 요청 파일(`xoc.agent-office-decision/0.1.0`)을 쓰고, 감사 기록 `agent_office_decision`에 결정·
+   도구·요약을 남긴다. 이미 처리된 것은 409.
+3. **변경은 Core가 하지 않는다.** 승인된 변경은 모듈이 에이전트 자신의 계정으로 보낸다. Core는 그 요청을 다른 요청과 같이 다시
+   검사한다(예: 설비 조작은 operator 역할, 장애 주입은 관리자만).

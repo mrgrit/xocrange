@@ -150,6 +150,45 @@ def tasks():
     return value['tasks']
 
 
+APPROVAL_STATUS = ('pending', 'executed', 'failed', 'rejected', 'expired')
+APPROVAL_KEYS = {'approval_id', 'created_at', 'expires_at', 'tool', 'arguments', 'summary', 'reason', 'status'}
+TOOL = re.compile(r'[a-z][a-z0-9_]{0,63}')
+ARGUMENT = re.compile(r'[a-z][a-z0-9_]{0,31}')
+
+
+def approvals():
+    """Changes the operator agent proposed that wait for a person (approvals.json beside state.json), or None when the
+    module keeps none. Anything outside the contract discards the whole list."""
+    path = _state_dir()/'approvals.json'
+    if not path.exists():
+        return None
+    def fail():
+        raise ValueError('agent_office_approvals')
+    value = json.loads(_load(path, STATE_LIMIT))
+    if not isinstance(value, dict) or set(value) != {'schema_version', 'updated_at', 'approvals'} or value['schema_version'] != 'xoc.agent-office-approvals/0.1.0':
+        fail()
+    if not _stamp(value['updated_at']) or not isinstance(value['approvals'], list) or len(value['approvals']) > 50:
+        fail()
+    for a in value['approvals']:
+        if not isinstance(a, dict) or not APPROVAL_KEYS <= set(a) <= APPROVAL_KEYS | {'decided_by', 'decided_at', 'result'}:
+            fail()
+        if not isinstance(a['approval_id'], str) or not RID.fullmatch(a['approval_id']) or a['status'] not in APPROVAL_STATUS:
+            fail()
+        if not all(_stamp(a[k]) for k in ('created_at', 'expires_at', 'decided_at') if k in a):
+            fail()
+        if not isinstance(a['tool'], str) or not TOOL.fullmatch(a['tool']) or not isinstance(a['arguments'], dict) or len(a['arguments']) > 8:
+            fail()
+        for key, item in a['arguments'].items():
+            if not ARGUMENT.fullmatch(key) or isinstance(item, bool) or not isinstance(item, (str, int, float)):
+                fail()
+            if isinstance(item, str) and (len(item) > 80 or CONTROL.search(item)):
+                fail()
+        for key, low, top in (('summary', 1, 200), ('reason', 1, 1000), ('decided_by', 1, 150), ('result', 0, 500)):
+            if key in a and (not isinstance(a[key], str) or not low <= len(a[key]) <= top or CONTROL.search(a[key])):
+                fail()
+    return value['approvals']
+
+
 def _prune(handled, now):
     """Remove requests the module answered and ones nobody picked up. Returns how many still wait."""
     waiting = 0
@@ -193,10 +232,16 @@ def overview(request):
         listed, tasks_error = tasks(), None
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         listed, tasks_error = [], 'agent_office_tasks_unavailable'       # the documents stay usable
+    try:
+        proposed, approvals_error = approvals(), None
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        proposed, approvals_error = [], 'agent_office_approvals_unavailable'
     answer = {'documents': value['documents'], 'handled': value['handled'], 'alive': value['alive'],
-              'updated_at': value['updated_at'], 'waiting': waiting, 'tasks': listed}
+              'updated_at': value['updated_at'], 'waiting': waiting, 'tasks': listed, 'approvals': proposed}
     if tasks_error:
         answer['tasks_error'] = tasks_error
+    if approvals_error:
+        answer['approvals_error'] = approvals_error
     return JsonResponse(answer)
 
 
@@ -317,4 +362,44 @@ def task(request):
     raw = document_['text'].encode()
     audit(request, 'agent_office_task', 'requested', 'task', after={'request_id': document_['request_id'], 'size': len(raw),
                                                                      'sha256': hashlib.sha256(raw).hexdigest(), 'skills': skills})
+    return JsonResponse({'request_id': document_['request_id']}, status=202)
+
+
+@require_POST
+@protected('users.manage')
+def decide(request, approval_id):
+    """An administrator approves or rejects a change the operator agent proposed (ADR 0027 revision 2026-12-17). Core only
+    carries the decision; the module checks that the approval is still waiting and, if approved, makes the change with
+    the agent's own account, where the Core checks it again like any other request of that account."""
+    from .views import data as body
+    if not RID.fullmatch(approval_id):
+        return JsonResponse({'error': 'not_found'}, status=404)
+    try:
+        decision = body(request, ('decision',), ())['decision']
+        if decision not in ('approve', 'reject'):
+            raise ValueError
+    except (ValueError, TypeError, KeyError, ValidationError):
+        return JsonResponse({'error': 'invalid_input'}, status=400)
+    try:
+        missing = _available()
+        if missing:
+            return missing
+        waiting = next((a for a in (approvals() or []) if a['approval_id'] == approval_id), None)
+        if waiting is None:
+            return JsonResponse({'error': 'not_found'}, status=404)
+        if waiting['status'] != 'pending':
+            return JsonResponse({'error': 'approval_not_pending'}, status=409)
+        document_ = {'schema_version': 'xoc.agent-office-decision/0.1.0', 'request_id': secrets.token_hex(16),
+                     'created_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                     'requested_by': request.user.username[:150], 'approval_id': approval_id, 'decision': decision}
+        problem = _hand_over(request, document_)
+        if problem:
+            return problem
+    except entitlements.Denied as exc:
+        audit(request, 'agent_office_decision', 'denied', approval_id)
+        return JsonResponse({'error': exc.code}, status=403)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return JsonResponse({'error': 'agent_office_unavailable'}, status=503)
+    audit(request, 'agent_office_decision', 'requested', approval_id,
+          after={'request_id': document_['request_id'], 'decision': decision, 'tool': waiting['tool'], 'summary': waiting['summary']})
     return JsonResponse({'request_id': document_['request_id']}, status=202)

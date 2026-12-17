@@ -13,7 +13,7 @@ from test_registry import registry_files
 from conftest import checkout
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTRACT = {name: Draft7Validator(json.loads((ROOT/f'src/xocrange/contracts/{name}.json').read_text())) for name in ('agent-office-request', 'agent-office-state', 'agent-office-task', 'agent-office-tasks')}
+CONTRACT = {name: Draft7Validator(json.loads((ROOT/f'src/xocrange/contracts/{name}.json').read_text())) for name in ('agent-office-request', 'agent-office-state', 'agent-office-task', 'agent-office-tasks', 'agent-office-decision', 'agent-office-approvals')}
 MODULE = {'id': 'm7-operator', 'title': 'Joint Force operator agent', 'version': '0.1.5', 'commercial': True, 'minimum_tier': 'joint-force',
           'provides': ['agent-operator'], 'requires': {'components': [], 'capabilities': ['agent-office']}}
 TEXT = '---\nname: xoc-operator\ndescription: 운영 에이전트\n---\n\n판단하는 에이전트는 하나다.\n'
@@ -211,3 +211,51 @@ def test_the_waf_exempts_only_the_8f_text_fields_on_their_routes():
     assert re.findall(r'ctl:[^,"]+', block) == ['ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:content', 'ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:text']
     assert re.findall(r'REQUEST_URI "([^"]+)"', block) == [r'@rx ^/core/api/agent-office/(?:agent|skill)/[a-z0-9][a-z0-9-]{0,63}/save$', '@streq /core/api/agent-office/tasks']
     assert block.count('@streq POST') == 2
+
+
+
+def approval(aid, **changes):
+    return {'approval_id': aid, 'created_at': stamp(), 'expires_at': stamp(3600), 'tool': 'dc_operate_equipment',
+            'arguments': {'op': 'manual_transfer', 'target': 'ats-01'}, 'summary': 'ATS 수동 절체 · ATS-01',
+            'reason': '상용 전원 이상으로 ATS가 자동 절체하지 않음 (dc_facility_status 05:10)', 'status': 'pending'} | changes
+
+
+def write_approvals(state, items):
+    value = {'schema_version': 'xoc.agent-office-approvals/0.1.0', 'updated_at': stamp(), 'approvals': items}
+    assert not list(CONTRACT['agent-office-approvals'].iter_errors(value))
+    (state/'approvals.json').write_text(json.dumps(value, ensure_ascii=False))
+
+
+def test_an_administrator_decides_a_change_the_agent_proposed(app, office):
+    """ADR 0027 revision 2026-12-17: a change that is hard to undo waits in approvals.json; the administrator's decision
+    goes to the module as one file and an audit row; Core does not make the change."""
+    from control.models import Audit
+    install, requests, state, _ = office; install(); login(app)
+    assert app.get('/core/api/agent-office').json()['approvals'] is None
+    aid, done = 'a' * 32, 'b' * 32
+    write_approvals(state, [approval(aid), approval(done, status='executed', decided_by='admin', decided_at=stamp(), result='applied')])
+    assert [a['status'] for a in app.get('/core/api/agent-office').json()['approvals']] == ['pending', 'executed']
+    answer = send(app, f'agent-office/approvals/{aid}', {'decision': 'approve'})
+    assert answer.status_code == 202
+    written = json.loads((requests/(answer.json()['request_id'] + '.json')).read_text())
+    assert not list(CONTRACT['agent-office-decision'].iter_errors(written))
+    assert written['approval_id'] == aid and written['decision'] == 'approve' and written['requested_by'] == 'admin'
+    row = Audit.objects.get(action='agent_office_decision')
+    assert row.target == aid and row.after['decision'] == 'approve' and row.after['summary'] == 'ATS 수동 절체 · ATS-01'
+    assert send(app, f'agent-office/approvals/{done}', {'decision': 'reject'}).status_code == 409        # already decided
+    assert send(app, 'agent-office/approvals/' + 'c' * 32, {'decision': 'approve'}).status_code == 404
+    assert send(app, f'agent-office/approvals/{aid}', {'decision': 'later'}).status_code == 400
+    assert send(app, 'agent-office/approvals/x', {'decision': 'approve'}).status_code == 404
+    login(app, 'operator')
+    assert send(app, f'agent-office/approvals/{aid}', {'decision': 'approve'}).status_code == 403
+    assert len(list(requests.glob('*.json'))) == 1
+
+
+@pytest.mark.parametrize('change', [{'status': 'approved'}, {'arguments': {'op': 'x' * 81}}, {'arguments': {'Op': 'x'}},
+                                    {'arguments': {'op': True}}, {'summary': ''}, {'reason': 'a\x00b'}, {'tool': 'Shell'}, {'extra': 1}])
+def test_an_approval_list_outside_the_contract_is_not_shown(app, office, change):
+    install, requests, state, _ = office; install(); login(app)
+    (state/'approvals.json').write_text(json.dumps({'schema_version': 'xoc.agent-office-approvals/0.1.0', 'updated_at': stamp(),
+                                                    'approvals': [approval('a' * 32, **change)]}))
+    overview = app.get('/core/api/agent-office').json()
+    assert overview['approvals'] == [] and overview['approvals_error'] == 'agent_office_approvals_unavailable' and overview['documents']

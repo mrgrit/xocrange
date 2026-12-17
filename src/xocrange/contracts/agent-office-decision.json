@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Agent office decision v0.1 (ADR 0027 revision 2026-12-17): an administrator approves or rejects a change the operator agent proposed; written by the platform into the agent-office request folder, read by the module",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "request_id", "created_at", "requested_by", "approval_id", "decision"],
+  "properties": {
+    "schema_version": {"const": "xoc.agent-office-decision/0.1.0"},
+    "request_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "created_at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
+    "requested_by": {"type": "string", "minLength": 1, "maxLength": 150},
+    "approval_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "decision": {"enum": ["approve", "reject"]}
+  }
+}
