@@ -229,3 +229,17 @@ def test_xoc_control_room_opens_for_admins_under_an_active_joint_force_license(a
     assert app.get('/core/api/datacenter/floors/XOC').status_code == 403
     token.write_text(json.dumps(sign(tier='joint-force', expires_at='2021-01-01T00:00:00Z')))
     assert app.get('/core/api/datacenter/floors/XOC').status_code == 403
+
+
+def test_the_agent_office_floor_draws_the_agent_definitions_not_people():
+    """8F showed the 4F office crew (service desk, developer, auditor, lead) — people, not the agents the office runs
+    (owner question 2026-12-18). It draws the agent office's definitions: the main one in the lead office, a desk each."""
+    from pathlib import Path
+    control = Path(__file__).resolve().parents[1] / 'components/platform/control'
+    scene = (control / 'datacenter-architecture.js').read_text()
+    office = scene[scene.index("roomLettering(.7,.2,z+1.98,'AGENT OFFICE'"):]
+    office = office[:office.index('objects.sort')]
+    assert "crewOf('4F')" not in office
+    assert 'agentDefs' in office and "'MAIN AGENT'" in office and 'data-agent-definition' in office
+    loader = (control / 'datacenter.js').read_text()
+    assert "api('agent-office')" in loader and "filter(d=>d.kind==='agent')" in loader and 'main:!!d.protected' in loader

@@ -4,7 +4,7 @@
 'use strict';
 window.DataCenterArchitecture=(()=>{
  const SVGNS='http://www.w3.org/2000/svg',GW=12,GD=8,XS=28,ZS=32;
- let YS=14,LAYOUT,ST,svgHost,learning;
+ let YS=14,LAYOUT,ST,svgHost,learning,agentDefs;
  const iso=(x,y,z)=>[(x-y)*XS,(x+y)*YS-z*ZS];
  const pts=a=>a.map(p=>p.join(',')).join(' ');
  const $=()=>svgHost;
@@ -304,7 +304,7 @@ function drawNvidiaRack(rack,x,y,z) {
     foot:'각 장비를 개별 선택할 수 있습니다'});
   return g;
 }
-function drawLeadOffice(worker,x,y,z,detail) {
+function drawLeadOffice(worker,x,y,z,detail,label='OPERATIONS LEAD') {
   const w=3.15,d=2.75;
   const g=el('g',{'data-office-zone':'ops-lead','data-office-bounds':[x,y,w,d].join(',')});
   g.appendChild(quad(x,y,z+.022,w,d,{fill:'#304540',stroke:'#c5b581','stroke-width':1}));
@@ -313,7 +313,7 @@ function drawLeadOffice(worker,x,y,z,detail) {
   g.appendChild(prism(x,y,z,w,.08,1.12,'#4b615d'));
   const glass=[[x+w,y,z+.2],[x+w,y+d-.3,z+.2],[x+w,y+d-.3,z+1.4],[x+w,y,z+1.4]];
   g.appendChild(el('polygon',{points:pts(glass.map(p=>iso(...p))),fill:'#9ac5b4',opacity:.2,stroke:'#d7e6d6','stroke-width':.8}));
-  g.appendChild(roomLettering(x+.28,y+.1,z+1.02,'OPERATIONS LEAD',.14,'#e5d8a7'));
+  g.appendChild(roomLettering(x+.28,y+.1,z+1.02,label,.14,'#e5d8a7'));
   g.appendChild(prism(x+.25,y+.2,z,.9,.28,.48,'#33463d'));
   g.appendChild(quad(x+.27,y+.21,z+.49,.86,.26,{fill:'#b8a57d'}));
   g.appendChild(drawWorkstation(worker,x+.85,y+.67,z,detail));
@@ -1281,17 +1281,24 @@ function drawControlCenterRoom(fid,detail) {
    const missions=contentDisplay(6.7,4.7,z+.8,4.8,3.1,'MISSION BRIEF / 미션 보기','#81e9dd',scenarios.slice(0,2).map(s=>({title:s.title,detail:s.missions+'개 미션 · '+s.total_points+'점',route:'#academy/scenario/'+s.id})),'Red 공격 → Blue 대응 → Purple 보고');missions.setAttribute('data-mission-panel','missions');put(9.1,5.1,missions);
   }else{
    g.append(roomLettering(.7,.2,z+1.98,'AGENT OFFICE',.23,'#d0e2c9'));
-   const staff=crewOf('4F').filter(w=>w.id!=='ops-lead');
-   staff.forEach((w,i)=>{const x=1.85+(i%2)*3.15,y=2.55+Math.floor(i/2)*2.9;put(x+.7,y+1.1,drawWorkstation(w,x,y,z,false));});
+   // The figures are the agent definitions the agent office holds (ADR 0027), not people: the main agent in the lead
+   // office, one desk per subagent definition. Without the office (not installed, not allowed) the desks stay empty.
+   const defs=agentDefs||[],main=defs.find(a=>a.main),subs=defs.filter(a=>!a.main),PAL=['systems-engineer','network-engineer','skill-evaluator','gpu-platform-engineer'];
+   const figure=(a,style)=>({id:style,name:a.name+(a.description?' — '+a.description:''),agent:a.name});
+   const desks=subs.slice(0,4);
+   (desks.length?desks:[null,null]).forEach((a,i)=>{const x=1.85+(i%2)*3.15,y=2.55+Math.floor(i/2)*2.9;const ws=drawWorkstation(a?figure(a,PAL[i]):{},x,y,z,false);if(a){ws.setAttribute('data-agent-definition',a.name);ws.appendChild(roomLettering(x-.05,y+1.5,z+.03,a.name,.12,'#d0e2c9'));}put(x+.7,y+1.1,ws);});
+   if(subs.length>4)g.append(roomLettering(1.85,8.2,z+.03,'+'+(subs.length-4)+' 정의',.12,'#d0e2c9'));
    const rack=drawRoomRack({id:'R-8F-01',floor:'8F',aisle:'C',u:24,design_kw:999},8,2,z);
    rack.setAttribute('data-company-rack','R-8F-01');put(8.8,2.8,rack);
-   put(10,6.2,drawLeadOffice(crewOf('4F').find(w=>w.id==='ops-lead'),8.25,4.85,z,false));
+   const lead=drawLeadOffice(main?figure(main,'ops-lead'):{},8.25,4.85,z,false,'MAIN AGENT');
+   if(main){lead.setAttribute('data-agent-definition',main.name);lead.appendChild(roomLettering(8.5,4.85+2.85,z+.03,main.name,.12,'#e5d8a7'));}
+   put(10,6.2,lead);
   }
   objects.sort((a,b)=>a.depth-b.depth).forEach(o=>g.append(o.node));
   g.append(roomLine([0,GD,z+.02],[GW,GD,z+.02],accent,1.2));return g;
  }
  function prepare(host,data,building){
-  learning=building?null:data.learning_snapshot;svgHost=host;svgHost.dataset.sceneMode=building?'building':'room';YS=building?8:Math.max(5,Math.min(14,((GW+GD)*XS/(host.clientWidth/Math.max(1,host.clientHeight))-125)/16));
+  learning=building?null:data.learning_snapshot;agentDefs=Array.isArray(data.agent_office)?data.agent_office:null;svgHost=host;svgHost.dataset.sceneMode=building?'building':'room';YS=building?8:Math.max(5,Math.min(14,((GW+GD)*XS/(host.clientWidth/Math.max(1,host.clientHeight))-125)/16));
   ST={aisles:{},power:{},plant:{}};
   const core=data.racks||[];
   LAYOUT={...REFERENCE,racks:REFERENCE.racks.map(r=>({...r,design_kw:999})),it_assets:data.assets.map(a=>({...a,id:a.service,name:a.title,container:a.service,rack:a.rack_id,zone:a.zones[0],u:['siem','indexer'].includes(a.service)?2:1}))};

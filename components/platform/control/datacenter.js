@@ -153,6 +153,7 @@ window.DataCenter=(()=>{
   try{const result=await api('datacenter/design/'+encodeURIComponent(id));
    if(view!=='datacenter'||request!==floorRequest||sequence!==loadSequence||result.floor?.id!==id||result.preview_only!==true)return;
    if(['6F','7F'].includes(id)&&session.navigation?.some(n=>n.id==='academy')){const content=await DataCenterWorkspaces.snapshot();if(view!=='datacenter'||request!==floorRequest||sequence!==loadSequence)return;data.learning_snapshot=content;}
+   if(id==='8F'){const agents=await agentDefinitions();if(view!=='datacenter'||request!==floorRequest||sequence!==loadSequence)return;data.agent_office=agents;}
    mode='design';designFloor=id;designScreen='space';selectedRack=null;selection=null;reset();render();
   }finally{loading=false;}
  }
@@ -190,9 +191,11 @@ window.DataCenter=(()=>{
  const end=()=>{if(drag){drag.host.classList.remove('dc-dragging');drag=null;}};document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);window.addEventListener('blur',end);
  FacilityKit.subscribe(v=>{if(view!=='datacenter'||mode!=='facility'||!data)return;data.facility_live=v;data.simulator=v.simulator;});
  const watch=()=>{if(view!=='datacenter'){FacilityKit.use('map',false);window.removeEventListener('hashchange',watch);}};
+ // 8F draws the agent definitions the agent office holds (ADR 0027): the main agent and each subagent definition.
+ async function agentDefinitions(){if(!session.navigation?.some(p=>p.id==='datacenter'))return null;try{const o=await api('agent-office');return (o.documents||[]).filter(d=>d.kind==='agent').map(d=>({name:d.name,description:d.description||'',main:!!d.protected}));}catch{return null;}}
  return {clear(){home();data=null;camera=null;box=null;sshUser=null;resize?.disconnect();cancelAnimationFrame(resizeFrame);},get interacting(){return Boolean(drag)||loading||view==='datacenter'&&['design','learning','facility'].includes(mode);},async load(sequence){
   if(!session.navigation?.some(p=>p.id==='datacenter')){$('system-view').innerHTML='<div class="panel">'+empty('설치되지 않은 기능','NOC 구성요소를 선택 설치하면 데이터센터를 볼 수 있습니다.')+'</div>';return;}
-  const fresh=await api('datacenter');if(sequence!==loadSequence)return;FacilityKit.use('map',true);window.addEventListener('hashchange',watch);if(!FacilityKit.store.data)api('facility').then(FacilityKit.accept).catch(()=>{});let content;if(['design','learning'].includes(mode)&&['6F','7F'].includes(designFloor)&&session.navigation?.some(n=>n.id==='academy'))content=await DataCenterWorkspaces.snapshot();if(sequence!==loadSequence)return;data=fresh;if(content)data.learning_snapshot=content;if(sshUser===null)sshUser=data.host_access.username_hint||'';
+  const [fresh,agents]=await Promise.all([api('datacenter'),agentDefinitions()]);if(sequence!==loadSequence)return;FacilityKit.use('map',true);window.addEventListener('hashchange',watch);if(!FacilityKit.store.data)api('facility').then(FacilityKit.accept).catch(()=>{});let content;if(['design','learning'].includes(mode)&&['6F','7F'].includes(designFloor)&&session.navigation?.some(n=>n.id==='academy'))content=await DataCenterWorkspaces.snapshot();if(sequence!==loadSequence)return;data=fresh;data.agent_office=agents;if(content)data.learning_snapshot=content;if(sshUser===null)sshUser=data.host_access.username_hint||'';
   if(mode==='facility'&&enabled(data.floors.find(f=>f.id===designFloor))){act(()=>enter(designFloor));return;}
   if(!data.allowed_floors.includes('2F')||mode==='design'&&!preview(designFloor)||mode==='learning'&&!enabled(data.floors.find(f=>f.id===designFloor))||mode==='facility')mode='building';if(!data.assets.some(a=>a.asset_id===selection))selection=null;if(!data.racks.some(r=>r.id===selectedRack))selectedRack=null;const want=location.hash.slice(1).split('/').slice(1).map(x=>{try{return decodeURIComponent(x);}catch{return '';}}).filter(Boolean);render();if(want.length)await follow(want);
  }};
