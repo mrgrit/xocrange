@@ -1,9 +1,9 @@
 """The practice cloud on this Core's own machine (ADR 0015, revision of 2026-12-04).
 
-A Core with a Live Fire license or above may run the practice cloud (M20) beside itself, for its one learner. The
-cloud is a host service with its own installer and repository: no cloud code lives in Core. This module is the glue:
+Any Core, Community included (ADR 0031, owner decision 2026-12-27), may run the practice cloud (M20) beside itself, for its one
+learner. The class server shared by a class stays Live Fire. The cloud is a host service with its own installer and repository: no cloud code lives in Core. This module is the glue:
 
-- `install` checks the license, runs the cloud package's installer with this Core's addresses, makes the learner's
+- `install` runs the cloud package's installer with this Core's addresses, makes the learner's
   account and records where the cloud is (`/etc/xocrange/cloud/local.json`, no secrets in it);
 - `fetch_access` and `fetch_events` read the local cloud's administration API on the loopback and answer in the
   shapes Range Control uses for a school's shared cloud, so the rest of Core (`cloud_pull.py`, the page, the SIEM
@@ -25,7 +25,7 @@ from .errors import XocError
 
 LOCAL = Path('/etc/xocrange/cloud')
 SCHEMA = 'xoc.core-cloud/0.1.0'
-TIERS = ('live-fire', 'joint-force')            # licenses that may run the cloud on the Core's machine
+TIERS = ('community', 'live-fire', 'joint-force')  # every tier may run the cloud for its one learner (ADR 0031)
 ACCOUNT_NAME = 'learner'
 PUBLIC_RANGE = '198.18.0.0/16'
 TLS_PORT = 4567
@@ -160,7 +160,7 @@ def plan(root, package, public_host, domain, tier, kvm=None):
     """What `install` will run, after the checks that need no root: (installer arguments, endpoint name)."""
     import ipaddress
     if tier not in TIERS:
-        raise XocError('cloud_not_licensed', 'The practice cloud on the Core needs an active Live Fire license or above.')
+        raise XocError('cloud_not_licensed', 'Unknown tier for the practice cloud on the Core.')
     package = Path(package).resolve()
     if not (package / 'deploy' / 'install.sh').is_file() or not (package / 'src' / 'xoccloud').is_dir():
         raise XocError('cloud_package', 'The package folder is not the practice cloud (deploy/install.sh and src/xoccloud are expected).')

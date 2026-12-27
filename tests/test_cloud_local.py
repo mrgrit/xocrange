@@ -170,12 +170,13 @@ def test_a_page_larger_than_asked_and_a_position_that_goes_back_are_refused(clou
         assert refused.value.code == "cloud_feed_invalid"
 
 
-def test_install_needs_a_live_fire_license_and_the_cloud_package(tmp_path):
+def test_install_needs_a_known_tier_and_the_cloud_package(tmp_path):
     package = tmp_path / "xocrange_cloud"
     (package / "deploy").mkdir(parents=True)
     (package / "src" / "xoccloud").mkdir(parents=True)
     (package / "deploy" / "install.sh").write_text("#!/bin/bash\n")
-    for tier in ("community", None, "other"):
+    assert cloud_local.plan(tmp_path, package, "192.0.2.11", "core2.lab", "community", kvm=True)[1] == "cloud.core2.lab"   # ADR 0031
+    for tier in (None, "other"):
         with pytest.raises(XocError) as refused:
             cloud_local.plan(tmp_path, package, "192.0.2.11", "core2.lab", tier)
         assert refused.value.code == "cloud_not_licensed"

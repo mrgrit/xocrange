@@ -94,7 +94,7 @@ window.FacilityKit=(()=>{
   for(let i=1;i<h.length;i++)if(w<=h[i].w){const a=h[i-1],b=h[i];return a.t+(b.t-a.t)*((w-a.w)/Math.max(1,b.w-a.w));}
   const z=h.at(-1);return z.t+(w-z.w)/60000*z.x;}
  const codes={unknown_fault:'없는 장애입니다.',unknown_target:'이 대상에는 할 수 없습니다.',unknown_group:'없는 부하 묶음입니다.',unknown_handle:'이미 복구된 장애입니다.',too_many_faults:'동시에 주입할 수 있는 장애 수를 넘었습니다.',invalid_request:'요청을 처리하지 못했습니다.',
-  unknown_op:'없는 조치입니다.',bad_value:'값이 허용 범위를 벗어났습니다.',node_not_drained:'먼저 노드를 작업에서 제외(drain)해야 합니다.',already_in_progress:'같은 작업이 이미 진행 중입니다.',too_much_work:'동시에 진행할 수 있는 작업 수를 넘었습니다.',already_done:'이미 그 상태입니다.',node_in_use:'그 노드는 학습 작업이 쓰고 있습니다.',job_running:'학습 작업이 이미 진행 중입니다.',job_not_running:'학습 작업이 진행 중이 아닙니다.',retripped:'차단기 투입 직후 다시 트립되었습니다. 부하를 먼저 줄이세요.',unknown_drill:'없는 훈련입니다.',node_unhealthy:'그 노드는 지금 쓸 수 없는 상태입니다.',last_replica:'마지막 복제본은 회수할 수 없습니다.',drill_running:'이미 훈련이 진행 중입니다.',no_drill:'진행 중인 훈련이 없습니다.',not_permitted:'강사가 주입한 장애는 강사만 종료할 수 있습니다.'};
+  unknown_op:'없는 조치입니다.',bad_value:'값이 허용 범위를 벗어났습니다.',node_not_drained:'먼저 노드를 작업에서 제외(drain)해야 합니다.',already_in_progress:'같은 작업이 이미 진행 중입니다.',too_much_work:'동시에 진행할 수 있는 작업 수를 넘었습니다.',already_done:'이미 그 상태입니다.',node_in_use:'그 노드는 학습 작업이 쓰고 있습니다.',job_running:'학습 작업이 이미 진행 중입니다.',job_not_running:'학습 작업이 진행 중이 아닙니다.',retripped:'차단기 투입 직후 다시 트립되었습니다. 부하를 먼저 줄이세요.',unknown_drill:'없는 훈련입니다.',node_unhealthy:'그 노드는 지금 쓸 수 없는 상태입니다.',last_replica:'마지막 복제본은 회수할 수 없습니다.',drill_running:'이미 훈련이 진행 중입니다.',no_drill:'진행 중인 훈련이 없습니다.',not_permitted:'강사가 주입한 장애는 강사만 종료할 수 있습니다.',not_in_edition:'이 설치본의 시설 모듈(Community 판)에는 없는 장애입니다.'};
  function settle(s){if(!store.pending.length)return;const done=new Map(s.handled.map(h=>[h.request_id,h]));
   store.pending=store.pending.filter(p=>{const h=done.get(p.id);if(!h)return Date.now()-p.at<30000;
    if(h.status==='rejected')notice(codes[h.code]||'요청이 거절되었습니다.',true);else notice(p.label+' 적용했습니다.');return false;});}
@@ -310,6 +310,8 @@ window.FacilityKit=(()=>{
   return out;}
  function gallery(d){
   const s=d.state,list=s.catalog.drills||[],g=ui.gallery||(ui.gallery={course:'fac',level:0,pick:null});
+  // Community 판 시설 모듈(ADR 0031)에는 시나리오 훈련이 없다: 빈 목록 대신 무엇으로 연습하는지 알린다.
+  if(!list.length)return `<p class="fc-note">${ic('info')}이 설치본의 시설 모듈에는 시나리오 훈련 과정이 없습니다. 시나리오 훈련 과정은 Live Fire 시설 모듈에 들어 있습니다. 이 설치본에서는 '장애 주입'으로 장애를 직접 주입해 대응을 연습합니다.</p>`;
   const running=s.drill?.status==='running';
   const courses=[...new Set(list.map(x=>COURSES[x.course]?x.course:'etc'))];if(!courses.includes(g.course))g.course=courses[0];
   const pick=list.find(x=>x.id===g.pick);

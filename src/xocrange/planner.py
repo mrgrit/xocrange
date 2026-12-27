@@ -338,8 +338,10 @@ def plan(root: Path, *, preset="bootstrap", include=(), without=(), allow_fixtur
     holders = [i for i in selected if FACILITY in entries[i]["manifest"]["requires"]["capabilities"]]
     if holders:
         manifest = entries[holders[0]]["manifest"]
-        if len(holders) > 1 or manifest["kind"] != "module" or not manifest["commercial"]:
-            raise XocError("capability_not_permitted", "One commercial module may hold the facility state.")
+        # A free module (commercial: false, minimum_tier: community) may hold it too: the Community edition of
+        # the facility module (ADR 0031). The channel is two file volumes either way; the license gate is C7's.
+        if len(holders) > 1 or manifest["kind"] != "module":
+            raise XocError("capability_not_permitted", "One module may hold the facility state.")
         if 'management' not in selected:
             raise XocError("missing_capability", "The facility module needs the Core management screen.")
         for (volume, target), module_mode, platform_mode in ((FACILITY_STATE, '', ':ro'), (FACILITY_REQUESTS, ':ro', '')):
@@ -350,12 +352,14 @@ def plan(root: Path, *, preset="bootstrap", include=(), without=(), allow_fixtur
                     compose['services'][name].setdefault('volumes', []).append(f'{volume}:{target}{module_mode}')
         # The school's Range Control hands this module class-wide faults (ADR 0010 §4): it needs the
         # range's client credentials, the same read-only volume evidence modules get (ADR 0008).
-        volume, target = evidence_volumes(holders[0])[1]
-        compose['volumes'][volume] = {}
-        for name, owner in owners.items():
-            mount = f'{volume}:{target}:ro'
-            if owner == holders[0] and mount not in compose['services'][name]['volumes']:
-                compose['services'][name]['volumes'].append(mount)
+        # Only a commercial (Live Fire) module gets them; the Community edition has no class-wide faults.
+        if manifest["commercial"]:
+            volume, target = evidence_volumes(holders[0])[1]
+            compose['volumes'][volume] = {}
+            for name, owner in owners.items():
+                mount = f'{volume}:{target}:ro'
+                if owner == holders[0] and mount not in compose['services'][name]['volumes']:
+                    compose['services'][name]['volumes'].append(mount)
     holders = [i for i in selected if AGENT_OFFICE in entries[i]["manifest"]["requires"]["capabilities"]]
     if holders:
         manifest = entries[holders[0]]["manifest"]

@@ -240,17 +240,30 @@ def test_only_the_module_and_the_platform_share_the_facility_volumes(checkout, i
     assert 'facility-state' not in plain.get('volumes', {})
 
 
-def test_the_facility_capability_is_refused_to_community_modules_and_without_the_screen(checkout, issuer, tmp_path):
+def test_a_free_module_may_hold_the_facility_state_without_range_control_credentials(checkout, issuer, tmp_path):
+    """ADR 0031: the Community edition of the facility module installs without a license. It gets the two
+    facility volumes and nothing else: class-wide faults (Range Control credentials) are Live Fire's."""
     import shutil
     from xocrange.errors import XocError
     from xocrange.planner import plan
     from test_entitlements import module
     shutil.copytree(ROOT/'components', checkout/'components', dirs_exist_ok=True)
     module(checkout, 'free-ext', requires={'components': [], 'capabilities': ['facility-state']})
+    compose = plan(checkout, preset='security-path', include=['free-ext', 'noc'], allow_experimental=True)['compose']
+    assert compose['services']['free-ext']['volumes'] == ['facility-state:/run/xoc-facility', 'facility-requests:/run/xoc-facility-requests:ro']
+    assert not any('credentials' in v for v in compose.get('volumes', {}))
+    module(checkout, 'other-ext', requires={'components': [], 'capabilities': ['facility-state']})
     with pytest.raises(XocError) as exc:
-        plan(checkout, preset='security-path', include=['free-ext', 'noc'], allow_experimental=True)
+        plan(checkout, preset='security-path', include=['free-ext', 'other-ext', 'noc'], allow_experimental=True)
     assert exc.value.code == 'capability_not_permitted'
-    shutil.rmtree(checkout/'modules.d/free-ext')
+
+
+def test_the_facility_capability_is_refused_without_the_screen(checkout, issuer, tmp_path):
+    import shutil
+    from xocrange.errors import XocError
+    from xocrange.planner import plan
+    from test_entitlements import module
+    shutil.copytree(ROOT/'components', checkout/'components', dirs_exist_ok=True)
     module(checkout, 'M7', commercial=True, minimum_tier='live-fire', version='1.2.0',
            requires={'components': [], 'capabilities': ['facility-state']})
     with pytest.raises(XocError) as exc:

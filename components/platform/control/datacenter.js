@@ -71,7 +71,7 @@ window.DataCenter=(()=>{
    <section class="dc-net"><h4>점검 항목</h4><ul class="dc-checks">${(f.checks||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
    ${now(f.id)?`<h4>현재 상태 ${now(f.id).badge}</h4><div class="dc-live-metrics">${now(f.id).metrics||'<span class="dc-note">측정값이 없습니다.</span>'}</div>`:''}
    <h4>기준값 <small>대장의 정격·설정값</small></h4>${table(['항목','값'],(f.baseline||[]).map(b=>[b.label,String(b.value)]))}</section>
-   <p class="dc-note">${live?(panel?`장애 실습은 <a href="${esc(panel.route.slice(6))}">${esc(panel.title)}</a> 화면에서 합니다.`:''):esc(data.facility_note||'')+' 실시간 상태와 장애 주입은 Live Fire의 시설 모듈에서 제공합니다.'}</p>`;
+   <p class="dc-note">${live?(panel?`장애 실습은 <a href="${esc(panel.route.slice(6))}">${esc(panel.title)}</a> 화면에서 합니다.`:''):esc(data.facility_note||'')+' 실시간 상태와 장애 주입은 시설 모듈을 설치하면 표시됩니다.'}</p>`;
  }
  const liveAsset=id=>{const d=window.FacilityKit?.store.data;return Boolean(d?.simulator&&d.state?.assets.some(a=>a.id===id));};
  // 전체 배치·2층에서 고른 설비: 시설 모듈의 실시간 상태와 조치

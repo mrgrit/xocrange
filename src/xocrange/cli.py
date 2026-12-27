@@ -101,7 +101,7 @@ def parser():
     modules.add_argument('--from', dest='source_dir', type=Path, help='credentials: directory with range-control.url, client.crt, client.key, ca.crt')
     modules.add_argument('--registry', help='login: paid module registry host[:port]; the active license is the credential')
     modules.add_argument('--ca', type=Path, help='login: CA certificate of a registry that has no public certificate')
-    cloud = commands.add_parser('cloud', help="The practice cloud on this Core's own machine (Live Fire license or above)")
+    cloud = commands.add_parser('cloud', help="The practice cloud on this Core's own machine, for its one learner")
     cloud.add_argument('action', choices=['install', 'status', 'credentials'])
     cloud.add_argument('--package', type=Path, help='install: folder of the practice cloud package')
     evidence = commands.add_parser('evidence', help='Read-only evidence socket for entitled modules (ADR-0008)')

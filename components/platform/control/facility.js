@@ -7,7 +7,7 @@ const Facility=(()=>{
  let data=null,sel=null,assetFilter='all',onlyIssues=false,table=false,form={fault:'',target:'',minutes:''},touched=0,unsub=null;
  let drawer=null;                         // 강사 도구 서랍(null이면 권한에 따라 기본값)
  const store=K.store;
- const reasons={not_installed:['시설 모듈이 설치되지 않았습니다','실시간 설비 상태와 장애 실습은 Live Fire의 시설 모듈이 제공합니다.'],
+ const reasons={not_installed:['시설 모듈이 설치되지 않았습니다','실시간 설비 상태와 장애 주입은 시설 모듈이 제공합니다. 시설 모듈 Community 판은 라이선스 없이 설치할 수 있습니다.'],
   absent:['시설 시뮬레이터가 아직 상태를 보내지 않았습니다','모듈이 시작되는 중일 수 있습니다. 잠시 뒤 다시 확인해 주세요.'],
   stale:['시설 시뮬레이터의 상태가 갱신되지 않고 있습니다','마지막으로 받은 값은 현재 상태가 아닐 수 있어 표시하지 않습니다.'],
   invalid:['시설 시뮬레이터가 보낸 상태를 확인할 수 없습니다','형식이 맞지 않는 값은 화면에 쓰지 않습니다.'],
@@ -30,10 +30,12 @@ const Facility=(()=>{
   return `<div class="fc-verdict" data-status="${level}"><span class="fc-verdict-icon">${ic(level==='normal'?'check':level==='warning'?'alert':'octagon')}</span><div class="fc-verdict-main"><strong>${head}</strong>`+
    `<span>${top?`${K.pill(top.level)} ${esc(top.message)}`:'활성 경보가 없습니다.'}${target?` <button class="fc-link" data-asset="${esc(target)}">우선 확인 대상: ${esc(K.assetOf(s,target)?.title||target)} ${ic('chev')}</button>`:''}</span></div>`+
    `<div class="fc-verdict-counts"><span data-status="critical"><b>${num(crit.length)}</b>위험 경보</span><span data-status="warning"><b>${num(warn.length)}</b>주의 경보</span><span><b>${num(V(s,'active_faults')??0)}</b>진행 중인 장애</span><span><b>${num((s.work||[]).length)}</b>진행 중인 작업</span></div></div>`;}
+ // Community 판(ADR 0031): 시나리오 훈련이 없고, 혼자 장애를 주입해 연습한다.
+ const solo=s=>!(s.catalog?.drills||[]).length;
  function toolbar(d){
   const s=d.state;
   return `<div class="fc-toolbar">${verdict(d)}<div class="fc-actions"><button class="fc-btn primary" data-action="drill-open">${ic('flag')}시나리오 훈련</button>`+
-   `${s.drill?.status==='running'?'':K.scaleSelect(s,d.can_operate)}${d.can_instruct?`<button class="fc-btn ghost" data-action="instructor-toggle" aria-expanded="${drawerOpen(d)}">${ic('bolt')}강사 도구</button>`:''}`+
+   `${s.drill?.status==='running'?'':K.scaleSelect(s,d.can_operate)}${d.can_instruct?`<button class="fc-btn ghost" data-action="instructor-toggle" aria-expanded="${drawerOpen(d)}">${ic('bolt')}${solo(s)?'장애 주입':'강사 도구'}</button>`:''}`+
    `<a class="fc-btn ghost" href="#datacenter">${ic('map')}관제 지도</a><button class="fc-icon-btn" data-action="guide-open" aria-label="사용법" title="사용법">${ic('help')}</button></div>`+
    `<div class="fc-sync">${ic('clock')}시뮬레이터 갱신 ${esc(K.clock(s.generated_at))} · ${esc(String(s.time_scale))}배속${d.read_only?' · 라이선스 만료: 조회만 가능':''}</div></div>`;}
  function guide(){
@@ -267,7 +269,7 @@ const Facility=(()=>{
    (s.faults.length?`<ul>${hidden.length?`<li class="fc-fault" data-kind="hidden">${ic('lock')}<div><strong>강사가 주입한 장애 ${hidden.length}건</strong><small>강사가 반 전체에 낸 장애입니다 · 원인은 증상으로 찾습니다 · 자동 종료까지 ${K.left(hidden.map(f=>f.expires_at).sort().at(-1))}</small></div></li>`:''}`+
     visible.map(f=>`<li class="fc-fault" data-key="f-${esc(f.handle)}">${ic('bolt')}<div><strong>${esc(f.title)}</strong><small>${esc(f.target==='*'?'전체':f.target)} · ${esc(f.requested_by)} · 자동 복구까지 ${K.left(f.expires_at)}</small></div><button class="fc-btn ghost" data-facility="clear" data-handle="${esc(f.handle)}">${ic('undo')}되돌리기</button></li>`).join('')+`</ul>`
     :'<p class="fc-empty">주입한 장애가 없습니다.</p>')+`</div></div>`:'';
-  return `<section class="fc-panel fc-instructor" data-panel="instructor" data-open="${open}"><button class="fc-instructor-toggle" data-action="instructor-toggle" aria-expanded="${open}">${ic('bolt')}<span><strong>강사 도구 · 장애 주입</strong><small>수업 중 강사가 설비 장애를 직접 주입하는 화면입니다. 학생 훈련은 위의 '시나리오 훈련'을 쓰세요.</small></span>${s.faults.length?`<span class="fc-badge" data-status="warning">진행 ${s.faults.length}</span>`:''}${ic('chev','fc-chev')}</button>${body}</section>`;}
+  return `<section class="fc-panel fc-instructor" data-panel="instructor" data-open="${open}"><button class="fc-instructor-toggle" data-action="instructor-toggle" aria-expanded="${open}">${ic('bolt')}<span>${solo(s)?`<strong>장애 주입</strong><small>설비 장애를 직접 주입하고 경보·계통도·조치로 대응을 연습합니다. 이 설치본에서 주입할 수 있는 장애: ${s.catalog.faults.length}종.</small>`:`<strong>강사 도구 · 장애 주입</strong><small>수업 중 강사가 설비 장애를 직접 주입하는 화면입니다. 학생 훈련은 위의 '시나리오 훈련'을 쓰세요.</small>`}</span>${s.faults.length?`<span class="fc-badge" data-status="warning">진행 ${s.faults.length}</span>`:''}${ic('chev','fc-chev')}</button>${body}</section>`;}
 
  /* ── 그리기 ────────────────────────────────────────────── */
  function unavailable(d){const [title,text]=reasons[d.reason]||['시설 상태를 불러오지 못했습니다','잠시 뒤 다시 확인해 주세요.'];return '<section class="panel">'+empty(title,text)+'</section>';}

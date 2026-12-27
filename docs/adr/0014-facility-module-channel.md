@@ -15,7 +15,7 @@ Core의 모듈 Compose 계약은 읽기 전용·비 root·권한 없음이고, �
 
 ## 결정
 
-1. **능력 `facility-state`.** platform 컴포넌트가 제공하고, 유료 모듈 하나만 가질 수 있다. 관리 화면
+1. **능력 `facility-state`.** platform 컴포넌트가 제공하고, 모듈 하나만 가질 수 있다(2026-12-27 ADR 0031: 무료 모듈인 시설 모듈 Community 판도 가질 수 있다. 처음 결정은 "유료 모듈 하나"). 관리 화면
    (management)이 없으면 설치를 거절한다.
 2. **볼륨 두 개, 방향이 하나씩.**
    - `facility-state` → 모듈이 `/run/xoc-facility/state.json`을 쓴다(원자적 교체). platform은 읽기 전용.
