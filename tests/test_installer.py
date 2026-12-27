@@ -209,3 +209,11 @@ def test_only_this_installation_and_its_windows_pc_may_hold_containers(tmp_path,
     result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env={"PATH": f"{tools}:/usr/bin:/bin"})
     assert (result.returncode == 0) is ok, result.stderr
     assert (ROOT / "scripts/office-win.sh").read_text().count("--label io.xocrange.optional=windows") == 1
+
+
+def test_a_sysmon_unit_without_its_program_is_installed_again():
+    """2026-12-27 on .111: Sysmon removed by hand left sysmon.service behind; the installer enabled the unit,
+    found no /opt/sysmon/sysmon and failed the whole install. A unit without its program means: install Sysmon."""
+    text = (ROOT / "scripts/install-telemetry.sh").read_text()
+    branch = text[text.index("if systemctl cat sysmon.service"):].split("\n", 1)[0]
+    assert "[[ -x /opt/sysmon/sysmon ]]" in branch

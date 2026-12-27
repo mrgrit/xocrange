@@ -87,7 +87,8 @@ start_sysmon() {
     done
     return 1
 }
-if systemctl cat sysmon.service >/dev/null 2>&1; then
+# A unit left behind without its program (Sysmon removed by hand) is not an installed Sysmon: install it again.
+if systemctl cat sysmon.service >/dev/null 2>&1 && [[ -x /opt/sysmon/sysmon ]]; then
     start_sysmon systemctl enable --now sysmon.service
     sysmon -c /etc/xocrange/sysmon.xml
 else
