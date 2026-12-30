@@ -1,73 +1,72 @@
-# PolyForm Noncommercial License 1.0.0
+# xOC Range Core License (interim, 2026-12-30)
 
-<https://polyformproject.org/licenses/noncommercial/1.0.0>
+Copyright 2026 the xOC Range project owner (github.com/mrgrit). All rights not
+expressly granted here are reserved.
 
-## Acceptance
+These are interim terms. They will be replaced by the final xOC Range license,
+which will be published in this repository. Until then, the terms below apply
+to this version of the software ("the software"): xOC Range Core's own source
+code and project assets. Third-party components keep their own licenses and are
+not covered by these terms (see NOTICE).
 
-In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.
+## 1. Personal use (free)
 
-## Copyright License
+An individual may, free of charge, download, install, run, study and modify the
+software for their own learning, practice, research and evaluation, on
+equipment they own or control, and may share unmodified copies with others
+under these same terms, with this license and NOTICE included.
 
-The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).
+## 2. Use by an organization (permission required)
 
-## Distribution License
+Use by or on behalf of an organization — a company, school, college,
+university, training institution, academy, public body or any other
+organization — needs the licensor's written permission, except for the
+evaluation in section 3. This includes teaching courses, running classes or
+exercises for learners, and in-house training. The licensor publishes how an
+organization registers and on what terms; some organizations may be given
+permission free of charge.
 
-The licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
+## 3. Evaluation by an organization
 
-## Notices
+An organization may install and run the software internally for up to 60 days
+to decide whether to use it, without teaching learners or delivering training
+with it during that time.
 
-You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software.  For example:
+## 4. Not permitted without a commercial license
 
-> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
+Selling the software or access to it, offering it as a hosted or managed
+service, delivering paid training, courses or exercises with it, and
+distributing modified versions to others.
 
-## Changes and New Works License
+## 5. Notices and names
 
-The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
+Keep this license and NOTICE with every copy. These terms grant no rights in
+the xOC Range name or logo, except to identify unmodified copies of the
+project's own distributions.
 
-## Patent License
+## 6. No warranty, no liability
 
-The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
+The software is provided "as is", without warranty of any kind. To the extent
+the law allows, the licensor is not liable for any damages arising from the
+software or its use.
 
-## Noncommercial Purposes
+## 7. Ending
 
-Any noncommercial purpose is a permitted purpose.
+If you break these terms, your permission ends. It is restored if you stop the
+breach within 30 days after the licensor tells you about it, unless you have
+been told before.
 
-## Personal Uses
+---
 
-Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.
+## xOC Range Core 라이선스(임시, 2026-12-30) — 참고 번역
 
-## Noncommercial Organizations
+영문과 이 번역이 다르면 영문을 따른다.
 
-Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.
-
-## Fair Use
-
-You may have "fair use" rights for the software under the law. These terms do not limit them.
-
-## No Other Rights
-
-These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.
-
-## Patent Defense
-
-If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.
-
-## Violations
-
-The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.
-
-## No Liability
-
-***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***
-
-## Definitions
-
-The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.
-
-**You** refers to the individual or entity agreeing to these terms.
-
-**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.
-
-**Your licenses** are all the licenses granted to you for the software under these terms.
-
-**Use** means anything you do with the software requiring one of your licenses.
+- 임시 약관이다. 최종 xOC Range 라이선스를 이 저장소에 공개하면 그것으로 바뀐다. 이 버전의 xOC Range Core 자체 코드와 프로젝트 자산에 적용하고, 서드파티 구성요소는 각자의 라이선스를 따른다(NOTICE).
+- **개인 사용(무료):** 개인은 자기 학습·연습·연구·평가를 위해 자기 장비에서 무료로 내려받고, 설치하고, 실행하고, 고칠 수 있다. 고치지 않은 사본은 이 약관과 NOTICE를 함께 넣어 다른 사람에게 나눌 수 있다.
+- **기관 사용(허락 필요):** 기업, 학교, 대학, 교육기관, 학원, 공공기관 등 기관이 쓰거나 기관을 위해 쓰려면 라이선스 제공자의 서면 허락이 필요하다(아래 평가는 예외). 수업, 학습자 대상 실습·훈련, 사내 교육도 포함한다. 등록 방법과 조건은 라이선스 제공자가 공개하며, 무료로 허락받는 기관도 있을 수 있다.
+- **기관의 평가:** 기관은 도입 여부를 정하려고 최대 60일 동안 내부에서 설치·실행할 수 있다. 이 기간에 학습자를 가르치거나 훈련을 제공하지 않는다.
+- **상용 라이선스 없이는 할 수 없는 것:** 소프트웨어나 그 사용권 판매, 호스팅·관리형 서비스 제공, 이 소프트웨어로 하는 유료 교육·과정·훈련 제공, 고친 판의 배포.
+- **표시와 이름:** 모든 사본에 이 약관과 NOTICE를 넣는다. xOC Range 이름과 로고에 대한 권리는 주지 않는다(고치지 않은 공식 배포본을 가리키는 경우는 예외).
+- **보증·책임 없음:** 있는 그대로 제공하며, 법이 허용하는 범위에서 책임지지 않는다.
+- **종료:** 약관을 어기면 허락이 끝난다. 라이선스 제공자가 알린 뒤 30일 안에 멈추면 다시 살아난다(전에 통지받은 적이 있으면 제외).

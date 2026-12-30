@@ -35,6 +35,8 @@ Core는 무료 제공 기능 범위다. 설치 단위는 필수 platform과 선�
 
 M6 Windows, C8 경험 기록, infraops의 M4/M15 책임 분할은 기존 착수안의 보류 상태를 유지한다.
 
+2026-12-30 개정: 라이선스를 "xOC Range Core 라이선스(임시)"로 바꾸고 `LICENSE-EDUCATION.md`를 뺐다. 개인 학습·연구·평가는 무료, 기관 사용(학교·교육기관 포함)은 허락 필요, 상업 용도는 상용. 이유: 교육기관이 유료 고객인데 PolyForm NC는 교육기관 사용을 허용 목적으로 본다(소유자 2026-12-27·30, 정본 `LICENSING.md`). 최종 라이선스는 법률 검토 뒤 정한다.
+
 2026-11-14 소유자 결정: Core 자체 코드와 프로젝트 자산(kt66 선별 SVG·SIEM 규칙, 로고)은 PolyForm Noncommercial 1.0.0(`LICENSE`)과 교육용 추가 허락(`LICENSE-EDUCATION.md`)으로 배포한다. 서드파티는 재라이선스하지 않는다. Community RC의 기본 구성은 설치기 기본값이며 `ssh-lab`과 bootstrap 단독 설치는 RC 이후로 미룬다. 이 항목의 확정을 기다리며 Core C1·설치 기반 개발을 멈추지 않는다.
 
 ## 완료 검증

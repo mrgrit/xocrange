@@ -147,7 +147,7 @@ def test_an_update_from_a_release_file_keeps_its_name(tmp_path):
     root = Path(__file__).resolve().parents[1]
     source = tmp_path / 'source'; (source / 'scripts').mkdir(parents=True)
     shutil.copy(root / 'scripts/install-support.py', source / 'scripts/install-support.py')
-    for name in ('install.sh', 'pyproject.toml', 'README.md', 'requirements.lock', 'NOTICE', 'LICENSE', 'LICENSE-EDUCATION.md'):
+    for name in ('install.sh', 'pyproject.toml', 'README.md', 'requirements.lock', 'NOTICE', 'LICENSE'):
         (source / name).write_text('public source\n')
     copy_source(source, tmp_path / 'checkout')
     assert not (tmp_path / 'checkout/RELEASE.json').exists()

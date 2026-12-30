@@ -3,9 +3,9 @@ xOC Range Core — third-party and source provenance notice
 Required Notice: Copyright 2026 the xOC Range project owner (github.com/mrgrit)
 
 xOC Range Core's own source code and project assets are licensed under the
-PolyForm Noncommercial License 1.0.0 (LICENSE), with the additional permission
-for education in LICENSE-EDUCATION.md. Commercial use requires a separate
-commercial license. Third-party software keeps its own license and is not
+xOC Range Core License (interim) in LICENSE: free for an individual's own
+learning, practice, research and evaluation; use by an organization needs the
+licensor's permission; commercial use requires a separate commercial license. Third-party software keeps its own license and is not
 relicensed by these terms; see "Runtime dependencies" below.
 
 Adapted project sources
@@ -20,7 +20,7 @@ Adapted project sources
   xOC Range Core under the same license (decision recorded 2026-11-14). The license grants no trademark rights:
   the xOC Range name and logo may identify only the project's own distributions.
 
-Vendored third-party file (not covered by the PolyForm terms):
+Vendored third-party file (not covered by the xOC Range Core License):
   components/siem-ui/wazuh-template.json — Wazuh, Inc., GPL-2.0, unchanged
   (docs/licenses/WAZUH-GPL-2.0.txt, docs/provenance/wazuh-native-sources.json).
   The Wazuh Dashboard image build applies a one-line, published patch that turns on

@@ -11,7 +11,7 @@
 | 공개 위치 | 코드 없는 공개 저장소 `mrgrit/hack_ir_release`(교재 독자 공유 파일)의 GitHub Releases. 태그 `core-<날짜>-<커밋7>` | 소유자 선택 "새 공개 저장소 Releases". 소유자가 저장소를 만들고 이름을 `hack_ir_release`로 정했다(2026-12-06). 주소가 고정되어 책에 `curl` 명령을 인쇄할 수 있다 |
 | 무결성 | SHA-256 파일만(`sha256sum -c`). 서명 없음 | 소유자 선택 "SHA-256만". C7은 Core에 기본 신뢰 키를 두지 않으므로([C7](../contracts/C7-ENTITLEMENTS.md)) 기존 공개키로 서명할 수 없다. SHA-256은 전송 중 손상만 잡고, 같은 곳에 놓인 파일의 위조는 막지 못한다 |
 | 내용 | 설치기가 스냅숏하는 파일만(`scripts/install-support.py`의 `FILES`·`DIRECTORIES`, `contents/` 포함) + `RELEASE.json` | 업데이트(`lifecycle.copy_source`)도 같은 목록만 복사한다. 문서·테스트 대부분·작업 폴더 파일은 들어가지 않는다 |
-| 라이선스 | 그대로(PolyForm Noncommercial + `LICENSE-EDUCATION.md`). 파일에 `LICENSE`·`NOTICE` 포함 | 릴리스 파일을 공개하면 Core 소스가 공개된다. 소유자가 이를 알고 공개 위치를 골랐다 |
+| 라이선스 | 그대로(xOC Range Core 라이선스(임시, 2026-12-30). 2026-12-29까지는 PolyForm Noncommercial + `LICENSE-EDUCATION.md`). 파일에 `LICENSE`·`NOTICE` 포함 | 릴리스 파일을 공개하면 Core 소스가 공개된다. 소유자가 이를 알고 공개 위치를 골랐다 |
 
 ## 만들기
 

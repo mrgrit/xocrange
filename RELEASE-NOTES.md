@@ -69,7 +69,7 @@ Ubuntu Server 26.04 LTS amd64 전용 VM 또는 서버. 기본 구성(SIEM 대시
 
 ## 라이선스
 
-Core 자체 코드와 프로젝트 자산은 [PolyForm Noncommercial 1.0.0](LICENSE)과 [교육용 추가 허락](LICENSE-EDUCATION.md)을 따른다. 서드파티 구성요소(Suricata·Wazuh·Apache·ModSecurity·DVWA·Juice Shop 등)는 각자의 라이선스를 유지한다([NOTICE](NOTICE), [DEPENDENCIES](docs/development/DEPENDENCIES.md)).
+Core 자체 코드와 프로젝트 자산은 [xOC Range Core 라이선스(임시, 2026-12-30)](LICENSE)를 따른다: 개인 학습·연구·평가는 무료, 기관 사용은 허락 필요, 상업 용도는 상용 라이선스. 0.1.0 공개 당시에는 PolyForm Noncommercial 1.0.0과 교육용 추가 허락이었다. 서드파티 구성요소(Suricata·Wazuh·Apache·ModSecurity·DVWA·Juice Shop 등)는 각자의 라이선스를 유지한다([NOTICE](NOTICE), [DEPENDENCIES](docs/development/DEPENDENCIES.md)).
 
 ## 0.1.0 이후 main (미출시)
 
